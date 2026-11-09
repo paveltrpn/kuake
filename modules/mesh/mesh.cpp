@@ -99,15 +99,15 @@ private:
 export struct ArraysMesh : Mesh {
     ArraysMesh( OBJMesh&& source )
         : Mesh{ source.name() } {
-        const auto& sourceVertices{ source.vertices() };
-        const auto& sourceNormals{ source.vnormals() };
-        const auto& sourceTexCoords{ source.txcoords() };
+        const auto& sourceVertices = source.vertices();
+        const auto& sourceNormals = source.vnormals();
+        const auto& sourceTexCoords = source.txcoords();
 
         for ( const auto& triangle : source.indices() ) {
-            for ( size_t corner{ 0 }; corner < 3; ++corner ) {
-                const auto vertexId{ triangle.vertexIndex[corner] };
-                const auto normalId{ triangle.normalIndex[corner] };
-                const auto texCoordId{ triangle.texCoordIndex[corner] };
+            for ( size_t corner = 0; corner < 3; ++corner ) {
+                const auto vertexId = triangle.vertexIndex[corner];
+                const auto normalId = triangle.normalIndex[corner];
+                const auto texCoordId = triangle.texCoordIndex[corner];
 
                 if ( normalId == -1 ) {
                     throw std::runtime_error( "mesh: OBJMesh has no normals to expand" );
@@ -117,9 +117,9 @@ export struct ArraysMesh : Mesh {
                     throw std::runtime_error( "mesh: OBJMesh has no texcoords to expand" );
                 }
 
-                const auto vertexBase{ static_cast<size_t>( vertexId * 3 ) };
-                const auto normalBase{ static_cast<size_t>( normalId * 3 ) };
-                const auto texCoordBase{ static_cast<size_t>( texCoordId * 2 ) };
+                const auto vertexBase = static_cast<size_t>( vertexId * 3 );
+                const auto normalBase = static_cast<size_t>( normalId * 3 );
+                const auto texCoordBase = static_cast<size_t>( texCoordId * 2 );
 
                 _vertices.push_back( sourceVertices[vertexBase + 0] );
                 _vertices.push_back( sourceVertices[vertexBase + 1] );
@@ -163,17 +163,17 @@ private:
 export struct IndexedMesh : Mesh {
     IndexedMesh( OBJMesh&& source )
         : Mesh{ source.name() } {
-        const auto& sourceVertices{ source.vertices() };
-        const auto& sourceNormals{ source.vnormals() };
-        const auto& sourceTexCoords{ source.txcoords() };
+        const auto& sourceVertices = source.vertices();
+        const auto& sourceNormals = source.vnormals();
+        const auto& sourceTexCoords = source.txcoords();
 
         auto unique = std::map<std::tuple<int, int, int>, int>{};
 
         for ( const auto& triangle : source.indices() ) {
-            for ( size_t corner{ 0 }; corner < 3; ++corner ) {
-                const auto vertexId{ triangle.vertexIndex[corner] };
-                const auto normalId{ triangle.normalIndex[corner] };
-                const auto texCoordId{ triangle.texCoordIndex[corner] };
+            for ( size_t corner = 0; corner < 3; ++corner ) {
+                const auto vertexId = triangle.vertexIndex[corner];
+                const auto normalId = triangle.normalIndex[corner];
+                const auto texCoordId = triangle.texCoordIndex[corner];
 
                 if ( normalId == -1 ) {
                     throw std::runtime_error( "mesh: OBJMesh has no normals to expand" );
@@ -183,20 +183,20 @@ export struct IndexedMesh : Mesh {
                     throw std::runtime_error( "mesh: OBJMesh has no texcoords to expand" );
                 }
 
-                const auto cornerKey{ std::make_tuple( vertexId, normalId, texCoordId ) };
-                const auto found{ unique.find( cornerKey ) };
+                const auto cornerKey = std::make_tuple( vertexId, normalId, texCoordId );
+                const auto found = unique.find( cornerKey );
 
                 if ( found != unique.end() ) {
                     _indices.push_back( found->second );
                 } else {
-                    const auto uniqueId{ static_cast<int>( unique.size() ) };
+                    const auto uniqueId = static_cast<int>( unique.size() );
 
                     unique.emplace( cornerKey, uniqueId );
                     _indices.push_back( uniqueId );
 
-                    const auto vertexBase{ static_cast<size_t>( vertexId * 3 ) };
-                    const auto normalBase{ static_cast<size_t>( normalId * 3 ) };
-                    const auto texCoordBase{ static_cast<size_t>( texCoordId * 2 ) };
+                    const auto vertexBase = static_cast<size_t>( vertexId * 3 );
+                    const auto normalBase = static_cast<size_t>( normalId * 3 );
+                    const auto texCoordBase = static_cast<size_t>( texCoordId * 2 );
 
                     _vertices.push_back( sourceVertices[vertexBase + 0] );
                     _vertices.push_back( sourceVertices[vertexBase + 1] );
@@ -247,15 +247,15 @@ private:
 export struct InterleavedMesh : Mesh {
     InterleavedMesh( OBJMesh&& source )
         : Mesh{ source.name() } {
-        const auto& sourceVertices{ source.vertices() };
-        const auto& sourceNormals{ source.vnormals() };
-        const auto& sourceTexCoords{ source.txcoords() };
+        const auto& sourceVertices = source.vertices();
+        const auto& sourceNormals = source.vnormals();
+        const auto& sourceTexCoords = source.txcoords();
 
         for ( const auto& triangle : source.indices() ) {
-            for ( size_t corner{ 0 }; corner < 3; ++corner ) {
-                const auto vertexId{ triangle.vertexIndex[corner] };
-                const auto normalId{ triangle.normalIndex[corner] };
-                const auto texCoordId{ triangle.texCoordIndex[corner] };
+            for ( size_t corner = 0; corner < 3; ++corner ) {
+                const auto vertexId = triangle.vertexIndex[corner];
+                const auto normalId = triangle.normalIndex[corner];
+                const auto texCoordId = triangle.texCoordIndex[corner];
 
                 if ( normalId == -1 ) {
                     throw std::runtime_error( "mesh: OBJMesh has no normals to expand" );
@@ -265,9 +265,9 @@ export struct InterleavedMesh : Mesh {
                     throw std::runtime_error( "mesh: OBJMesh has no texcoords to expand" );
                 }
 
-                const auto vertexBase{ static_cast<size_t>( vertexId * 3 ) };
-                const auto normalBase{ static_cast<size_t>( normalId * 3 ) };
-                const auto texCoordBase{ static_cast<size_t>( texCoordId * 2 ) };
+                const auto vertexBase = static_cast<size_t>( vertexId * 3 );
+                const auto normalBase = static_cast<size_t>( normalId * 3 );
+                const auto texCoordBase = static_cast<size_t>( texCoordId * 2 );
 
                 _mesh.push_back( sourceVertices[vertexBase + 0] );
                 _mesh.push_back( sourceVertices[vertexBase + 1] );

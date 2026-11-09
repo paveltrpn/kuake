@@ -45,6 +45,7 @@ Follow it and all will be ok.
 - Do not use ancient c++ patterns like private constructors or something, use latest c++ fetures, final classes, defalted and deleted speacial members and other.
 - Place class methods and class members like this - public then protected then private, do not mess a data members and class mthods in same group, keep it under different acces modifiers groups.
 - Special class methods must be defined first, then section for public, protected and private methods, then same for data members.
+- Never use exceptions for function return value error handling. If function must return value and durning evaluation this value can be undefined use std::optional or std::expected.
 - When exceptions is used never throw nothing except simple `runtime_error`, i do not needed in exception types garbage.
 - It is not necessary to return const references to class data memebers in class accesors - always return by value.
 - Place declarations in header and definition in cpp files always!

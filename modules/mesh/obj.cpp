@@ -99,13 +99,13 @@ const std::map<std::string_view, ObjTokens> tokens = {
 };
 
 auto trim( const std::string_view str ) -> std::string_view {
-    const auto begin{ str.find_first_not_of( " \t" ) };
+    const auto begin = str.find_first_not_of( " \t" );
 
     if ( begin == std::string_view::npos ) {
         return {};
     }
 
-    const auto end{ str.find_last_not_of( " \t" ) };
+    const auto end = str.find_last_not_of( " \t" );
 
     return str.substr( begin, ( end - begin ) + 1 );
 }
@@ -116,13 +116,13 @@ auto splitWhitespace( const std::string_view str ) -> std::vector<std::string_vi
     size_t pos{ 0 };
 
     while ( pos < str.size() ) {
-        const auto start{ str.find_first_not_of( " \t", pos ) };
+        const auto start = str.find_first_not_of( " \t", pos );
 
         if ( start == std::string_view::npos ) {
             break;
         }
 
-        auto end{ str.find_first_of( " \t", start ) };
+        auto end = str.find_first_of( " \t", start );
 
         if ( end == std::string_view::npos ) {
             end = str.size();
@@ -142,7 +142,7 @@ auto splitSlashes( const std::string_view str ) -> std::vector<std::string_view>
     size_t start{ 0 };
 
     while ( start <= str.size() ) {
-        auto end{ str.find( '/', start ) };
+        auto end = str.find( '/', start );
 
         if ( end == std::string_view::npos ) {
             end = str.size();
@@ -157,8 +157,8 @@ auto splitSlashes( const std::string_view str ) -> std::vector<std::string_view>
 }
 
 auto parseFloat( const std::string_view token ) -> float {
-    auto value{ 0.0f };
-    const auto result{ std::from_chars( token.data(), token.data() + token.size(), value ) };
+    auto value = 0.0f;
+    const auto result = std::from_chars( token.data(), token.data() + token.size(), value );
 
     if ( result.ec != std::errc{} || result.ptr != token.data() + token.size() ) {
         throw std::runtime_error( std::format( "mesh: malformed number: {}", token ) );
@@ -168,8 +168,8 @@ auto parseFloat( const std::string_view token ) -> float {
 }
 
 auto parseIndex( const std::string_view token ) -> int {
-    auto value{ 0 };
-    const auto result{ std::from_chars( token.data(), token.data() + token.size(), value ) };
+    auto value = 0;
+    const auto result = std::from_chars( token.data(), token.data() + token.size(), value );
 
     if ( result.ec != std::errc{} || result.ptr != token.data() + token.size() ) {
         throw std::runtime_error( std::format( "mesh: malformed index: {}", token ) );
@@ -183,7 +183,7 @@ auto parseIndex( const std::string_view token ) -> int {
 }
 
 auto parseFaceCorner( const std::string_view corner ) -> std::tuple<int, int, int> {
-    const auto parts{ splitSlashes( corner ) };
+    const auto parts = splitSlashes( corner );
 
     if ( parts.size() > 3 ) {
         throw std::runtime_error( std::format( "mesh: malformed face corner: {}", corner ) );
@@ -193,9 +193,9 @@ auto parseFaceCorner( const std::string_view corner ) -> std::tuple<int, int, in
         throw std::runtime_error( std::format( "mesh: malformed face corner: {}", corner ) );
     }
 
-    auto vertexIndex{ parseIndex( parts[0] ) };
-    auto texCoordIndex{ -1 };
-    auto normalIndex{ -1 };
+    auto vertexIndex = parseIndex( parts[0] );
+    auto texCoordIndex = -1;
+    auto normalIndex = -1;
 
     if ( parts.size() >= 2 && !parts[1].empty() ) {
         texCoordIndex = parseIndex( parts[1] );
@@ -209,7 +209,7 @@ auto parseFaceCorner( const std::string_view corner ) -> std::tuple<int, int, in
 }
 
 auto parseTriangle( const std::string_view payload ) -> ObjFileTriangleIndices {
-    const auto corners{ splitWhitespace( payload ) };
+    const auto corners = splitWhitespace( payload );
 
     if ( corners.size() != 3 ) {
         throw std::runtime_error( std::format( "mesh: not a triangle face: {}", payload ) );
@@ -217,7 +217,7 @@ auto parseTriangle( const std::string_view payload ) -> ObjFileTriangleIndices {
 
     auto triangle = ObjFileTriangleIndices{};
 
-    for ( size_t corner{ 0 }; corner < 3; ++corner ) {
+    for ( size_t corner = 0; corner < 3; ++corner ) {
         const auto [vertexIndex, texCoordIndex, normalIndex] = parseFaceCorner( corners[corner] );
 
         triangle.vertexIndex[corner] = vertexIndex;
@@ -254,14 +254,14 @@ export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) ->
             line.pop_back();
         }
 
-        const auto trimmed{ trim( line ) };
+        const auto trimmed = trim( line );
 
         if ( trimmed.empty() ) {
             continue;
         }
 
-        const auto separator{ trimmed.find_first_of( " \t" ) };
-        const auto keyword{ trimmed.substr( 0, separator ) };
+        const auto separator = trimmed.find_first_of( " \t" );
+        const auto keyword = trimmed.substr( 0, separator );
 
         auto payload = std::string_view{};
 
@@ -269,7 +269,7 @@ export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) ->
             payload = trim( trimmed.substr( separator + 1 ) );
         }
 
-        const auto token{ tokens.find( keyword ) };
+        const auto token = tokens.find( keyword );
 
         if ( token == tokens.end() ) {
             continue;
@@ -280,7 +280,7 @@ export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) ->
         } else if ( token->second == ObjTokens::OBJECT_NAME ) {
             name = std::string{ payload };
         } else if ( token->second == ObjTokens::GEOMETRIC_VERTICES ) {
-            const auto components{ splitWhitespace( payload ) };
+            const auto components = splitWhitespace( payload );
 
             if ( components.size() < 3 ) {
                 throw std::runtime_error( std::format( "mesh: malformed vertex: {}", payload ) );
@@ -290,7 +290,7 @@ export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) ->
             vertices.push_back( parseFloat( components[1] ) );
             vertices.push_back( parseFloat( components[2] ) );
         } else if ( token->second == ObjTokens::VERTEX_NORMALS ) {
-            const auto components{ splitWhitespace( payload ) };
+            const auto components = splitWhitespace( payload );
 
             if ( components.size() < 3 ) {
                 throw std::runtime_error( std::format( "mesh: malformed normal: {}", payload ) );
@@ -300,7 +300,7 @@ export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) ->
             vnormals.push_back( parseFloat( components[1] ) );
             vnormals.push_back( parseFloat( components[2] ) );
         } else if ( token->second == ObjTokens::TEXTURE_VERTICES ) {
-            const auto components{ splitWhitespace( payload ) };
+            const auto components = splitWhitespace( payload );
 
             if ( components.size() < 2 ) {
                 throw std::runtime_error( std::format( "mesh: malformed texcoord: {}", payload ) );
@@ -313,27 +313,27 @@ export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) ->
         }
     }
 
-    const auto vertexCount{ vertices.size() / 3 };
-    const auto normalCount{ vnormals.size() / 3 };
-    const auto texCoordCount{ txcoords.size() / 2 };
+    const auto vertexCount = vertices.size() / 3;
+    const auto normalCount = vnormals.size() / 3;
+    const auto texCoordCount = txcoords.size() / 2;
 
     for ( const auto& triangle : triangles ) {
-        for ( size_t corner{ 0 }; corner < 3; ++corner ) {
-            const auto vertexIndex{ triangle.vertexIndex[corner] };
+        for ( size_t corner = 0; corner < 3; ++corner ) {
+            const auto vertexIndex = triangle.vertexIndex[corner];
 
             if ( vertexIndex < 0 || static_cast<size_t>( vertexIndex ) >= vertexCount ) {
                 throw std::runtime_error(
                     std::format( "mesh: vertex index {} out of range: {} vertices", vertexIndex, vertexCount ) );
             }
 
-            const auto normalIndex{ triangle.normalIndex[corner] };
+            const auto normalIndex = triangle.normalIndex[corner];
 
             if ( normalIndex != -1 && static_cast<size_t>( normalIndex ) >= normalCount ) {
                 throw std::runtime_error(
                     std::format( "mesh: normal index {} out of range: {} normals", normalIndex, normalCount ) );
             }
 
-            const auto texCoordIndex{ triangle.texCoordIndex[corner] };
+            const auto texCoordIndex = triangle.texCoordIndex[corner];
 
             if ( texCoordIndex != -1 && static_cast<size_t>( texCoordIndex ) >= texCoordCount ) {
                 throw std::runtime_error(
