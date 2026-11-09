@@ -1,9 +1,10 @@
 
 module;
 
+#include <cassert>
 #include <cstddef>
+#include <expected>
 #include <map>
-#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -92,11 +93,29 @@ private:
     std::vector<ObjFileTriangleIndices> _indices{};
 };
 
+export [[nodiscard]] auto validateObjMesh( const OBJMesh& source ) -> std::expected<void, std::string> {
+    for ( const auto& triangle : source.indices() ) {
+        for ( size_t corner = 0; corner < 3; ++corner ) {
+            if ( triangle.normalIndex[corner] == -1 ) {
+                return std::unexpected( "mesh: OBJMesh has no normals to expand" );
+            }
+
+            if ( triangle.texCoordIndex[corner] == -1 ) {
+                return std::unexpected( "mesh: OBJMesh has no texcoords to expand" );
+            }
+        }
+    }
+
+    return {};
+}
+
 // ============================================================================
 // ======================= ArraysMesh =========================================
 // ============================================================================
 
 export struct ArraysMesh : Mesh {
+    // Precondition: validateObjMesh( source ) must return success before construction,
+    // otherwise out of bounds read occurs when normals or texcoords are missing.
     ArraysMesh( OBJMesh&& source )
         : Mesh{ source.name() } {
         const auto& sourceVertices = source.vertices();
@@ -109,13 +128,8 @@ export struct ArraysMesh : Mesh {
                 const auto normalId = triangle.normalIndex[corner];
                 const auto texCoordId = triangle.texCoordIndex[corner];
 
-                if ( normalId == -1 ) {
-                    throw std::runtime_error( "mesh: OBJMesh has no normals to expand" );
-                }
-
-                if ( texCoordId == -1 ) {
-                    throw std::runtime_error( "mesh: OBJMesh has no texcoords to expand" );
-                }
+                assert( normalId != -1 );
+                assert( texCoordId != -1 );
 
                 const auto vertexBase = static_cast<size_t>( vertexId * 3 );
                 const auto normalBase = static_cast<size_t>( normalId * 3 );
@@ -161,6 +175,8 @@ private:
 // ============================================================================
 
 export struct IndexedMesh : Mesh {
+    // Precondition: validateObjMesh( source ) must return success before construction,
+    // otherwise out of bounds read occurs when normals or texcoords are missing.
     IndexedMesh( OBJMesh&& source )
         : Mesh{ source.name() } {
         const auto& sourceVertices = source.vertices();
@@ -175,13 +191,8 @@ export struct IndexedMesh : Mesh {
                 const auto normalId = triangle.normalIndex[corner];
                 const auto texCoordId = triangle.texCoordIndex[corner];
 
-                if ( normalId == -1 ) {
-                    throw std::runtime_error( "mesh: OBJMesh has no normals to expand" );
-                }
-
-                if ( texCoordId == -1 ) {
-                    throw std::runtime_error( "mesh: OBJMesh has no texcoords to expand" );
-                }
+                assert( normalId != -1 );
+                assert( texCoordId != -1 );
 
                 const auto cornerKey = std::make_tuple( vertexId, normalId, texCoordId );
                 const auto found = unique.find( cornerKey );
@@ -245,6 +256,8 @@ private:
 // ============================================================================
 
 export struct InterleavedMesh : Mesh {
+    // Precondition: validateObjMesh( source ) must return success before construction,
+    // otherwise out of bounds read occurs when normals or texcoords are missing.
     InterleavedMesh( OBJMesh&& source )
         : Mesh{ source.name() } {
         const auto& sourceVertices = source.vertices();
@@ -257,13 +270,8 @@ export struct InterleavedMesh : Mesh {
                 const auto normalId = triangle.normalIndex[corner];
                 const auto texCoordId = triangle.texCoordIndex[corner];
 
-                if ( normalId == -1 ) {
-                    throw std::runtime_error( "mesh: OBJMesh has no normals to expand" );
-                }
-
-                if ( texCoordId == -1 ) {
-                    throw std::runtime_error( "mesh: OBJMesh has no texcoords to expand" );
-                }
+                assert( normalId != -1 );
+                assert( texCoordId != -1 );
 
                 const auto vertexBase = static_cast<size_t>( vertexId * 3 );
                 const auto normalBase = static_cast<size_t>( normalId * 3 );
