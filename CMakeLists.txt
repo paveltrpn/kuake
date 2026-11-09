@@ -70,6 +70,20 @@ target_include_directories(config PUBLIC
 target_link_libraries(config log)
 
 # ================================
+# Module pak
+# ================================
+file(GLOB MOD_PAK_SRC modules/pak/*.cpp)
+add_library(pak)
+target_sources(pak
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+    ${MOD_PAK_SRC}
+)
+target_compile_features(pak PUBLIC cxx_std_26)
+target_compile_options(pak PRIVATE "${CXX_STANDART}")
+target_link_libraries(pak log)
+
+# ================================
 # Module mesh
 # ================================
 file(GLOB MOD_MESH_SRC "modules/mesh/*.cpp" "modules/mesh/*.h")

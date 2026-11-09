@@ -106,7 +106,7 @@ export struct BufferObject final {
 
     auto memcpy( const void* data, size_t size, size_t offset ) const -> void {
         if ( size > _size ) {
-            std::println( "target memory chunk larger than allocated!" );
+            std::println( "Target memory chunk larger than allocated!" );
             std::terminate();
         }
 
