@@ -85,8 +85,14 @@ target_compile_options(pak PRIVATE "${CXX_STANDART}")
 # ================================
 # Module mesh
 # ================================
-file(GLOB MOD_MESH_SRC "modules/mesh/*.cpp" "modules/mesh/*.h")
-add_library(mesh ${MOD_MESH_SRC})
+file(GLOB MOD_MESH_SRC modules/mesh/*.cpp)
+add_library(mesh)
+target_sources(mesh
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+    ${MOD_MESH_SRC}
+)
+target_compile_features(mesh PUBLIC cxx_std_26)
 target_compile_options(mesh PRIVATE "${CXX_STANDART}")
 target_link_libraries(mesh
    algebra

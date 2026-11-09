@@ -1,9 +1,22 @@
 
-#include <string>
-#include <vector>
-#include <map>
+module;
 
-#include "obj.h"
+#include <charconv>
+#include <filesystem>
+#include <fstream>
+#include <format>
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <tuple>
+#include <vector>
+
+export module mesh : obj;
+
+import : mesh;
 
 namespace tire {
 
@@ -46,153 +59,291 @@ enum class ObjTokens {
     COMMENT,
 };
 
-std::map<ObjTokens, std::string> tokens_ = {
-    { ObjTokens::GEOMETRIC_VERTICES, "v " },
-    { ObjTokens::TEXTURE_VERTICES, "vt " },
-    { ObjTokens::VERTEX_NORMALS, "vn " },
-    { ObjTokens::PARAMETER_SPACE_VERTICES, "vp " },
-    { ObjTokens::CURVE_OR_SURFACE, "cstype " },
-    { ObjTokens::DEGREE, "deg " },
-    { ObjTokens::BASIS_MATRIX, "bmat " },
-    { ObjTokens::STEP_SIZE, "step " },
-    { ObjTokens::POINT, "p " },
-    { ObjTokens::LINE, "l " },
-    { ObjTokens::FACE, "f " },
-    { ObjTokens::CURVE, "curv " },
-    { ObjTokens::CURVE_2D, "curv2 " },
-    { ObjTokens::SURFACE, "surf " },
-    { ObjTokens::PARAMETER_VALUES, "parm " },
-    { ObjTokens::OUTER_TRIMMING_LOOP, "trim " },
-    { ObjTokens::INNER_TRIMMING_LOOP, "hole " },
-    { ObjTokens::SPECIAL_CURVE, "scrv " },
-    { ObjTokens::SPECIAL_POINT, "sp " },
-    { ObjTokens::END_STATEMENT, "end " },
-    { ObjTokens::CONNECT, "con " },
-    { ObjTokens::GROUP_NAME, "g " },
-    { ObjTokens::SMOOTHING_GROUP, "s " },
-    { ObjTokens::MERGING_GROUP, "mg " },
-    { ObjTokens::OBJECT_NAME, "o " },
-    { ObjTokens::BEVEL_INTERPOLATION, "bevel " },
-    { ObjTokens::COLOR_INTERPOLATION, "c_interp " },
-    { ObjTokens::DISSOLVE_INTERPOLATION, "d_interp " },
-    { ObjTokens::LEVEL_OF_DETAIL, "lod " },
-    { ObjTokens::MATERIAL_NAME, "usemtl " },
-    { ObjTokens::MATERIAL_LIBRARY, "mtllib " },
-    { ObjTokens::SHADOW_CASTING, "shadow_obj " },
-    { ObjTokens::RAY_TRACING, "trace_obj " },
-    { ObjTokens::CURVE_APPROXIMATION_TECHNIQUE, "ctech " },
-    { ObjTokens::SURFACE_APPROXIMATION_TECHNIQUE, "stech " },
-    { ObjTokens::COMMENT, "# " },
+const std::map<std::string_view, ObjTokens> tokens{
+    { "v", ObjTokens::GEOMETRIC_VERTICES },
+    { "vt", ObjTokens::TEXTURE_VERTICES },
+    { "vn", ObjTokens::VERTEX_NORMALS },
+    { "vp", ObjTokens::PARAMETER_SPACE_VERTICES },
+    { "cstype", ObjTokens::CURVE_OR_SURFACE },
+    { "deg", ObjTokens::DEGREE },
+    { "bmat", ObjTokens::BASIS_MATRIX },
+    { "step", ObjTokens::STEP_SIZE },
+    { "p", ObjTokens::POINT },
+    { "l", ObjTokens::LINE },
+    { "f", ObjTokens::FACE },
+    { "curv", ObjTokens::CURVE },
+    { "curv2", ObjTokens::CURVE_2D },
+    { "surf", ObjTokens::SURFACE },
+    { "parm", ObjTokens::PARAMETER_VALUES },
+    { "trim", ObjTokens::OUTER_TRIMMING_LOOP },
+    { "hole", ObjTokens::INNER_TRIMMING_LOOP },
+    { "scrv", ObjTokens::SPECIAL_CURVE },
+    { "sp", ObjTokens::SPECIAL_POINT },
+    { "end", ObjTokens::END_STATEMENT },
+    { "con", ObjTokens::CONNECT },
+    { "g", ObjTokens::GROUP_NAME },
+    { "s", ObjTokens::SMOOTHING_GROUP },
+    { "mg", ObjTokens::MERGING_GROUP },
+    { "o", ObjTokens::OBJECT_NAME },
+    { "bevel", ObjTokens::BEVEL_INTERPOLATION },
+    { "c_interp", ObjTokens::COLOR_INTERPOLATION },
+    { "d_interp", ObjTokens::DISSOLVE_INTERPOLATION },
+    { "lod", ObjTokens::LEVEL_OF_DETAIL },
+    { "usemtl", ObjTokens::MATERIAL_NAME },
+    { "mtllib", ObjTokens::MATERIAL_LIBRARY },
+    { "shadow_obj", ObjTokens::SHADOW_CASTING },
+    { "trace_obj", ObjTokens::RAY_TRACING },
+    { "ctech", ObjTokens::CURVE_APPROXIMATION_TECHNIQUE },
+    { "stech", ObjTokens::SURFACE_APPROXIMATION_TECHNIQUE },
+    { "#", ObjTokens::COMMENT },
 };
 
-namespace {
+auto trim( const std::string_view str ) -> std::string_view {
+    const auto begin{ str.find_first_not_of( " \t" ) };
 
-auto split( std::string_view str, char delim ) -> std::vector<std::string> {
-    std::vector<std::string> result{};
-    auto left = str.begin();
-    for ( auto it = left; it != str.end(); ++it ) {
-        if ( *it == delim ) {
-            result.emplace_back( &*left, it - left );
-            left = it + 1;
-        }
+    if ( begin == std::string_view::npos ) {
+        return {};
     }
-    if ( left != str.end() ) result.emplace_back( &*left, str.end() - left );
-    return result;
+
+    const auto end{ str.find_last_not_of( " \t" ) };
+
+    return str.substr( begin, ( end - begin ) + 1 );
 }
 
-[[nodiscard]] auto parseVertexString( std::string_view str ) -> std::tuple<float, float, float> {
-    const auto vertexValuesString = split( str, ' ' );
-    const auto [x, y, z] = std::make_tuple( std::stof( vertexValuesString[0] ), std::stof( vertexValuesString[1] ),
-                                            std::stof( vertexValuesString[2] ) );
-    return { x, y, z };
+auto splitWhitespace( const std::string_view str ) -> std::vector<std::string_view> {
+    auto parts{ std::vector<std::string_view>{} };
+
+    size_t pos{ 0 };
+
+    while ( pos < str.size() ) {
+        const auto start{ str.find_first_not_of( " \t", pos ) };
+
+        if ( start == std::string_view::npos ) {
+            break;
+        }
+
+        auto end{ str.find_first_of( " \t", start ) };
+
+        if ( end == std::string_view::npos ) {
+            end = str.size();
+        }
+
+        parts.push_back( str.substr( start, end - start ) );
+
+        pos = end;
+    }
+
+    return parts;
 }
 
-[[nodiscard]] auto parseNormalString( std::string_view str ) -> std::tuple<float, float, float> {
-    const auto normalValuesString = split( str, ' ' );
-    const auto [x, y, z] = std::make_tuple( std::stof( normalValuesString[0] ), std::stof( normalValuesString[1] ),
-                                            std::stof( normalValuesString[2] ) );
-    return { x, y, z };
+auto splitSlashes( const std::string_view str ) -> std::vector<std::string_view> {
+    auto parts{ std::vector<std::string_view>{} };
+
+    size_t start{ 0 };
+
+    while ( start <= str.size() ) {
+        auto end{ str.find( '/', start ) };
+
+        if ( end == std::string_view::npos ) {
+            end = str.size();
+        }
+
+        parts.push_back( str.substr( start, end - start ) );
+
+        start = end + 1;
+    }
+
+    return parts;
 }
 
-[[nodiscard]] auto parseTexCoordString( std::string_view str ) -> std::tuple<float, float> {
-    const auto texCoordValuesString = split( str, ' ' );
-    const auto [u, v] = std::make_tuple( std::stof( texCoordValuesString[0] ), std::stof( texCoordValuesString[1] ) );
-    return { u, v };
+auto parseFloat( const std::string_view token ) -> float {
+    auto value{ 0.0f };
+    const auto result{ std::from_chars( token.data(), token.data() + token.size(), value ) };
+
+    if ( result.ec != std::errc{} || result.ptr != token.data() + token.size() ) {
+        throw std::runtime_error( std::format( "mesh: malformed number: {}", token ) );
+    }
+
+    return value;
 }
 
-[[nodiscard]] auto parseTriangleString( std::string_view str ) -> ObjFileTriangleIndices {
-    const auto indicesString = split( str, ' ' );
+auto parseIndex( const std::string_view token ) -> int {
+    auto value{ 0 };
+    const auto result{ std::from_chars( token.data(), token.data() + token.size(), value ) };
 
-    ObjFileTriangleIndices triangle{};
+    if ( result.ec != std::errc{} || result.ptr != token.data() + token.size() ) {
+        throw std::runtime_error( std::format( "mesh: malformed index: {}", token ) );
+    }
 
-    for ( int i = 0; auto &&indexString : std::move( indicesString ) ) {
-        const auto indicies = split( indexString, '/' );
-        const auto [v, t, n] =
-            std::make_tuple( std::stoi( indicies[0] ), std::stoi( indicies[1] ), std::stoi( indicies[2] ) );
+    if ( value <= 0 ) {
+        throw std::runtime_error( std::format( "mesh: invalid index: {}", value ) );
+    }
 
-        // In obj file indicies start from 1, but in our code we start from 0
-        triangle.vertexIndex[i] = v - 1;
-        triangle.normalIndex[i] = n - 1;
-        triangle.texCoordIndex[i] = t - 1;
+    return value - 1;
+}
 
-        ++i;
+auto parseFaceCorner( const std::string_view corner ) -> std::tuple<int, int, int> {
+    const auto parts{ splitSlashes( corner ) };
+
+    if ( parts.size() > 3 ) {
+        throw std::runtime_error( std::format( "mesh: malformed face corner: {}", corner ) );
+    }
+
+    if ( parts[ 0 ].empty() ) {
+        throw std::runtime_error( std::format( "mesh: malformed face corner: {}", corner ) );
+    }
+
+    auto vertexIndex{ parseIndex( parts[ 0 ] ) };
+    auto texCoordIndex{ -1 };
+    auto normalIndex{ -1 };
+
+    if ( parts.size() >= 2 && !parts[ 1 ].empty() ) {
+        texCoordIndex = parseIndex( parts[ 1 ] );
+    }
+
+    if ( parts.size() == 3 && !parts[ 2 ].empty() ) {
+        normalIndex = parseIndex( parts[ 2 ] );
+    }
+
+    return { vertexIndex, texCoordIndex, normalIndex };
+}
+
+auto parseTriangle( const std::string_view payload ) -> ObjFileTriangleIndices {
+    const auto corners{ splitWhitespace( payload ) };
+
+    if ( corners.size() != 3 ) {
+        throw std::runtime_error( std::format( "mesh: not a triangle face: {}", payload ) );
+    }
+
+    auto triangle{ ObjFileTriangleIndices{} };
+
+    for ( size_t corner{ 0 }; corner < 3; ++corner ) {
+        const auto [ vertexIndex, texCoordIndex, normalIndex ] = parseFaceCorner( corners[ corner ] );
+
+        triangle.vertexIndex[ corner ] = vertexIndex;
+        triangle.texCoordIndex[ corner ] = texCoordIndex;
+        triangle.normalIndex[ corner ] = normalIndex;
     }
 
     return triangle;
 }
-}  // namespace
 
-// [[nodiscard]]
-// auto readWavefrontObjFile( const std::string &filePath ) -> std::shared_ptr<SeparatedBuffersMesh> {
-//     // Assert file exist.
-//     if ( !std::filesystem::exists( filePath ) ) {
-//         throw std::runtime_error( std::format( "File \"{}\" not exist!", filePath ) );
-//     }
+export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) -> std::shared_ptr<OBJMesh> {
+    auto ec{ std::error_code{} };
 
-//     // Open file.
-//     std::ifstream fileHandle;
-//     fileHandle.open( filePath );
-//     if ( !fileHandle ) {
-//         throw std::runtime_error( std::format( "Somehow file \"{}\" not opened!", filePath ) );
-//     }
+    if ( !std::filesystem::exists( filePath, ec ) ) {
+        throw std::runtime_error( std::format( "mesh: file does not exist: {}", filePath ) );
+    }
 
-//     // Buffer to read in.
-//     auto objMesh = ObjMesh{};
+    auto file{ std::ifstream{ filePath } };
 
-//     // Read file content
-//     std::string str;
-//     while ( std::getline( fileHandle, str ) ) {
-//         if ( str.starts_with( tokens_[ObjTokens::COMMENT] ) ) {
-//             continue;
-//         } else if ( str.starts_with( tokens_[ObjTokens::OBJECT_NAME] ) ) {
-//             objMesh.setName( str.erase( 0, tokens_[ObjTokens::OBJECT_NAME].length() ) );
-//             continue;
-//         } else if ( str.starts_with( tokens_[ObjTokens::GEOMETRIC_VERTICES] ) ) {
-//             const auto vertexString = str.erase( 0, tokens_[ObjTokens::GEOMETRIC_VERTICES].length() );
-//             const auto [x, y, z] = parseVertexString( vertexString );
-//             objMesh.vertices_.push_back( vector3<MeshValueType>{ x, y, z } );
-//             continue;
-//         } else if ( str.starts_with( tokens_[ObjTokens::VERTEX_NORMALS] ) ) {
-//             const auto normalString = str.erase( 0, tokens_[ObjTokens::VERTEX_NORMALS].length() );
-//             const auto [nx, ny, nz] = parseNormalString( normalString );
-//             objMesh.normals_.push_back( vector3<MeshValueType>{ nx, ny, nz } );
-//             continue;
-//         } else if ( str.starts_with( tokens_[ObjTokens::TEXTURE_VERTICES] ) ) {
-//             const auto texcrdString = str.erase( 0, tokens_[ObjTokens::TEXTURE_VERTICES].length() );
-//             const auto [u, v] = parseTexCoordString( texcrdString );
-//             objMesh.texcrds_.push_back( vector2<float>{ u, v } );
-//             continue;
-//         } else if ( str.starts_with( tokens_[ObjTokens::FACE] ) ) {
-//             const auto triangleString = str.erase( 0, tokens_[ObjTokens::FACE].length() );
-//             const auto triangle = parseTriangleString( triangleString );
-//             objMesh.triangles_.push_back( triangle );
-//             continue;
-//         }
-//     }
+    if ( !file.is_open() ) {
+        throw std::runtime_error( std::format( "mesh: cannot open file: {}", filePath ) );
+    }
 
-//     auto mesh = new SeparatedBuffersMesh{ objMesh };
+    auto name{ std::string{} };
+    auto vertices{ std::vector<float>{} };
+    auto vnormals{ std::vector<float>{} };
+    auto txcoords{ std::vector<float>{} };
+    auto triangles{ std::vector<ObjFileTriangleIndices>{} };
 
-//     return std::shared_ptr<SeparatedBuffersMesh>( mesh );
-// }
+    auto line{ std::string{} };
+
+    while ( std::getline( file, line ) ) {
+        if ( !line.empty() && line.back() == '\r' ) {
+            line.pop_back();
+        }
+
+        const auto trimmed{ trim( line ) };
+
+        if ( trimmed.empty() ) {
+            continue;
+        }
+
+        const auto separator{ trimmed.find_first_of( " \t" ) };
+        const auto keyword{ trimmed.substr( 0, separator ) };
+
+        auto payload{ std::string_view{} };
+
+        if ( separator != std::string_view::npos ) {
+            payload = trim( trimmed.substr( separator + 1 ) );
+        }
+
+        const auto token{ tokens.find( keyword ) };
+
+        if ( token == tokens.end() ) {
+            continue;
+        }
+
+        if ( token->second == ObjTokens::COMMENT ) {
+            continue;
+        } else if ( token->second == ObjTokens::OBJECT_NAME ) {
+            name = std::string{ payload };
+        } else if ( token->second == ObjTokens::GEOMETRIC_VERTICES ) {
+            const auto components{ splitWhitespace( payload ) };
+
+            if ( components.size() < 3 ) {
+                throw std::runtime_error( std::format( "mesh: malformed vertex: {}", payload ) );
+            }
+
+            vertices.push_back( parseFloat( components[ 0 ] ) );
+            vertices.push_back( parseFloat( components[ 1 ] ) );
+            vertices.push_back( parseFloat( components[ 2 ] ) );
+        } else if ( token->second == ObjTokens::VERTEX_NORMALS ) {
+            const auto components{ splitWhitespace( payload ) };
+
+            if ( components.size() < 3 ) {
+                throw std::runtime_error( std::format( "mesh: malformed normal: {}", payload ) );
+            }
+
+            vnormals.push_back( parseFloat( components[ 0 ] ) );
+            vnormals.push_back( parseFloat( components[ 1 ] ) );
+            vnormals.push_back( parseFloat( components[ 2 ] ) );
+        } else if ( token->second == ObjTokens::TEXTURE_VERTICES ) {
+            const auto components{ splitWhitespace( payload ) };
+
+            if ( components.size() < 2 ) {
+                throw std::runtime_error( std::format( "mesh: malformed texcoord: {}", payload ) );
+            }
+
+            txcoords.push_back( parseFloat( components[ 0 ] ) );
+            txcoords.push_back( parseFloat( components[ 1 ] ) );
+        } else if ( token->second == ObjTokens::FACE ) {
+            triangles.push_back( parseTriangle( payload ) );
+        }
+    }
+
+    const auto vertexCount{ vertices.size() / 3 };
+    const auto normalCount{ vnormals.size() / 3 };
+    const auto texCoordCount{ txcoords.size() / 2 };
+
+    for ( const auto& triangle : triangles ) {
+        for ( size_t corner{ 0 }; corner < 3; ++corner ) {
+            const auto vertexIndex{ triangle.vertexIndex[ corner ] };
+
+            if ( vertexIndex < 0 || static_cast<size_t>( vertexIndex ) >= vertexCount ) {
+                throw std::runtime_error(
+                    std::format( "mesh: vertex index {} out of range: {} vertices", vertexIndex, vertexCount ) );
+            }
+
+            const auto normalIndex{ triangle.normalIndex[ corner ] };
+
+            if ( normalIndex != -1 && static_cast<size_t>( normalIndex ) >= normalCount ) {
+                throw std::runtime_error(
+                    std::format( "mesh: normal index {} out of range: {} normals", normalIndex, normalCount ) );
+            }
+
+            const auto texCoordIndex{ triangle.texCoordIndex[ corner ] };
+
+            if ( texCoordIndex != -1 && static_cast<size_t>( texCoordIndex ) >= texCoordCount ) {
+                throw std::runtime_error( std::format( "mesh: texcoord index {} out of range: {} texcoords",
+                                                       texCoordIndex, texCoordCount ) );
+            }
+        }
+    }
+
+    return std::make_shared<OBJMesh>( name, std::move( vertices ), std::move( vnormals ), std::move( txcoords ),
+                                      std::move( triangles ) );
+}
 
 }  // namespace tire
