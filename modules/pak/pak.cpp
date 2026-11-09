@@ -87,10 +87,12 @@ public:
     ~Pak() = default;
 
     [[nodiscard]] auto path() const -> std::filesystem::path {
+        //
         return _path;
     }
 
     [[nodiscard]] auto entries() const -> std::vector<PakEntry> {
+        //
         return _entries;
     }
 
@@ -126,7 +128,8 @@ public:
             _stream.read( reinterpret_cast<char*>( content.data() ), static_cast<std::streamsize>( length ) );
 
             if ( !_stream ) {
-                throw std::runtime_error( std::format( "pak: short read on entry: {} in {}", entry.name, _path.string() ) );
+                throw std::runtime_error(
+                    std::format( "pak: short read on entry: {} in {}", entry.name, _path.string() ) );
             }
         }
 
@@ -152,7 +155,8 @@ public:
         }
 
         if ( !content.empty() ) {
-            out.write( reinterpret_cast<const char*>( content.data() ), static_cast<std::streamsize>( content.size() ) );
+            out.write( reinterpret_cast<const char*>( content.data() ),
+                       static_cast<std::streamsize>( content.size() ) );
 
             if ( !out ) {
                 throw std::runtime_error( std::format( "pak: short write: {}", filepath.string() ) );
@@ -171,8 +175,8 @@ public:
 private:
     auto parseDirectory( size_t dirOffset, size_t dirSize ) -> void {
         if ( ( dirSize % pakEntrySize ) != 0 ) {
-            throw std::runtime_error(
-                std::format( "pak: directory size {} is not a multiple of {}: {}", dirSize, pakEntrySize, _path.string() ) );
+            throw std::runtime_error( std::format( "pak: directory size {} is not a multiple of {}: {}", dirSize,
+                                                   pakEntrySize, _path.string() ) );
         }
 
         if ( ( dirOffset + dirSize ) > fileSize() ) {
@@ -196,7 +200,8 @@ private:
             _stream.read( reinterpret_cast<char*>( &raw ), sizeof( PakEntryRaw ) );
 
             if ( !_stream ) {
-                throw std::runtime_error( std::format( "pak: short read on directory entry {}: {}", i, _path.string() ) );
+                throw std::runtime_error(
+                    std::format( "pak: short read on directory entry {}: {}", i, _path.string() ) );
             }
 
             _entries.push_back( PakEntry{ std::string{ raw.name, strnlen( raw.name, pakEntryNameSize ) },
@@ -210,7 +215,8 @@ private:
         const auto size{ std::filesystem::file_size( _path, ec ) };
 
         if ( ec ) {
-            throw std::runtime_error( std::format( "pak: cannot get file size: {} ({})", _path.string(), ec.message() ) );
+            throw std::runtime_error(
+                std::format( "pak: cannot get file size: {} ({})", _path.string(), ec.message() ) );
         }
 
         return size;

@@ -59,3 +59,5 @@ Follow it and all will be ok.
 - Do not use function "acceptor" arguments or "out" parameters, use return value.
 
 - Always use c++20 modules.
+
+- If function, method or lambda definition occupy exactly one line add a `//` to formatter place it in several lines in "brace open /n code /n brace close format"
