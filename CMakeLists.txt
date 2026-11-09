@@ -249,6 +249,7 @@ target_link_libraries(barewindow
     render
     glfw
     vulkan
+    pak
     log
 )
 
@@ -262,6 +263,5 @@ target_compile_features(${KUAKE_EXE} PUBLIC cxx_std_26)
 target_compile_options(${KUAKE_EXE} PRIVATE "${CXX_STANDART}")
 target_link_libraries(${KUAKE_EXE}
     barewindow
-    log
 )
 
