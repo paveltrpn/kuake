@@ -29,7 +29,30 @@ export enum class MdlFrameType : std::int32_t {
     GROUP = 1,
 };
 
-/* MDL header */
+// MDL header
+//
+// ident is the magic number of the file. It is used to identify the file type. ident must be equal to 1330660425 or to
+// the string “IDPO”. We can obtain this number with the expression (('2'<<24) + ('P'<<16) + ('D'<<8) + 'I').
+//
+// version is the version number of the file format and must be equal to 6.
+//
+// scale and translate are needed to obtain the real vertex coordinates of the model. scale is
+// a scale factor and translate a translation vector (or the origin of the model). You have to first multiply the
+// respective value of scale with the vertex coordinate and then, add the respective value of translate to the result:
+//
+// vreal[i] = (scale[i] * vertex[i]) + translate[i];
+// where i ranges from 0 ou 2 (x, y and z coordinates).
+//
+// boundingradius is the radius of a sphere in which the whole model can fit (used for collision detection for exemple).
+//
+// eyeposition is... eyes' position (if the model is for a monster or other NPC). Make what you want of it.
+//
+// num_skins is the number of textures present in the file. skinwidth and skinheight are respectively
+// the with and height of the textures. All textures must have the same size.
+//
+// num_verts is the number of vertices of one frame.
+// num_tris is the number of triangles of the model.
+// num_frames is the number of frames of the model.
 export struct MdlHeader {
     std::int32_t _ident{};    // magic number: "IDPO"
     std::int32_t _version{};  // version: 6
