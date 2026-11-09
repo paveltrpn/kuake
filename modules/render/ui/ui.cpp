@@ -73,7 +73,7 @@ UiVK::UiVK() {
     const auto fontFile = Config::instance().get<std::string>( "ui_font" );
 
     try {
-        _testImage = std::make_shared<TextureImage>( basePath + "/assets/img_fonts/" + fontFile );
+        _testImage = std::make_shared<TextureImage>( basePath + "/assets/fonts/" + fontFile );
     } catch ( std::exception& e ) {
         log::fatal()( "font image {}", e.what() );
     }
