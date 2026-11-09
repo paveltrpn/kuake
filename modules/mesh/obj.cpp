@@ -299,95 +299,116 @@ export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath )
             continue;
         }
 
-        if ( token->second == ObjTokens::COMMENT ) {
-            continue;
-        } else if ( token->second == ObjTokens::OBJECT_NAME ) {
-            name = std::string{ payload };
-        } else if ( token->second == ObjTokens::GEOMETRIC_VERTICES ) {
-            const auto components = splitWhitespace( payload );
-
-            if ( components.size() < 3 ) {
-                return std::unexpected( std::format( "mesh: malformed vertex: {}", payload ) );
+        switch ( token->second ) {
+            case ObjTokens::COMMENT: {
+                continue;
             }
 
-            const auto x = parseFloat( components[0] );
-
-            if ( !x.has_value() ) {
-                return std::unexpected( x.error() );
+            case ObjTokens::OBJECT_NAME: {
+                name = std::string{ payload };
+                break;
             }
 
-            const auto y = parseFloat( components[1] );
+            case ObjTokens::GEOMETRIC_VERTICES: {
+                const auto components = splitWhitespace( payload );
 
-            if ( !y.has_value() ) {
-                return std::unexpected( y.error() );
+                if ( components.size() < 3 ) {
+                    return std::unexpected( std::format( "mesh: malformed vertex: {}", payload ) );
+                }
+
+                const auto x = parseFloat( components[0] );
+
+                if ( !x.has_value() ) {
+                    return std::unexpected( x.error() );
+                }
+
+                const auto y = parseFloat( components[1] );
+
+                if ( !y.has_value() ) {
+                    return std::unexpected( y.error() );
+                }
+
+                const auto z = parseFloat( components[2] );
+
+                if ( !z.has_value() ) {
+                    return std::unexpected( z.error() );
+                }
+
+                vertices.push_back( x.value() );
+                vertices.push_back( y.value() );
+                vertices.push_back( z.value() );
+                break;
             }
 
-            const auto z = parseFloat( components[2] );
+            case ObjTokens::VERTEX_NORMALS: {
+                const auto components = splitWhitespace( payload );
 
-            if ( !z.has_value() ) {
-                return std::unexpected( z.error() );
+                if ( components.size() < 3 ) {
+                    return std::unexpected( std::format( "mesh: malformed normal: {}", payload ) );
+                }
+
+                const auto x = parseFloat( components[0] );
+
+                if ( !x.has_value() ) {
+                    return std::unexpected( x.error() );
+                }
+
+                const auto y = parseFloat( components[1] );
+
+                if ( !y.has_value() ) {
+                    return std::unexpected( y.error() );
+                }
+
+                const auto z = parseFloat( components[2] );
+
+                if ( !z.has_value() ) {
+                    return std::unexpected( z.error() );
+                }
+
+                vnormals.push_back( x.value() );
+                vnormals.push_back( y.value() );
+                vnormals.push_back( z.value() );
+                break;
             }
 
-            vertices.push_back( x.value() );
-            vertices.push_back( y.value() );
-            vertices.push_back( z.value() );
-        } else if ( token->second == ObjTokens::VERTEX_NORMALS ) {
-            const auto components = splitWhitespace( payload );
+            case ObjTokens::TEXTURE_VERTICES: {
+                const auto components = splitWhitespace( payload );
 
-            if ( components.size() < 3 ) {
-                return std::unexpected( std::format( "mesh: malformed normal: {}", payload ) );
+                if ( components.size() < 2 ) {
+                    return std::unexpected( std::format( "mesh: malformed texcoord: {}", payload ) );
+                }
+
+                const auto x = parseFloat( components[0] );
+
+                if ( !x.has_value() ) {
+                    return std::unexpected( x.error() );
+                }
+
+                const auto y = parseFloat( components[1] );
+
+                if ( !y.has_value() ) {
+                    return std::unexpected( y.error() );
+                }
+
+                txcoords.push_back( x.value() );
+                txcoords.push_back( y.value() );
+                break;
             }
 
-            const auto x = parseFloat( components[0] );
+            case ObjTokens::FACE: {
+                const auto parsed = parseTriangle( payload );
 
-            if ( !x.has_value() ) {
-                return std::unexpected( x.error() );
+                if ( !parsed.has_value() ) {
+                    return std::unexpected( parsed.error() );
+                }
+
+                triangles.push_back( parsed.value() );
+                break;
             }
 
-            const auto y = parseFloat( components[1] );
-
-            if ( !y.has_value() ) {
-                return std::unexpected( y.error() );
+            default: {
+                break;
             }
-
-            const auto z = parseFloat( components[2] );
-
-            if ( !z.has_value() ) {
-                return std::unexpected( z.error() );
-            }
-
-            vnormals.push_back( x.value() );
-            vnormals.push_back( y.value() );
-            vnormals.push_back( z.value() );
-        } else if ( token->second == ObjTokens::TEXTURE_VERTICES ) {
-            const auto components = splitWhitespace( payload );
-
-            if ( components.size() < 2 ) {
-                return std::unexpected( std::format( "mesh: malformed texcoord: {}", payload ) );
-            }
-
-            const auto x = parseFloat( components[0] );
-
-            if ( !x.has_value() ) {
-                return std::unexpected( x.error() );
-            }
-
-            const auto y = parseFloat( components[1] );
-
-            if ( !y.has_value() ) {
-                return std::unexpected( y.error() );
-            }
-
-            txcoords.push_back( x.value() );
-            txcoords.push_back( y.value() );
-        } else if ( token->second == ObjTokens::FACE ) {
-            const auto parsed = parseTriangle( payload );
-
-            if ( !parsed.has_value() ) {
-                return std::unexpected( parsed.error() );
-            }
-
-            triangles.push_back( parsed.value() );
         }
     }
 
