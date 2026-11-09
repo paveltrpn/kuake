@@ -34,7 +34,7 @@ public:
             log::error()( "Warning: Singleton already initialized. Ignoring new arguments." );
         }
 
-        std::call_once( _initFlag, [&]() {
+        std::call_once( _initFlag, [&]() -> void {
             _instance.store( new Config( fname ) );
             _initSuccess = true;
         } );
