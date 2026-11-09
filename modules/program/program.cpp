@@ -17,10 +17,10 @@ module;
 #include <shaderc/shaderc.hpp>
 
 #include "context/context.h"
-#include "log/log.h"
 
 export module program : program;
 
+import log;
 import : definitions;
 import : programsource;
 import : bytecodesource;

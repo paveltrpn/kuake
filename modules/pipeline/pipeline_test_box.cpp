@@ -9,10 +9,9 @@ module;
 
 #include "context/context.h"
 
-#include "log/log.h"
-
 export module pipeline : pipelinetestbox;
 
+import log;
 import program;
 import : pipeline;
 

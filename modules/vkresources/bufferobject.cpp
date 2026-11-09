@@ -2,6 +2,8 @@ module;
 
 #include <cstddef>
 #include <cstring>
+#include <exception>
+#include <print>
 #include <utility>
 
 #include <vulkan/vulkan.h>
@@ -11,7 +13,6 @@ module;
 #include "vma/vk_mem_alloc.h"
 
 #include "context/context.h"
-#include "log/log.h"
 
 export module vkresources : bufferobject;
 
@@ -105,7 +106,8 @@ export struct BufferObject final {
 
     auto memcpy( const void* data, size_t size, size_t offset ) const -> void {
         if ( size > _size ) {
-            log::warning()( "target memory chunk larger than allocated!" );
+            std::println( "target memory chunk larger than allocated!" );
+            std::terminate();
         }
 
         auto* allocator = Context::instance().allocator();

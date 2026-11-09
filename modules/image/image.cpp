@@ -5,7 +5,8 @@
 #include <sstream>
 
 #include "image.h"
-#include "log/log.h"
+
+import log;
 
 namespace tire {
 

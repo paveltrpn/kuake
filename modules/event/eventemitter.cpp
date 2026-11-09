@@ -4,7 +4,8 @@
 #include "event.h"
 #include "eventemitter.h"
 #include "eventobserver.h"
-#include "log/log.h"
+
+import log;
 
 namespace tire {
 

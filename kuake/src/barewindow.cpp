@@ -24,11 +24,10 @@ module;
 #include "render/rendervk.h"
 #include "context/context.h"
 
-#include "log/log.h"
-
 export module barewindow : barewindow;
 
 import config;
+import log;
 import program;
 import : testscene;
 

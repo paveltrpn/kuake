@@ -7,7 +7,6 @@
 #include "vma/vk_mem_alloc.h"
 
 #include "context.h"
-#include "log/log.h"
 
 // import : commands;
 

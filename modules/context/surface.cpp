@@ -1,5 +1,6 @@
 
 #include <exception>
+#include <format>
 
 #define SURFACE_X11
 
@@ -14,7 +15,8 @@
 #include "vkinstance.h"
 #include "device.h"
 #include "surface.h"
-#include "log/log.h"
+
+import log;
 
 namespace tire {
 

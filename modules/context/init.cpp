@@ -6,7 +6,8 @@
 #include <vulkan/vk_enum_string_helper.h>
 
 #include "context.h"
-#include "log/log.h"
+
+import log;
 
 namespace tire {
 

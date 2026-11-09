@@ -1,6 +1,7 @@
 
-#include "log/log.h"
+#include <exception>
 
+import log;
 import barewindow;
 
 auto main( int argc, char** argv ) -> int {

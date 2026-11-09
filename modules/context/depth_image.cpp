@@ -1,7 +1,8 @@
 
 #include "depth_image.h"
-#include "log/log.h"
 #include "vulkan/vulkan_core.h"
+
+import log;
 
 namespace tire {
 

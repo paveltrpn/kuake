@@ -6,14 +6,13 @@ module;
 
 #include "context/context.h"
 
-#include "log/log.h"
-
 #include "algebra/vector2.h"
 #include "algebra/vector3.h"
 #include "algebra/vector4.h"
 
 export module pipeline : pipelineui;
 
+import log;
 import program;
 import : pipeline;
 

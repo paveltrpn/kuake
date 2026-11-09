@@ -5,7 +5,8 @@
 #include <fstream>
 
 #include "tga.h"
-#include "log/log.h"
+
+import log;
 
 namespace tire {
 

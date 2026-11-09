@@ -42,23 +42,15 @@ set_target_properties(algebra PROPERTIES LINKER_LANGUAGE CXX)
 # ================================
 # Module log
 # ================================
-file(GLOB_RECURSE MOD_LOG_SRC "modules/log/*.cpp" "modules/log/*.h")
-add_library(log ${MOD_LOG_SRC})
+file(GLOB MOD_LOG_SRC "modules/log/*.cpp")
+add_library(log)
+target_sources(log
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+    ${MOD_LOG_SRC}
+)
+target_compile_features(log PUBLIC cxx_std_26)
 target_compile_options(log PRIVATE "${CXX_STANDART}")
-target_link_libraries(log
-   algebra
-)
-
-# ================================
-# Module mesh
-# ================================
-file(GLOB MOD_MESH_SRC "modules/mesh/*.cpp" "modules/mesh/*.h")
-add_library(mesh ${MOD_MESH_SRC})
-target_compile_options(mesh PRIVATE "${CXX_STANDART}")
-target_link_libraries(mesh
-   algebra
-   log
-)
 
 # ================================
 # Module config
@@ -78,6 +70,17 @@ target_include_directories(config PUBLIC
 target_link_libraries(config log)
 
 # ================================
+# Module mesh
+# ================================
+file(GLOB MOD_MESH_SRC "modules/mesh/*.cpp" "modules/mesh/*.h")
+add_library(mesh ${MOD_MESH_SRC})
+target_compile_options(mesh PRIVATE "${CXX_STANDART}")
+target_link_libraries(mesh
+   algebra
+   log
+)
+
+# ================================
 # Module context
 # ================================
 file(GLOB_RECURSE MOD_CONTEXT_SRC "modules/context/*.cpp" "src/context/*.h")
@@ -87,6 +90,7 @@ target_link_libraries(context
     vulkan
     config
     image
+    log
 )
 
 # ================================
@@ -113,6 +117,7 @@ target_link_libraries(render
     vkresources
     graph
     pipeline
+    log
 )
 
 # ================================
@@ -175,7 +180,6 @@ target_sources(vkresources
 target_compile_features(vkresources PUBLIC cxx_std_26)
 target_link_libraries(vkresources
     context
-    log
 )
 
 # ================================
@@ -231,6 +235,7 @@ target_link_libraries(barewindow
     render
     glfw
     vulkan
+    log
 )
 
 # ================================
@@ -243,5 +248,6 @@ target_compile_features(${KUAKE_EXE} PUBLIC cxx_std_26)
 target_compile_options(${KUAKE_EXE} PRIVATE "${CXX_STANDART}")
 target_link_libraries(${KUAKE_EXE}
     barewindow
+    log
 )
 

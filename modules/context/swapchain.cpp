@@ -8,9 +8,9 @@
 
 #include "context.h"
 #include "depth_image.h"
-#include "log/log.h"
 
 import config;
+import log;
 
 namespace tire {
 

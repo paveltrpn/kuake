@@ -29,7 +29,7 @@
 #define VMA_IMPLEMENTATION
 #include "vma/vk_mem_alloc.h"
 
-#include "log/log.h"
+import log;
 
 namespace tire {
 

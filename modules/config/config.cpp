@@ -10,9 +10,10 @@ module;
 #include <fstream>
 
 #include "nlohmann/json.hpp"
-#include "log/log.h"
 
 export module config : config;
+
+import log;
 
 namespace tire {
 

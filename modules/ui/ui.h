@@ -5,8 +5,6 @@
 #include <forward_list>
 #include <cstdint>
 
-#include "log/log.h"
-
 #include "label.h"
 #include "billboard.h"
 

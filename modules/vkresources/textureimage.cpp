@@ -1,6 +1,8 @@
 module;
 
 #include <cstring>
+#include <exception>
+#include <print>
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>
@@ -9,7 +11,6 @@ module;
 #include "vma/vk_mem_alloc.h"
 
 #include "context/context.h"
-#include "log/log.h"
 #include "image/image.h"
 #include "image/tga.h"
 
@@ -84,7 +85,8 @@ private:
             const auto err = vmaCreateBuffer( Context::instance().allocator(), &stagingBufferInfo, &vmaallocInfo,
                                               &_stagingBuffer, &_stagingAllocation, nullptr );
             if ( err != VK_SUCCESS ) {
-                log::fatal()( "error while creating staging buffer {}", string_VkResult( err ) );
+                std::println( "error while creating staging buffer {}", string_VkResult( err ) );
+                std::terminate();
             }
         }
     }
@@ -123,7 +125,8 @@ private:
             const auto err = vmaCreateImage( Context::instance().allocator(), &imgCreateInfo, &allocCreateInfo,
                                              &_deviceImage, &_deviceAllocation, nullptr );
             if ( err != VK_SUCCESS ) {
-                log::fatal()( "error while creating device image {}", string_VkResult( err ) );
+                std::println( "error while creating device image {}", string_VkResult( err ) );
+                std::terminate();
             }
         }
     }
@@ -202,7 +205,8 @@ private:
         {
             const auto err = vkCreateImageView( Context::instance().device(), &imageinfo, nullptr, &_imageView );
             if ( err != VK_SUCCESS ) {
-                log::fatal()( "error while create image view {}", string_VkResult( err ) );
+                std::println( "error while create image view {}", string_VkResult( err ) );
+                std::terminate();
             }
         }
     }

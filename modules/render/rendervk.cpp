@@ -1,7 +1,7 @@
 
 #include "rendervk.h"
-#include "log/log.h"
 
+import log;
 import graph;
 
 namespace tire {

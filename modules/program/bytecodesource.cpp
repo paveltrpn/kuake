@@ -5,16 +5,16 @@ module;
 #include <vector>
 #include <filesystem>
 #include <fstream>
+#include <format>
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "log/log.h"
-
 export module program : bytecodesource;
 
 import config;
+import log;
 import : definitions;
 import : programsource;
 

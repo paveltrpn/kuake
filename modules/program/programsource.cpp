@@ -3,11 +3,11 @@ module;
 #include <string>
 #include <filesystem>
 #include <vector>
-
-#include "log/log.h"
+#include <format>
 
 export module program : programsource;
 
+import log;
 import : definitions;
 
 namespace tire {

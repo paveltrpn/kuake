@@ -12,8 +12,6 @@
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "log/log.h"
-
 namespace tire {
 
 enum class CommandScopeState {
@@ -91,7 +89,7 @@ struct CommandScope {
     auto end() -> void {
         //
         if ( _state != CommandScopeState::BEGIN ) {
-            log::warning()( "You must call begin() for scope first!" );
+            return;
         }
 
         post();
@@ -108,12 +106,9 @@ struct CommandScope {
     }
 
     [[nodiscard]]
-    auto semaphores() const -> std::vector<VkSemaphore> {
-        if constexpr ( std::is_same_v<T, AsyncScopeData> ) {
-            return std::get<1>( _h.promise()._value );
-        } else {
-            log::fatal()( " There is no semaphores in BlockingScopeData!" );
-        };
+    auto semaphores() const -> std::vector<VkSemaphore> requires std::same_as<T, AsyncScopeData> {
+        //
+        return std::get<1>( _h.promise()._value );
     }
 
     [[nodiscard]]
@@ -131,7 +126,6 @@ struct CommandScope {
 private:
     void post() {
         if ( _state == CommandScopeState::END ) {
-            log::warning()( "Scope already at END state!" );
             return;
         }
 

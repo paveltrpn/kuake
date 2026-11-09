@@ -3,8 +3,8 @@
 
 #include "context/context.h"
 #include "rendervk.h"
-#include "log/log.h"
 
+import log;
 import program;
 
 namespace tire {

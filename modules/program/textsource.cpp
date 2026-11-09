@@ -1,14 +1,14 @@
 module;
 
 #include <print>
+#include <format>
 #include <string>
 #include <vector>
 #include <filesystem>
 #include <fstream>
 
-#include "log/log.h"
-
 import config;
+import log;
 
 export module program : textsource;
 

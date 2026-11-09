@@ -1,7 +1,6 @@
 
 #include <array>
 
-#include "log/log.h"
 #include "image/image.h"
 #include "algebra/vector2.h"
 #include "algebra/vector3.h"

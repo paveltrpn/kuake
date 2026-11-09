@@ -6,7 +6,7 @@
 #include "vkinstance.h"
 #include "device.h"
 
-#include "log/log.h"
+import log;
 
 namespace tire {
 

@@ -10,9 +10,9 @@
 #include "vkinstance.h"
 #include "device.h"
 #include "surface.h"
-#include "log/log.h"
 
 import config;
+import log;
 
 namespace tire {
 

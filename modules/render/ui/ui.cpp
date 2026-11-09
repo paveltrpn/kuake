@@ -1,5 +1,6 @@
 
 #include <array>
+#include <exception>
 #include <filesystem>
 
 #include <vulkan/vulkan.h>
@@ -9,7 +10,6 @@
 #include "vma/vk_mem_alloc.h"
 
 #include "context/context.h"
-#include "log/log.h"
 
 #include "ui/billboard.h"
 #include "ui/label.h"
@@ -17,6 +17,7 @@
 #include "ui.h"
 
 import config;
+import log;
 import program;
 import pipeline;
 import vkresources;
