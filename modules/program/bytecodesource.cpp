@@ -12,10 +12,9 @@ module;
 
 #include "log/log.h"
 
-import config;
-
 export module program : bytecodesource;
 
+import config;
 import : definitions;
 import : programsource;
 

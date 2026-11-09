@@ -30,7 +30,6 @@ endif()
 
 find_package(glslang 15.0 REQUIRED)
 find_package(glfw3 3.3 REQUIRED)
-find_package(nlohmann_json 3.11 REQUIRED)
 
 # ================================
 # Module algebra
@@ -73,6 +72,9 @@ target_sources(config
 )
 target_compile_features(config PUBLIC cxx_std_26)
 target_compile_options(config PRIVATE "${CXX_STANDART}")
+target_include_directories(config PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/libs/json/include
+)
 target_link_libraries(config log)
 
 # ================================
