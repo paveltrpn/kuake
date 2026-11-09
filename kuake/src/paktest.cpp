@@ -21,7 +21,7 @@ public:
         const std::string_view pakKey{ "--pak" };
 
         for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
-            if ( pakKey == argv[ i ] ) {
+            if ( pakKey == argv[i] ) {
                 _requested = true;
 
                 if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
@@ -31,7 +31,7 @@ public:
                     return;
                 }
 
-                listEntries( std::filesystem::path{ argv[ i + 1 ] } );
+                listEntries( std::filesystem::path{ argv[i + 1] } );
 
                 return;
             }

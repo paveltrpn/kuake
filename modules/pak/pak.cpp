@@ -6,6 +6,7 @@ module;
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <print>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -13,8 +14,6 @@ module;
 #include <cstring>
 
 export module pak : pak;
-
-import log;
 
 namespace tire {
 
@@ -133,7 +132,7 @@ public:
     }
 
     auto extract( const PakEntry& entry, const std::filesystem::path& destDir ) -> void {
-        log::notice()( "{}", entry._name );
+        std::print( "{}\n", entry._name );
 
         const auto filepath{ destDir / entry._name };
         const auto dirpath{ filepath.parent_path() };

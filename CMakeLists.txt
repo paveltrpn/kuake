@@ -81,7 +81,6 @@ target_sources(pak
 )
 target_compile_features(pak PUBLIC cxx_std_26)
 target_compile_options(pak PRIVATE "${CXX_STANDART}")
-target_link_libraries(pak log)
 
 # ================================
 # Module mesh
