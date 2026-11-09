@@ -53,11 +53,11 @@ target_link_libraries(log
 # ================================
 # kuake executable
 # ================================
-set(KUAKE_EXE tire)
+set(KUAKE_EXE kuake)
 add_executable(${KUAKE_EXE})
-target_sources(${TIRKUAKE_EXEE_EXE} PUBLIC "kuake/main.cpp")
+target_sources(${KUAKE_EXE} PUBLIC "kuake/main.cpp")
 target_compile_features(${KUAKE_EXE} PUBLIC cxx_std_26)
-target_compile_options(${TIRE_KUAKE_EXEEXE} PRIVATE "${CXX_STANDART}")
+target_compile_options(${KUAKE_EXE} PRIVATE "${CXX_STANDART}")
 target_link_libraries(${KUAKE_EXE}
     log
     algebra
