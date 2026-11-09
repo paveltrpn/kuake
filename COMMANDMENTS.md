@@ -63,3 +63,4 @@ Follow it and all will be ok.
 - If function, method or lambda definition occupy exactly one line add a `//` to formatter place it in several lines in "brace open /n code /n brace close format"
 
 - Do not use namespace level function calls like static_assert.
+- Do not use std namespace prefix on simple types (like cstdint).
