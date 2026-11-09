@@ -228,6 +228,19 @@ target_link_libraries(graph
 )
 
 # ================================
+# Module mdl
+# ================================
+file(GLOB MOD_MDL_SRC modules/mdl/*.cpp)
+add_library(mdl)
+target_sources(mdl
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+    ${MOD_MDL_SRC}
+)
+target_compile_features(mdl PUBLIC cxx_std_26)
+target_compile_options(mdl PRIVATE "${CXX_STANDART}")
+
+# ================================
 # Module barewindow
 # ================================
 file(GLOB_RECURSE EXE_BAREWINDOW_SRC "kuake/src/*.cpp")
