@@ -17,10 +17,9 @@ Follow it and all will be ok.
 - If a plan is implemented, give a good middle-sized commit message in MD format.
 - Commit message must be "pastable", do not use extra characters or guard them or give full pastable git command.
 
-- Start all class data members with `_` in camelCase.
-- Obviously, not use this pattern for private and protected class methods!
-- All "user facing" properties of class (that have explicit getters and setters) must have exact name (no underscore
-  or "m")
+- Start all class data members names with `_` in camelCase (only for DATA members not for class methods - i.e. functions!).
+- Even if struct is a POD use "undercsore" member name rule.
+- Use "rule of five" for every struct definition (only for structs with at least one any function member, special or not, do not aply this rule for POD structures).
 
 - No ternary operators, only explicit `if` statements.
 - Use maximum verbose lambda syntax.
@@ -54,7 +53,7 @@ Follow it and all will be ok.
 - Prefer std::format string facilities over old strams API. Prefer stringstream only as performans goal. 
 - Use std::numeric_limits instead of hardcoded values.
 - Use uppercase enum values.
-- Ignore bad_alloc like it never happens, this is world wide non recoverable failure.
+- Ignore bad_alloc like it never happens, this is worldwide non recoverable failure.
 - Never use `catch(...)`
 - Enclose a pointer and dereference operator in braces when it used alongside co_await operator.
 - Do not use function "acceptor" arguments or "out" parameters, use return value.
