@@ -105,9 +105,9 @@ export struct ArraysMesh : Mesh {
 
         for ( const auto& triangle : source.indices() ) {
             for ( size_t corner{ 0 }; corner < 3; ++corner ) {
-                const auto vertexId{ triangle.vertexIndex[ corner ] };
-                const auto normalId{ triangle.normalIndex[ corner ] };
-                const auto texCoordId{ triangle.texCoordIndex[ corner ] };
+                const auto vertexId{ triangle.vertexIndex[corner] };
+                const auto normalId{ triangle.normalIndex[corner] };
+                const auto texCoordId{ triangle.texCoordIndex[corner] };
 
                 if ( normalId == -1 ) {
                     throw std::runtime_error( "mesh: OBJMesh has no normals to expand" );
@@ -121,16 +121,16 @@ export struct ArraysMesh : Mesh {
                 const auto normalBase{ static_cast<size_t>( normalId * 3 ) };
                 const auto texCoordBase{ static_cast<size_t>( texCoordId * 2 ) };
 
-                _vertices.push_back( sourceVertices[ vertexBase + 0 ] );
-                _vertices.push_back( sourceVertices[ vertexBase + 1 ] );
-                _vertices.push_back( sourceVertices[ vertexBase + 2 ] );
+                _vertices.push_back( sourceVertices[vertexBase + 0] );
+                _vertices.push_back( sourceVertices[vertexBase + 1] );
+                _vertices.push_back( sourceVertices[vertexBase + 2] );
 
-                _vnormals.push_back( sourceNormals[ normalBase + 0 ] );
-                _vnormals.push_back( sourceNormals[ normalBase + 1 ] );
-                _vnormals.push_back( sourceNormals[ normalBase + 2 ] );
+                _vnormals.push_back( sourceNormals[normalBase + 0] );
+                _vnormals.push_back( sourceNormals[normalBase + 1] );
+                _vnormals.push_back( sourceNormals[normalBase + 2] );
 
-                _txcoords.push_back( sourceTexCoords[ texCoordBase + 0 ] );
-                _txcoords.push_back( sourceTexCoords[ texCoordBase + 1 ] );
+                _txcoords.push_back( sourceTexCoords[texCoordBase + 0] );
+                _txcoords.push_back( sourceTexCoords[texCoordBase + 1] );
             }
         }
     }
@@ -167,13 +167,13 @@ export struct IndexedMesh : Mesh {
         const auto& sourceNormals{ source.vnormals() };
         const auto& sourceTexCoords{ source.txcoords() };
 
-        auto unique{ std::map<std::tuple<int, int, int>, int>{} };
+        auto unique = std::map<std::tuple<int, int, int>, int>{};
 
         for ( const auto& triangle : source.indices() ) {
             for ( size_t corner{ 0 }; corner < 3; ++corner ) {
-                const auto vertexId{ triangle.vertexIndex[ corner ] };
-                const auto normalId{ triangle.normalIndex[ corner ] };
-                const auto texCoordId{ triangle.texCoordIndex[ corner ] };
+                const auto vertexId{ triangle.vertexIndex[corner] };
+                const auto normalId{ triangle.normalIndex[corner] };
+                const auto texCoordId{ triangle.texCoordIndex[corner] };
 
                 if ( normalId == -1 ) {
                     throw std::runtime_error( "mesh: OBJMesh has no normals to expand" );
@@ -198,16 +198,16 @@ export struct IndexedMesh : Mesh {
                     const auto normalBase{ static_cast<size_t>( normalId * 3 ) };
                     const auto texCoordBase{ static_cast<size_t>( texCoordId * 2 ) };
 
-                    _vertices.push_back( sourceVertices[ vertexBase + 0 ] );
-                    _vertices.push_back( sourceVertices[ vertexBase + 1 ] );
-                    _vertices.push_back( sourceVertices[ vertexBase + 2 ] );
+                    _vertices.push_back( sourceVertices[vertexBase + 0] );
+                    _vertices.push_back( sourceVertices[vertexBase + 1] );
+                    _vertices.push_back( sourceVertices[vertexBase + 2] );
 
-                    _vnormals.push_back( sourceNormals[ normalBase + 0 ] );
-                    _vnormals.push_back( sourceNormals[ normalBase + 1 ] );
-                    _vnormals.push_back( sourceNormals[ normalBase + 2 ] );
+                    _vnormals.push_back( sourceNormals[normalBase + 0] );
+                    _vnormals.push_back( sourceNormals[normalBase + 1] );
+                    _vnormals.push_back( sourceNormals[normalBase + 2] );
 
-                    _txcoords.push_back( sourceTexCoords[ texCoordBase + 0 ] );
-                    _txcoords.push_back( sourceTexCoords[ texCoordBase + 1 ] );
+                    _txcoords.push_back( sourceTexCoords[texCoordBase + 0] );
+                    _txcoords.push_back( sourceTexCoords[texCoordBase + 1] );
                 }
             }
         }
@@ -253,9 +253,9 @@ export struct InterleavedMesh : Mesh {
 
         for ( const auto& triangle : source.indices() ) {
             for ( size_t corner{ 0 }; corner < 3; ++corner ) {
-                const auto vertexId{ triangle.vertexIndex[ corner ] };
-                const auto normalId{ triangle.normalIndex[ corner ] };
-                const auto texCoordId{ triangle.texCoordIndex[ corner ] };
+                const auto vertexId{ triangle.vertexIndex[corner] };
+                const auto normalId{ triangle.normalIndex[corner] };
+                const auto texCoordId{ triangle.texCoordIndex[corner] };
 
                 if ( normalId == -1 ) {
                     throw std::runtime_error( "mesh: OBJMesh has no normals to expand" );
@@ -269,16 +269,16 @@ export struct InterleavedMesh : Mesh {
                 const auto normalBase{ static_cast<size_t>( normalId * 3 ) };
                 const auto texCoordBase{ static_cast<size_t>( texCoordId * 2 ) };
 
-                _mesh.push_back( sourceVertices[ vertexBase + 0 ] );
-                _mesh.push_back( sourceVertices[ vertexBase + 1 ] );
-                _mesh.push_back( sourceVertices[ vertexBase + 2 ] );
+                _mesh.push_back( sourceVertices[vertexBase + 0] );
+                _mesh.push_back( sourceVertices[vertexBase + 1] );
+                _mesh.push_back( sourceVertices[vertexBase + 2] );
 
-                _mesh.push_back( sourceNormals[ normalBase + 0 ] );
-                _mesh.push_back( sourceNormals[ normalBase + 1 ] );
-                _mesh.push_back( sourceNormals[ normalBase + 2 ] );
+                _mesh.push_back( sourceNormals[normalBase + 0] );
+                _mesh.push_back( sourceNormals[normalBase + 1] );
+                _mesh.push_back( sourceNormals[normalBase + 2] );
 
-                _mesh.push_back( sourceTexCoords[ texCoordBase + 0 ] );
-                _mesh.push_back( sourceTexCoords[ texCoordBase + 1 ] );
+                _mesh.push_back( sourceTexCoords[texCoordBase + 0] );
+                _mesh.push_back( sourceTexCoords[texCoordBase + 1] );
             }
         }
     }

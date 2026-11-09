@@ -59,7 +59,7 @@ enum class ObjTokens {
     COMMENT,
 };
 
-const std::map<std::string_view, ObjTokens> tokens{
+const std::map<std::string_view, ObjTokens> tokens = {
     { "v", ObjTokens::GEOMETRIC_VERTICES },
     { "vt", ObjTokens::TEXTURE_VERTICES },
     { "vn", ObjTokens::VERTEX_NORMALS },
@@ -111,7 +111,7 @@ auto trim( const std::string_view str ) -> std::string_view {
 }
 
 auto splitWhitespace( const std::string_view str ) -> std::vector<std::string_view> {
-    auto parts{ std::vector<std::string_view>{} };
+    auto parts = std::vector<std::string_view>{};
 
     size_t pos{ 0 };
 
@@ -137,7 +137,7 @@ auto splitWhitespace( const std::string_view str ) -> std::vector<std::string_vi
 }
 
 auto splitSlashes( const std::string_view str ) -> std::vector<std::string_view> {
-    auto parts{ std::vector<std::string_view>{} };
+    auto parts = std::vector<std::string_view>{};
 
     size_t start{ 0 };
 
@@ -189,20 +189,20 @@ auto parseFaceCorner( const std::string_view corner ) -> std::tuple<int, int, in
         throw std::runtime_error( std::format( "mesh: malformed face corner: {}", corner ) );
     }
 
-    if ( parts[ 0 ].empty() ) {
+    if ( parts[0].empty() ) {
         throw std::runtime_error( std::format( "mesh: malformed face corner: {}", corner ) );
     }
 
-    auto vertexIndex{ parseIndex( parts[ 0 ] ) };
+    auto vertexIndex{ parseIndex( parts[0] ) };
     auto texCoordIndex{ -1 };
     auto normalIndex{ -1 };
 
-    if ( parts.size() >= 2 && !parts[ 1 ].empty() ) {
-        texCoordIndex = parseIndex( parts[ 1 ] );
+    if ( parts.size() >= 2 && !parts[1].empty() ) {
+        texCoordIndex = parseIndex( parts[1] );
     }
 
-    if ( parts.size() == 3 && !parts[ 2 ].empty() ) {
-        normalIndex = parseIndex( parts[ 2 ] );
+    if ( parts.size() == 3 && !parts[2].empty() ) {
+        normalIndex = parseIndex( parts[2] );
     }
 
     return { vertexIndex, texCoordIndex, normalIndex };
@@ -215,39 +215,39 @@ auto parseTriangle( const std::string_view payload ) -> ObjFileTriangleIndices {
         throw std::runtime_error( std::format( "mesh: not a triangle face: {}", payload ) );
     }
 
-    auto triangle{ ObjFileTriangleIndices{} };
+    auto triangle = ObjFileTriangleIndices{};
 
     for ( size_t corner{ 0 }; corner < 3; ++corner ) {
-        const auto [ vertexIndex, texCoordIndex, normalIndex ] = parseFaceCorner( corners[ corner ] );
+        const auto [vertexIndex, texCoordIndex, normalIndex] = parseFaceCorner( corners[corner] );
 
-        triangle.vertexIndex[ corner ] = vertexIndex;
-        triangle.texCoordIndex[ corner ] = texCoordIndex;
-        triangle.normalIndex[ corner ] = normalIndex;
+        triangle.vertexIndex[corner] = vertexIndex;
+        triangle.texCoordIndex[corner] = texCoordIndex;
+        triangle.normalIndex[corner] = normalIndex;
     }
 
     return triangle;
 }
 
 export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) -> std::shared_ptr<OBJMesh> {
-    auto ec{ std::error_code{} };
+    auto ec = std::error_code{};
 
     if ( !std::filesystem::exists( filePath, ec ) ) {
         throw std::runtime_error( std::format( "mesh: file does not exist: {}", filePath ) );
     }
 
-    auto file{ std::ifstream{ filePath } };
+    auto file = std::ifstream{ filePath };
 
     if ( !file.is_open() ) {
         throw std::runtime_error( std::format( "mesh: cannot open file: {}", filePath ) );
     }
 
-    auto name{ std::string{} };
-    auto vertices{ std::vector<float>{} };
-    auto vnormals{ std::vector<float>{} };
-    auto txcoords{ std::vector<float>{} };
-    auto triangles{ std::vector<ObjFileTriangleIndices>{} };
+    auto name = std::string{};
+    auto vertices = std::vector<float>{};
+    auto vnormals = std::vector<float>{};
+    auto txcoords = std::vector<float>{};
+    auto triangles = std::vector<ObjFileTriangleIndices>{};
 
-    auto line{ std::string{} };
+    auto line = std::string{};
 
     while ( std::getline( file, line ) ) {
         if ( !line.empty() && line.back() == '\r' ) {
@@ -263,7 +263,7 @@ export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) ->
         const auto separator{ trimmed.find_first_of( " \t" ) };
         const auto keyword{ trimmed.substr( 0, separator ) };
 
-        auto payload{ std::string_view{} };
+        auto payload = std::string_view{};
 
         if ( separator != std::string_view::npos ) {
             payload = trim( trimmed.substr( separator + 1 ) );
@@ -286,9 +286,9 @@ export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) ->
                 throw std::runtime_error( std::format( "mesh: malformed vertex: {}", payload ) );
             }
 
-            vertices.push_back( parseFloat( components[ 0 ] ) );
-            vertices.push_back( parseFloat( components[ 1 ] ) );
-            vertices.push_back( parseFloat( components[ 2 ] ) );
+            vertices.push_back( parseFloat( components[0] ) );
+            vertices.push_back( parseFloat( components[1] ) );
+            vertices.push_back( parseFloat( components[2] ) );
         } else if ( token->second == ObjTokens::VERTEX_NORMALS ) {
             const auto components{ splitWhitespace( payload ) };
 
@@ -296,9 +296,9 @@ export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) ->
                 throw std::runtime_error( std::format( "mesh: malformed normal: {}", payload ) );
             }
 
-            vnormals.push_back( parseFloat( components[ 0 ] ) );
-            vnormals.push_back( parseFloat( components[ 1 ] ) );
-            vnormals.push_back( parseFloat( components[ 2 ] ) );
+            vnormals.push_back( parseFloat( components[0] ) );
+            vnormals.push_back( parseFloat( components[1] ) );
+            vnormals.push_back( parseFloat( components[2] ) );
         } else if ( token->second == ObjTokens::TEXTURE_VERTICES ) {
             const auto components{ splitWhitespace( payload ) };
 
@@ -306,8 +306,8 @@ export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) ->
                 throw std::runtime_error( std::format( "mesh: malformed texcoord: {}", payload ) );
             }
 
-            txcoords.push_back( parseFloat( components[ 0 ] ) );
-            txcoords.push_back( parseFloat( components[ 1 ] ) );
+            txcoords.push_back( parseFloat( components[0] ) );
+            txcoords.push_back( parseFloat( components[1] ) );
         } else if ( token->second == ObjTokens::FACE ) {
             triangles.push_back( parseTriangle( payload ) );
         }
@@ -319,25 +319,25 @@ export [[nodiscard]] auto readWavefrontObjFile( const std::string& filePath ) ->
 
     for ( const auto& triangle : triangles ) {
         for ( size_t corner{ 0 }; corner < 3; ++corner ) {
-            const auto vertexIndex{ triangle.vertexIndex[ corner ] };
+            const auto vertexIndex{ triangle.vertexIndex[corner] };
 
             if ( vertexIndex < 0 || static_cast<size_t>( vertexIndex ) >= vertexCount ) {
                 throw std::runtime_error(
                     std::format( "mesh: vertex index {} out of range: {} vertices", vertexIndex, vertexCount ) );
             }
 
-            const auto normalIndex{ triangle.normalIndex[ corner ] };
+            const auto normalIndex{ triangle.normalIndex[corner] };
 
             if ( normalIndex != -1 && static_cast<size_t>( normalIndex ) >= normalCount ) {
                 throw std::runtime_error(
                     std::format( "mesh: normal index {} out of range: {} normals", normalIndex, normalCount ) );
             }
 
-            const auto texCoordIndex{ triangle.texCoordIndex[ corner ] };
+            const auto texCoordIndex{ triangle.texCoordIndex[corner] };
 
             if ( texCoordIndex != -1 && static_cast<size_t>( texCoordIndex ) >= texCoordCount ) {
-                throw std::runtime_error( std::format( "mesh: texcoord index {} out of range: {} texcoords",
-                                                       texCoordIndex, texCoordCount ) );
+                throw std::runtime_error(
+                    std::format( "mesh: texcoord index {} out of range: {} texcoords", texCoordIndex, texCoordCount ) );
             }
         }
     }
