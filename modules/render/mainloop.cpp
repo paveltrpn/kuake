@@ -26,7 +26,7 @@ auto RenderVK::frame() -> void {
         if ( !ctxHandle.recreateSwapchain( _pendingWidth, _pendingHeight ) ) {
             return;
         }
-        
+
     } else if ( ctxHandle.swapchainOutdated() ) {
         if ( !ctxHandle.recreateSwapchain() ) {
             return;
@@ -87,7 +87,7 @@ auto RenderVK::frame() -> void {
 
         renderScope.begin();
 
-        _scene->walk();
+        _scene->traverse();
         _testBox->draw( renderScope.buffer(), _timer.floatFrameDuration() );
         _ui->draw( renderScope.buffer(), _currentFrame );
 

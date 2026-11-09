@@ -33,7 +33,7 @@ public:
 
     ~Scene() = default;
 
-    auto walk() -> void {
+    auto traverse() -> void {
         auto dv = DrawVisitor{};
 
         for ( auto&& locale : _locales ) {
