@@ -1,6 +1,16 @@
 
-#include <print>
+#include "log/log.h"
 
-auto main(int argv, char**argc) -> int {
+import barewindow;
+
+auto main( int argc, char** argv ) -> int {
+    tire::log::info()( "start kuake..." );
+    try {
+        auto foo = BareWindow{};
+        foo.loop();
+    } catch ( const std::exception& e ) {
+        tire::log::error()( "caught exception: {}", e.what() );
+        return 1;
+    }
     return 0;
 }

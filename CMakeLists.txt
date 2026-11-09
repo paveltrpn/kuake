@@ -51,6 +51,187 @@ target_link_libraries(log
 )
 
 # ================================
+# Module mesh
+# ================================
+file(GLOB MOD_MESH_SRC "modules/mesh/*.cpp" "modules/mesh/*.h")
+add_library(mesh ${MOD_MESH_SRC})
+target_compile_options(mesh PRIVATE "${CXX_STANDART}")
+target_link_libraries(mesh
+   algebra
+   log
+)
+
+# ================================
+# Module config
+# ================================
+file(GLOB MOD_CONFIG_SRC modules/config/*.cpp)
+add_library(config)
+target_sources(config
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+    ${MOD_CONFIG_SRC}
+)
+target_compile_features(config PUBLIC cxx_std_26)
+target_compile_options(config PRIVATE "${CXX_STANDART}")
+target_link_libraries(config log)
+
+# ================================
+# Module context
+# ================================
+file(GLOB_RECURSE MOD_CONTEXT_SRC "modules/context/*.cpp" "src/context/*.h")
+add_library(context ${MOD_CONTEXT_SRC})
+target_compile_options(context PRIVATE "${CXX_STANDART}")
+target_link_libraries(context
+    vulkan
+    config
+    image
+)
+
+# ================================
+# Module r_ui
+# ================================
+file(GLOB MOD_R_UI_SRC "modules/ui/*.cpp" "modules/ui/*.h")
+add_library(r_ui ${MOD_R_UI_SRC})
+target_compile_options(r_ui PRIVATE "${CXX_STANDART}")
+target_link_libraries(r_ui log algebra image)
+
+# ================================
+# Module render
+# ================================
+file(GLOB_RECURSE MOD_RENDER_SRC "modules/render/*.cpp" "modules/render/*.h")
+add_library(render ${MOD_RENDER_SRC})
+target_compile_options(render PRIVATE "${CXX_STANDART}")
+target_link_libraries(render
+    vulkan
+    context
+    program
+    r_ui
+    config
+    algebra
+    vkresources
+    graph
+    pipeline
+)
+
+# ================================
+# Module image
+# ================================
+file(GLOB_RECURSE MOD_IMAGE_SRC "modules/image/*.cpp" "modules/image/*.h")
+add_library(image ${MOD_IMAGE_SRC})
+target_compile_options(image PRIVATE "${CXX_STANDART}")
+target_link_libraries(image
+    log
+)
+
+# ================================
+# Module event
+# ================================
+file(GLOB_RECURSE MOD_EVENT_SRC "modules/event/*.cpp" "modules/event/*.h")
+add_library(event ${MOD_EVENT_SRC})
+target_compile_options(event PRIVATE "${CXX_STANDART}")
+target_link_libraries(event
+    log
+)
+
+# ================================
+# Module program
+# ================================
+file(GLOB MOD_PROGRAM_SRC  modules/program/*.cpp )
+add_library(program)
+target_sources(program
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+    ${MOD_PROGRAM_SRC}
+)
+target_compile_features(program PUBLIC cxx_std_26)
+target_link_libraries(program
+    config
+    context
+    log
+    vulkan
+    glslang
+    glslang-default-resource-limits
+    SPIRV-Tools-opt
+    SPIRV-Tools
+    SPIRV-Tools-diff
+    SPIRV-Tools-link
+    SPIRV-Tools-lint
+    SPIRV-Tools-reduce
+    SPIRV
+)
+
+# ================================
+# Module vkresources
+# ================================
+file(GLOB MOD_VKRESOURCES_SRC  modules/vkresources/*.cpp )
+add_library(vkresources)
+target_sources(vkresources
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+    ${MOD_VKRESOURCES_SRC}
+)
+target_compile_features(vkresources PUBLIC cxx_std_26)
+target_link_libraries(vkresources
+    context
+    log
+)
+
+# ================================
+# Module pipeline
+# ================================
+file(GLOB MOD_PIPELINE_SRC  modules/pipeline/*.cpp )
+add_library(pipeline)
+target_sources(pipeline
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+    ${MOD_PIPELINE_SRC}
+)
+target_compile_features(pipeline PUBLIC cxx_std_26)
+target_link_libraries(pipeline
+    context
+    program
+    log
+)
+
+# ================================
+# Module graph
+# ================================
+file(GLOB MOD_GRAPH_SRC  modules/graph/*.cpp )
+add_library(graph)
+target_sources(graph
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+    ${MOD_GRAPH_SRC}
+)
+target_compile_features(graph PUBLIC cxx_std_26)
+target_link_libraries(graph
+    vkresources
+)
+
+# ================================
+# Module barewindow
+# ================================
+file(GLOB_RECURSE EXE_BAREWINDOW_SRC "kuake/src/*.cpp")
+add_library(barewindow)
+target_sources(barewindow
+    PUBLIC
+    FILE_SET CXX_MODULES
+    FILES ${EXE_BAREWINDOW_SRC}
+)
+target_compile_features(barewindow PUBLIC cxx_std_26)
+target_link_libraries(barewindow
+    config
+    graph
+    event
+    context
+    algebra
+    config
+    render
+    glfw
+    vulkan
+)
+
+# ================================
 # kuake executable
 # ================================
 set(KUAKE_EXE kuake)
@@ -59,7 +240,6 @@ target_sources(${KUAKE_EXE} PUBLIC "kuake/main.cpp")
 target_compile_features(${KUAKE_EXE} PUBLIC cxx_std_26)
 target_compile_options(${KUAKE_EXE} PRIVATE "${CXX_STANDART}")
 target_link_libraries(${KUAKE_EXE}
-    log
-    algebra
+    barewindow
 )
-    
+
