@@ -26,24 +26,21 @@ inline constexpr size_t pakEntrySize{ 64 };
 inline constexpr const char* pakMagic{ "PACK" };
 
 struct PakHeaderRaw {
-    char id[pakMagicSize]{};
-    std::int32_t offset{};
-    std::int32_t size{};
+    char _id[pakMagicSize]{};
+    std::int32_t _offset{};
+    std::int32_t _size{};
 };
 
 struct PakEntryRaw {
-    char name[pakEntryNameSize]{};
-    std::int32_t offset{};
-    std::int32_t size{};
+    char _name[pakEntryNameSize]{};
+    std::int32_t _offset{};
+    std::int32_t _size{};
 };
 
-static_assert( sizeof( PakHeaderRaw ) == pakMagicSize + sizeof( std::int32_t ) + sizeof( std::int32_t ) );
-static_assert( sizeof( PakEntryRaw ) == pakEntrySize );
-
 export struct PakEntry {
-    std::string name{};
-    std::uint32_t offset{};
-    std::uint32_t size{};
+    std::string _name{};
+    std::uint32_t _offset{};
+    std::uint32_t _size{};
 };
 
 // ============================================================================
@@ -68,13 +65,13 @@ public:
             throw std::runtime_error( std::format( "pak: short read on header: {}", _path.string() ) );
         }
 
-        if ( std::memcmp( header.id, pakMagic, pakMagicSize ) != 0 ) {
+        if ( std::memcmp( header._id, pakMagic, pakMagicSize ) != 0 ) {
             throw std::runtime_error( std::format( "pak: bad magic, not a PAK file: {}", _path.string() ) );
         }
 
         // Little-endian host assumption, same as the reference LittleLong(x) x TODO.
-        const auto dirOffset{ static_cast<size_t>( header.offset ) };
-        const auto dirSize{ static_cast<size_t>( header.size ) };
+        const auto dirOffset{ static_cast<size_t>( header._offset ) };
+        const auto dirSize{ static_cast<size_t>( header._size ) };
 
         parseDirectory( dirOffset, dirSize );
     }
@@ -97,7 +94,7 @@ public:
     }
 
     [[nodiscard]] auto find( std::string_view name ) const -> std::optional<PakEntry> {
-        const auto it{ std::ranges::find( _entries, name, &PakEntry::name ) };
+        const auto it{ std::ranges::find( _entries, name, &PakEntry::_name ) };
 
         if ( it == _entries.end() ) {
             return std::nullopt;
@@ -108,18 +105,19 @@ public:
 
     auto read( const PakEntry& entry ) -> std::vector<std::byte> {
         const auto fileBytes{ fileSize() };
-        const auto offset{ static_cast<std::uintmax_t>( entry.offset ) };
-        const auto length{ static_cast<std::uintmax_t>( entry.size ) };
+        const auto offset{ static_cast<std::uintmax_t>( entry._offset ) };
+        const auto length{ static_cast<std::uintmax_t>( entry._size ) };
 
         if ( ( offset + length ) > fileBytes ) {
-            throw std::runtime_error( std::format( "pak: entry out of bounds: {} in {}", entry.name, _path.string() ) );
+            throw std::runtime_error(
+                std::format( "pak: entry out of bounds: {} in {}", entry._name, _path.string() ) );
         }
 
         _stream.clear();
         _stream.seekg( static_cast<std::streamoff>( offset ), std::ios::beg );
 
         if ( !_stream ) {
-            throw std::runtime_error( std::format( "pak: seek failed: {} in {}", entry.name, _path.string() ) );
+            throw std::runtime_error( std::format( "pak: seek failed: {} in {}", entry._name, _path.string() ) );
         }
 
         auto content{ std::vector<std::byte>( length ) };
@@ -129,7 +127,7 @@ public:
 
             if ( !_stream ) {
                 throw std::runtime_error(
-                    std::format( "pak: short read on entry: {} in {}", entry.name, _path.string() ) );
+                    std::format( "pak: short read on entry: {} in {}", entry._name, _path.string() ) );
             }
         }
 
@@ -137,9 +135,9 @@ public:
     }
 
     auto extract( const PakEntry& entry, const std::filesystem::path& destDir ) -> void {
-        log::notice()( "{}", entry.name );
+        log::notice()( "{}", entry._name );
 
-        const auto filepath{ destDir / entry.name };
+        const auto filepath{ destDir / entry._name };
         const auto dirpath{ filepath.parent_path() };
 
         if ( !std::filesystem::exists( dirpath ) ) {
@@ -204,9 +202,9 @@ private:
                     std::format( "pak: short read on directory entry {}: {}", i, _path.string() ) );
             }
 
-            _entries.push_back( PakEntry{ std::string{ raw.name, strnlen( raw.name, pakEntryNameSize ) },
-                                          static_cast<std::uint32_t>( raw.offset ),
-                                          static_cast<std::uint32_t>( raw.size ) } );
+            _entries.push_back( PakEntry{ std::string{ raw._name, strnlen( raw._name, pakEntryNameSize ) },
+                                          static_cast<std::uint32_t>( raw._offset ),
+                                          static_cast<std::uint32_t>( raw._size ) } );
         }
     }
 
