@@ -9,17 +9,13 @@
 
 #include "vma/vk_mem_alloc.h"
 
-#include "ui/ui.h"
-#include "ui/billboard.h"
-#include "ui/label.h"
+import ui;
 
 import program;
 import pipeline;
 import vkresources;
 
 namespace tire {
-
-using namespace algebra;
 
 #define VERTICIES_PER_QUAD 6
 #define OUTPUT_QUADS_COUNT 128 * 2

@@ -2,6 +2,7 @@
 #include <array>
 #include <exception>
 #include <filesystem>
+#include <variant>
 
 #include <vulkan/vulkan.h>
 #include "vulkan/vulkan_core.h"
@@ -11,20 +12,16 @@
 
 #include "context/context.h"
 
-#include "ui/billboard.h"
-#include "ui/label.h"
-
 #include "ui.h"
 
 import config;
 import log;
+import ui;
 import program;
 import pipeline;
 import vkresources;
 
 namespace tire {
-
-using namespace algebra;
 
 QuadDrawBuffer::QuadDrawBuffer( size_t quadsCount )
     : _vBuf{ BufferObject{ quadsCount * VERTICIES_PER_QUAD * 3 * sizeof( float ) } }
@@ -93,7 +90,7 @@ UiVK::~UiVK() {
 
 auto UiVK::upload( const VkCommandBuffer cb, uint32_t frameId ) -> void {
     //
-    for ( auto&& item : componentsList_ ) {
+    for ( auto&& item : _componentsList ) {
         std::visit( UiComponentVisitor{ cb, _labelBuffers[frameId], _billboardBuffers[frameId] }, item );
     }
 }
@@ -154,7 +151,7 @@ auto UiVK::flush( uint32_t frameId ) -> void {
     //
     _labelBuffers[frameId]._primitievsCount = 0;
     _billboardBuffers[frameId]._primitievsCount = 0;
-    componentsList_.clear();
+    _componentsList.clear();
 }
 
 auto UiVK::initDescriptorSets() -> void {

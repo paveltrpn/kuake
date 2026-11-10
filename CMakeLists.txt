@@ -115,8 +115,14 @@ target_link_libraries(context
 # ================================
 # Module ui
 # ================================
-file(GLOB MOD_UI_SRC "modules/ui/*.cpp" "modules/ui/*.h")
-add_library(ui ${MOD_UI_SRC})
+file(GLOB MOD_UI_SRC modules/ui/*.cpp)
+add_library(ui)
+target_sources(ui
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+    ${MOD_UI_SRC}
+)
+target_compile_features(ui PUBLIC cxx_std_26)
 target_compile_options(ui PRIVATE "${CXX_STANDART}")
 target_link_libraries(ui log algebra image)
 
