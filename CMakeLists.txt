@@ -113,12 +113,12 @@ target_link_libraries(context
 )
 
 # ================================
-# Module r_ui
+# Module ui
 # ================================
-file(GLOB MOD_R_UI_SRC "modules/ui/*.cpp" "modules/ui/*.h")
-add_library(r_ui ${MOD_R_UI_SRC})
-target_compile_options(r_ui PRIVATE "${CXX_STANDART}")
-target_link_libraries(r_ui log algebra image)
+file(GLOB MOD_UI_SRC "modules/ui/*.cpp" "modules/ui/*.h")
+add_library(ui ${MOD_UI_SRC})
+target_compile_options(ui PRIVATE "${CXX_STANDART}")
+target_link_libraries(ui log algebra image)
 
 # ================================
 # Module render
@@ -127,16 +127,16 @@ file(GLOB_RECURSE MOD_RENDER_SRC "modules/render/*.cpp" "modules/render/*.h")
 add_library(render ${MOD_RENDER_SRC})
 target_compile_options(render PRIVATE "${CXX_STANDART}")
 target_link_libraries(render
+    log
+    config
     vulkan
     context
     program
-    r_ui
-    config
+    ui
     algebra
     vkresources
     graph
     pipeline
-    log
 )
 
 # ================================
@@ -171,9 +171,9 @@ target_sources(program
 )
 target_compile_features(program PUBLIC cxx_std_26)
 target_link_libraries(program
+    log
     config
     context
-    log
     vulkan
     glslang
     glslang-default-resource-limits
@@ -213,9 +213,9 @@ target_sources(pipeline
 )
 target_compile_features(pipeline PUBLIC cxx_std_26)
 target_link_libraries(pipeline
+    log
     context
     program
-    log
 )
 
 # ================================
@@ -258,17 +258,16 @@ target_sources(barewindow
 )
 target_compile_features(barewindow PUBLIC cxx_std_26)
 target_link_libraries(barewindow
+    log
     config
     graph
     event
     context
     algebra
-    config
     render
     glfw
     vulkan
     pak
-    log
 )
 
 # ================================
