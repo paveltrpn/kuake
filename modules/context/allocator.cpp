@@ -1,11 +1,12 @@
 
 
+module;
+
+#include <vulkan/vulkan.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "vkinstance.h"
-#include "device.h"
-
-#include "allocator.h"
+#define VMA_STATIC_VULKAN_FUNCTIONS 0
+#define VMA_DYNAMIC_VULKAN_FUNCTIONS 1
 
 // Vulkan Memory Allocator comes in form of a "stb-style" single header file.
 // While you can pull the entire repository e.g. as Git module, there
@@ -29,9 +30,30 @@
 #define VMA_IMPLEMENTATION
 #include "vma/vk_mem_alloc.h"
 
+export module context : allocator;
+
+import : vkinstance;
+import : device;
 import log;
 
 namespace tire {
+
+export struct VMAllocator final {
+    VMAllocator( const VKInstance *instnce, const VKDevice *device );
+
+    VMAllocator( const VMAllocator &other ) = delete;
+    VMAllocator( VMAllocator &&other ) = delete;
+
+    auto operator=( const VMAllocator &other ) -> VMAllocator & = delete;
+    auto operator=( VMAllocator &&other ) -> VMAllocator & = delete;
+
+    ~VMAllocator();
+
+    [[nodiscard]] auto get() const -> VmaAllocator;
+
+private:
+    VmaAllocator allocator_{};
+};
 
 VMAllocator::VMAllocator( const VKInstance* instance, const VKDevice* device ) {
     VmaVulkanFunctions vulkanFunctions{};

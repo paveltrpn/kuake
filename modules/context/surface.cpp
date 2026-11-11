@@ -1,6 +1,11 @@
 
+module;
+
 #include <exception>
 #include <format>
+#include <optional>
+#include <stdexcept>
+#include <vector>
 
 #define SURFACE_X11
 
@@ -10,12 +15,16 @@
 #define VK_USE_PLATFORM_WAYLAND_KHR
 #endif
 
+#include <X11/Xlib.h>
+#include <X11/Xutil.h>
+
+#include <vulkan/vulkan.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "vkinstance.h"
-#include "device.h"
-#include "surface.h"
+export module context : surface;
 
+import : vkinstance;
+import : device;
 import log;
 
 namespace tire {
@@ -23,6 +32,63 @@ namespace tire {
 // ============================================================================
 // ============== VKSurface ===================================================
 // ============================================================================
+
+export struct VKSurface {
+    VKSurface( const VKInstance *instance, const VKDevice *device );
+
+    VKSurface( const VKSurface &other ) = delete;
+    VKSurface( VKSurface &&other ) = delete;
+
+    auto operator=( const VKSurface &other ) -> VKSurface & = delete;
+    auto operator=( VKSurface &&other ) -> VKSurface & = delete;
+
+    virtual ~VKSurface();
+
+    [[nodiscard]] auto get() const -> VkSurfaceKHR;
+    [[nodiscard]] auto surfaceFormat() const -> const VkSurfaceFormatKHR &;
+    [[nodiscard]] auto currentExtent() const -> const VkExtent2D &;
+    [[nodiscard]] auto surfaceCapabilities() const -> const VkSurfaceCapabilitiesKHR &;
+    [[nodiscard]] auto presentMode() const -> VkPresentModeKHR;
+
+    auto updateCapabilities() -> void;
+
+protected:
+    auto physicalDeviceSurfaceCapabilities() -> void;
+
+protected:
+    const VKInstance *instance_{};
+    const VKDevice *device_{};
+
+    VkSurfaceKHR surface_{ VK_NULL_HANDLE };
+    VkSurfaceFormatKHR surfaceFormat_{};
+    VkSurfaceCapabilitiesKHR surfaceCapabilities_{};
+    std::vector<VkSurfaceFormatKHR> surfaceFormats_{};
+    std::vector<VkPresentModeKHR> presentModes_{};
+    VkPresentModeKHR presentMode_{};
+    VkExtent2D currentExtent_{};
+};
+
+// ============================================================================
+// ============== VKSurfaceXLib ===============================================
+// ============================================================================
+
+export struct VKSurfaceXLib final : public VKSurface {
+    VKSurfaceXLib( const VKInstance *instance, const VKDevice *device, uint32_t width, uint32_t height,
+                   Display *display, Window window );
+};
+
+// ============================================================================
+// ============== VKSurfaceWayland ============================================
+// ============================================================================
+
+/*
+#include <wayland-client.h>
+
+struct VKSurfaceWayland final {
+    VKSurfaceWayland( const VKInstance *instance, const VKDevice *device, wl_display *display, wl_surface *surface );
+};
+
+*/
 
 VKSurface::VKSurface( const VKInstance *instance, const VKDevice *device )
     : instance_{ instance }
@@ -187,10 +253,6 @@ auto VKSurface::physicalDeviceSurfaceCapabilities() -> void {
 
     log::debug()( "present mode is {}", string_VkPresentModeKHR( presentMode_ ) );
 }
-
-// ============================================================================
-// ============== VKSurfaceXLib ===============================================
-// ============================================================================
 
 VKSurfaceXLib::VKSurfaceXLib( const VKInstance *instance, const VKDevice *device, uint32_t width, uint32_t height,
                               Display *display, Window window )

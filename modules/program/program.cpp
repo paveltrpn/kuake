@@ -16,10 +16,9 @@ module;
 
 #include <shaderc/shaderc.hpp>
 
-#include "context/context.h"
-
 export module program : program;
 
+import context;
 import log;
 import : definitions;
 import : programsource;

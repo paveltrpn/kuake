@@ -1,14 +1,44 @@
 
+module;
+
+#include <vector>
+
+#include <vulkan/vulkan.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "contextpools.h"
+export module context : contextpools;
 
-#include "vkinstance.h"
-#include "device.h"
-
+import : vkinstance;
+import : device;
 import log;
 
 namespace tire {
+
+export struct ContextPools final {
+    ContextPools( const VKInstance *instance, const VKDevice *device );
+
+    ContextPools( const ContextPools &other ) = delete;
+    ContextPools( ContextPools &&other ) = delete;
+
+    auto operator=( const ContextPools &other ) -> ContextPools & = delete;
+    auto operator=( ContextPools &&other ) -> ContextPools & = delete;
+
+    ~ContextPools();
+
+    [[nodiscard]] auto commandPool() const -> VkCommandPool;
+    [[nodiscard]] auto descriptorPool() const -> VkDescriptorPool;
+
+private:
+    auto createCommandPool() -> void;
+    auto createDescriptorPool() -> void;
+
+private:
+    const VKInstance *_instance{};
+    const VKDevice *_device{};
+
+    VkCommandPool commandPool_{ VK_NULL_HANDLE };
+    VkDescriptorPool descriptorPool_{ VK_NULL_HANDLE };
+};
 
 ContextPools::ContextPools( const VKInstance* instance, const VKDevice* device )
     : _instance{ instance }

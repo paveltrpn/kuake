@@ -9,10 +9,9 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-#include "context/context.h"
-
 export module mesh : arraymeshbuffer;
 
+import context;
 import : meshbuffer;
 import : arraysmesh;
 

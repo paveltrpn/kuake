@@ -81,7 +81,7 @@ kuake_module(image         DEPS log)
 
 kuake_module(event         DEPS log)
 
-kuake_plain(context       DEPS log 
+kuake_module(context       DEPS log 
                                 config 
                                 image 
                                 vulkan

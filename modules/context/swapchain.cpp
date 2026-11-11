@@ -1,13 +1,20 @@
+module;
+
 #include <algorithm>
 #include <format>
 #include <limits>
 #include <memory>
+#include <array>
+#include <vector>
 
 #define VK_USE_PLATFORM_XLIB_KHR
+#include <vulkan/vulkan.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "context.h"
-#include "depthimage.h"
+module context : swapchain;
+
+import : context;
+import : depthimage;
 
 import config;
 import log;

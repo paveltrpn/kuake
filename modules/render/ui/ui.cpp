@@ -14,13 +14,12 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-#include "context/context.h"
-
 #define VERTICIES_PER_QUAD 6
 #define OUTPUT_QUADS_COUNT 128 * 2
 
 export module render : uivk;
 
+import context;
 import config;
 import log;
 import ui;

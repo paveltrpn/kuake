@@ -5,8 +5,6 @@ module;
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>
 
-#include "context/context.h"
-
 #define INFO_LABEL_POS_X -42.f
 #define INFO_LABEL_POS_Y 38.0f
 
@@ -17,6 +15,7 @@ module;
 
 module render : mainloop;
 
+import context;
 import log;
 import program;
 import graph;

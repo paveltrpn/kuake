@@ -12,9 +12,9 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-#include "context/context.h"
-
 export module vkresources : bufferobject;
+
+import context;
 
 namespace tire {
 

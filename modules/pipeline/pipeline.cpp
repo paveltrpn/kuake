@@ -6,10 +6,9 @@ module;
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "context/context.h"
-
 export module pipeline : pipeline;
 
+import context;
 import program;
 
 namespace tire {

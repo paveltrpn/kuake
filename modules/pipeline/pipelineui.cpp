@@ -4,14 +4,13 @@ module;
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "context/context.h"
-
 #include "algebra/vector2.h"
 #include "algebra/vector3.h"
 #include "algebra/vector4.h"
 
 export module pipeline : pipelineui;
 
+import context;
 import log;
 import program;
 import : pipeline;

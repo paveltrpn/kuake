@@ -20,10 +20,9 @@ module;
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "context/context.h"
-
 export module barewindow : barewindow;
 
+import context;
 import config;
 import event;
 import log;

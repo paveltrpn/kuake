@@ -1,16 +1,42 @@
 
+module;
+
 #include <iostream>
 #include <format>
+#include <string>
+#include <vector>
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "vkinstance.h"
+export module context : vkinstance;
 
 import config;
 import log;
 
 namespace tire {
+
+export struct VKInstance final {
+    VKInstance();
+
+    VKInstance( const VKInstance& other ) = delete;
+    VKInstance( VKInstance&& other ) = delete;
+
+    auto operator=( const VKInstance& other ) -> VKInstance& = delete;
+    auto operator=( VKInstance&& other ) -> VKInstance& = delete;
+
+    ~VKInstance();
+
+    [[nodiscard]] auto get() const -> VkInstance;
+    [[nodiscard]] auto desiredValidationLayerList() const -> const std::vector<const char*>&;
+
+private:
+    VkInstance vkInstance_{ VK_NULL_HANDLE };
+    VkDebugUtilsMessengerEXT debugMessenger_{ VK_NULL_HANDLE };
+    std::vector<const char*> desiredValidationLayerList_{};
+    std::vector<VkExtensionProperties> extensionProperties_{};
+    std::vector<VkLayerProperties> layerProperties_{};
+};
 
 namespace {
 

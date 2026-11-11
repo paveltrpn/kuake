@@ -8,13 +8,12 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-#include "context/context.h"
-
 #include "algebra/vector3.h"
 #include "algebra/matrix4.h"
 
 export module render : testbox;
 
+import context;
 import program;
 import pipeline;
 

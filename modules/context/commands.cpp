@@ -1,15 +1,22 @@
 
+module;
+
 #include <print>
 
+#include <array>
 #include <coroutine>
+#include <tuple>
+#include <vector>
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "context.h"
-#include "commandscope.h"
-#include "depthimage.h"
+module context : commands;
+
+import : context;
+import : commandscope;
+import : depthimage;
 
 import log;
 
