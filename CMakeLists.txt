@@ -79,7 +79,7 @@ kuake_module(mdl)
 
 kuake_module(image         DEPS log)
 
-kuake_plain(event         DEPS log)
+kuake_module(event         DEPS log)
 
 kuake_plain(context       DEPS log 
                                 config 
@@ -122,6 +122,7 @@ kuake_module(graph        DEPS vkresources
 )
 
 kuake_plain(render        DEPS log 
+                                event
                                 config 
                                 vulkan 
                                 context 

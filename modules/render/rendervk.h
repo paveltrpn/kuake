@@ -5,13 +5,11 @@
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "event/event.h"
-#include "event/eventobserver.h"
-
 #include "timer.h"
 #include "ui/ui.h"
 #include "test_box/test_box.h"
 
+import event;
 import graph;
 
 namespace tire {
