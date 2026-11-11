@@ -97,6 +97,7 @@ target_compile_options(mesh PRIVATE "${CXX_STANDART}")
 target_link_libraries(mesh
    algebra
    log
+   context
 )
 
 # ================================
