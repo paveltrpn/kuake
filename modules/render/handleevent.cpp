@@ -1,5 +1,11 @@
+module;
 
-#include "rendervk.h"
+#include <memory>
+
+module render : handleevent;
+
+import event;
+import : rendervk;
 
 namespace tire {
 

@@ -1,11 +1,26 @@
+module;
 
 #include <format>
 
+#include <vulkan/vulkan.h>
+#include <vulkan/vulkan_core.h>
+
 #include "context/context.h"
-#include "rendervk.h"
+
+#define INFO_LABEL_POS_X -42.f
+#define INFO_LABEL_POS_Y 38.0f
+
+#define STRING_GAP 3.2f
+
+#define CUBEPARAM_LABEL_POS_X 12.f
+#define CUBEPARAM_LABEL_POS_Y 38.0f
+
+module render : mainloop;
 
 import log;
 import program;
+import graph;
+import : rendervk;
 
 namespace tire {
 
@@ -42,11 +57,6 @@ auto RenderVK::frame() -> void {
     // Update global timer
     _timer.update();
 
-#define INFO_LABEL_POS_X -42.f
-#define INFO_LABEL_POS_Y 38.0f
-
-#define STRING_GAP 3.2f
-
     const auto duration = _timer.frameDuration<float>();
     const auto frameDuration = std::format( "Frame duration: {}", duration );
 
@@ -57,9 +67,6 @@ auto RenderVK::frame() -> void {
     _ui->label( INFO_LABEL_POS_X, INFO_LABEL_POS_Y - STRING_GAP * 4.0f, frameDuration );
 
     _ui->billboard( INFO_LABEL_POS_X - 1.5f, INFO_LABEL_POS_Y + 1.5f, 31.0f, STRING_GAP * 6.0f, 0.0f );
-
-#define CUBEPARAM_LABEL_POS_X 12.f
-#define CUBEPARAM_LABEL_POS_Y 38.0f
 
     _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 0.0f, "(TODO) To adjust cube" );
     _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 1.0f, "appearence press:" );

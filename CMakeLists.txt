@@ -121,7 +121,7 @@ kuake_module(graph        DEPS vkresources
                                 pipeline
 )
 
-kuake_plain(render        DEPS log 
+kuake_module(render       DEPS log 
                                 event
                                 config 
                                 vulkan 

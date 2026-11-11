@@ -20,7 +20,6 @@ module;
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-#include "render/rendervk.h"
 #include "context/context.h"
 
 export module barewindow : barewindow;
@@ -29,6 +28,7 @@ import config;
 import event;
 import log;
 import program;
+import render;
 import : testscene;
 
 export struct BareWindow final {
