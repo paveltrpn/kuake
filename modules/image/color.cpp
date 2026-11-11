@@ -14,7 +14,7 @@ import algebra;
 
 namespace tire {
 
-export const std::map<std::string, std::string> htmlColors{
+const std::map<std::string, std::string> htmlColors{
     { "white", "#FFFFFF" },
     { "powderblue", "#B0E0E6" },
     { "lightblue", "#ADD8E6" },
@@ -100,8 +100,8 @@ struct Rgba {
 };
 
 export template <typename T>
-concept ColorValue = (std::unsigned_integral<T> && std::is_same_v<T, uint8_t>) ||
-                     ( std::floating_point<T> && std::is_same_v<T, float> );
+concept ColorValue =
+    (std::unsigned_integral<T> && std::is_same_v<T, uint8_t>) || ( std::floating_point<T> && std::is_same_v<T, float> );
 
 export template <ColorValue T>
 struct Color {
@@ -117,10 +117,25 @@ struct Color {
 
     virtual ~Color() = default;
 
-    [[nodiscard]] auto r() const -> value_type { return r_; };
-    [[nodiscard]] auto g() const -> value_type { return g_; };
-    [[nodiscard]] auto b() const -> value_type { return b_; };
-    [[nodiscard]] auto a() const -> value_type { return a_; };
+    [[nodiscard]] auto r() const -> value_type {
+        //
+        return r_;
+    };
+
+    [[nodiscard]] auto g() const -> value_type {
+        //
+        return g_;
+    };
+
+    [[nodiscard]] auto b() const -> value_type {
+        //
+        return b_;
+    };
+
+    [[nodiscard]] auto a() const -> value_type {
+        //
+        return a_;
+    };
 
 protected:
     auto charFromHex( std::string_view letters ) -> std::array<char_type, 4> {
@@ -162,7 +177,7 @@ export struct Colorf final : Color<float> {
     Colorf( float r, float g, float b, float a )
         : Color{ r, g, b, a } {}
 
-    Colorf( const std::string &str )
+    Colorf( const std::string& str )
         : Color{} {
         if ( str.starts_with( "#" ) ) {
             const auto [r, g, b, a] = charFromHex( str );
@@ -172,22 +187,28 @@ export struct Colorf final : Color<float> {
             a_ = static_cast<float>( a ) / 255.0f;
         } else {
             try {
-                const auto &hex = htmlColors.at( str );
+                const auto& hex = htmlColors.at( str );
                 const auto [r, g, b, a] = charFromHex( hex );
                 r_ = static_cast<float>( r ) / 255.0f;
                 g_ = static_cast<float>( g ) / 255.0f;
                 b_ = static_cast<float>( b ) / 255.0f;
                 a_ = static_cast<float>( a ) / 255.0f;
-            } catch ( std::out_of_range &e ) {
+            } catch ( std::out_of_range& e ) {
                 // NOTE: Silently set to white if theres is no such color string.
                 r_ = g_ = b_ = a_ = 1.0f;
             }
         }
     };
 
-    [[nodiscard]] auto asVector3f() const -> algebra::vector3f { return { r(), g(), b() }; };
+    [[nodiscard]] auto asVector3f() const -> algebra::vector3f {
+        //
+        return { r(), g(), b() };
+    };
 
-    [[nodiscard]] auto asVector4f() const -> algebra::vector4f { return { r(), g(), b(), a() }; }
+    [[nodiscard]] auto asVector4f() const -> algebra::vector4f {
+        //
+        return { r(), g(), b(), a() };
+    }
 };
 
 export struct Colori final : Color<uint8_t> {
@@ -197,7 +218,7 @@ export struct Colori final : Color<uint8_t> {
     Colori()
         : Color{} {}
 
-    Colori( const std::string &str )
+    Colori( const std::string& str )
         : Color{} {
         if ( str.starts_with( "#" ) ) {
             const auto [r, g, b, a] = charFromHex( str );
@@ -207,13 +228,13 @@ export struct Colori final : Color<uint8_t> {
             a_ = a;
         } else {
             try {
-                const auto &hex = htmlColors.at( str );
+                const auto& hex = htmlColors.at( str );
                 const auto [r, g, b, a] = charFromHex( hex );
                 r_ = r;
                 g_ = g;
                 b_ = b;
                 a_ = a;
-            } catch ( std::out_of_range &e ) {
+            } catch ( std::out_of_range& e ) {
                 // NOTE: Silently set to white if theres is no such color string.
                 r_ = g_ = b_ = a_ = 255;
             }
