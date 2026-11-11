@@ -3,6 +3,7 @@ module;
 #include <cstring>
 #include <exception>
 #include <print>
+#include <utility>
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>
@@ -20,7 +21,20 @@ namespace tire {
 export struct TextureImage final {
     TextureImage() = delete;
     TextureImage( const TextureImage& other ) = delete;
-    TextureImage( TextureImage&& other ) = delete;
+
+    TextureImage( TextureImage&& other ) noexcept {
+        _mipLevels = other._mipLevels;
+        _imageFormat = other._imageFormat;
+        _imageExtent = other._imageExtent;
+
+        buffer = std::exchange( other.buffer, VK_NULL_HANDLE );
+        _bufferAllocation = std::exchange( other._bufferAllocation, VK_NULL_HANDLE );
+
+        _image = std::exchange( other._image, VK_NULL_HANDLE );
+        _imageAllocation = std::exchange( other._imageAllocation, VK_NULL_HANDLE );
+
+        _imageView = std::exchange( other._imageView, VK_NULL_HANDLE );
+    }
 
     TextureImage( const std::string& fname )
         : _imageFormat{ VK_FORMAT_R8G8B8A8_SRGB } {
@@ -54,7 +68,26 @@ export struct TextureImage final {
     }
 
     auto operator=( const TextureImage& other ) -> TextureImage& = delete;
-    auto operator=( TextureImage&& other ) -> TextureImage& = delete;
+
+    auto operator=( TextureImage&& other ) noexcept -> TextureImage& {
+        if ( this != &other ) {
+            clean();
+
+            _mipLevels = other._mipLevels;
+            _imageFormat = other._imageFormat;
+            _imageExtent = other._imageExtent;
+
+            buffer = std::exchange( other.buffer, VK_NULL_HANDLE );
+            _bufferAllocation = std::exchange( other._bufferAllocation, VK_NULL_HANDLE );
+
+            _image = std::exchange( other._image, VK_NULL_HANDLE );
+            _imageAllocation = std::exchange( other._imageAllocation, VK_NULL_HANDLE );
+
+            _imageView = std::exchange( other._imageView, VK_NULL_HANDLE );
+        }
+
+        return *this;
+    }
 
     [[nodiscard]]
     auto view() const -> VkImageView {

@@ -42,13 +42,17 @@ export struct BufferObject final {
     auto operator=( const BufferObject& other ) -> BufferObject& = delete;
 
     auto operator=( BufferObject&& other ) noexcept -> BufferObject& {
-        _size = std::exchange( other._size, 0 );
+        if ( this != &other ) {
+            clean();
 
-        _deviceBuffer = std::exchange( other._deviceBuffer, VK_NULL_HANDLE );
-        _deviceAllocation = std::exchange( other._deviceAllocation, VK_NULL_HANDLE );
+            _size = std::exchange( other._size, 0 );
 
-        _stagingBuffer = std::exchange( other._stagingBuffer, VK_NULL_HANDLE );
-        _stagingAllocation = std::exchange( other._stagingAllocation, VK_NULL_HANDLE );
+            _deviceBuffer = std::exchange( other._deviceBuffer, VK_NULL_HANDLE );
+            _deviceAllocation = std::exchange( other._deviceAllocation, VK_NULL_HANDLE );
+
+            _stagingBuffer = std::exchange( other._stagingBuffer, VK_NULL_HANDLE );
+            _stagingAllocation = std::exchange( other._stagingAllocation, VK_NULL_HANDLE );
+        }
 
         return *this;
     }
