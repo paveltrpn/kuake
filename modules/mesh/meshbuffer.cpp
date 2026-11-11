@@ -29,10 +29,10 @@ export struct MeshBuffer {
     MeshBuffer() = default;
 
     MeshBuffer( const MeshBuffer& other ) = delete;
-    MeshBuffer( MeshBuffer&& other ) = delete;
+    MeshBuffer( MeshBuffer&& other ) = default;
 
     auto operator=( const MeshBuffer& other ) -> MeshBuffer& = delete;
-    auto operator=( MeshBuffer&& other ) -> MeshBuffer& = delete;
+    auto operator=( MeshBuffer&& other ) -> MeshBuffer& = default;
 
     virtual ~MeshBuffer() = default;
 
@@ -175,10 +175,36 @@ export struct ArrayMeshBuffer final : MeshBuffer {
     }
 
     ArrayMeshBuffer( const ArrayMeshBuffer& other ) = delete;
-    ArrayMeshBuffer( ArrayMeshBuffer&& other ) = delete;
+
+    ArrayMeshBuffer( ArrayMeshBuffer&& other ) noexcept {
+        _vertexCount = other._vertexCount;
+
+        _verticesBuffer = std::exchange( other._verticesBuffer, VK_NULL_HANDLE );
+        _verticesAllocation = std::exchange( other._verticesAllocation, VK_NULL_HANDLE );
+        _normalsBuffer = std::exchange( other._normalsBuffer, VK_NULL_HANDLE );
+        _normalsAllocation = std::exchange( other._normalsAllocation, VK_NULL_HANDLE );
+        _txcoordsBuffer = std::exchange( other._txcoordsBuffer, VK_NULL_HANDLE );
+        _txcoordsAllocation = std::exchange( other._txcoordsAllocation, VK_NULL_HANDLE );
+    }
 
     auto operator=( const ArrayMeshBuffer& other ) -> ArrayMeshBuffer& = delete;
-    auto operator=( ArrayMeshBuffer&& other ) -> ArrayMeshBuffer& = delete;
+
+    auto operator=( ArrayMeshBuffer&& other ) noexcept -> ArrayMeshBuffer& {
+        if ( this != &other ) {
+            clean();
+
+            _vertexCount = other._vertexCount;
+
+            _verticesBuffer = std::exchange( other._verticesBuffer, VK_NULL_HANDLE );
+            _verticesAllocation = std::exchange( other._verticesAllocation, VK_NULL_HANDLE );
+            _normalsBuffer = std::exchange( other._normalsBuffer, VK_NULL_HANDLE );
+            _normalsAllocation = std::exchange( other._normalsAllocation, VK_NULL_HANDLE );
+            _txcoordsBuffer = std::exchange( other._txcoordsBuffer, VK_NULL_HANDLE );
+            _txcoordsAllocation = std::exchange( other._txcoordsAllocation, VK_NULL_HANDLE );
+        }
+
+        return *this;
+    }
 
     ~ArrayMeshBuffer() {
         //
@@ -229,10 +255,28 @@ export struct InterleavedMeshBuffer final : MeshBuffer {
     }
 
     InterleavedMeshBuffer( const InterleavedMeshBuffer& other ) = delete;
-    InterleavedMeshBuffer( InterleavedMeshBuffer&& other ) = delete;
+
+    InterleavedMeshBuffer( InterleavedMeshBuffer&& other ) noexcept {
+        _vertexCount = other._vertexCount;
+
+        _buffer = std::exchange( other._buffer, VK_NULL_HANDLE );
+        _allocation = std::exchange( other._allocation, VK_NULL_HANDLE );
+    }
 
     auto operator=( const InterleavedMeshBuffer& other ) -> InterleavedMeshBuffer& = delete;
-    auto operator=( InterleavedMeshBuffer&& other ) -> InterleavedMeshBuffer& = delete;
+
+    auto operator=( InterleavedMeshBuffer&& other ) noexcept -> InterleavedMeshBuffer& {
+        if ( this != &other ) {
+            clean();
+
+            _vertexCount = other._vertexCount;
+
+            _buffer = std::exchange( other._buffer, VK_NULL_HANDLE );
+            _allocation = std::exchange( other._allocation, VK_NULL_HANDLE );
+        }
+
+        return *this;
+    }
 
     ~InterleavedMeshBuffer() {
         //
@@ -301,10 +345,42 @@ export struct IndexedMeshBuffer final : MeshBuffer {
     }
 
     IndexedMeshBuffer( const IndexedMeshBuffer& other ) = delete;
-    IndexedMeshBuffer( IndexedMeshBuffer&& other ) = delete;
+
+    IndexedMeshBuffer( IndexedMeshBuffer&& other ) noexcept {
+        _vertexCount = other._vertexCount;
+        _indexCount = other._indexCount;
+
+        _verticesBuffer = std::exchange( other._verticesBuffer, VK_NULL_HANDLE );
+        _verticesAllocation = std::exchange( other._verticesAllocation, VK_NULL_HANDLE );
+        _normalsBuffer = std::exchange( other._normalsBuffer, VK_NULL_HANDLE );
+        _normalsAllocation = std::exchange( other._normalsAllocation, VK_NULL_HANDLE );
+        _txcoordsBuffer = std::exchange( other._txcoordsBuffer, VK_NULL_HANDLE );
+        _txcoordsAllocation = std::exchange( other._txcoordsAllocation, VK_NULL_HANDLE );
+        _indicesBuffer = std::exchange( other._indicesBuffer, VK_NULL_HANDLE );
+        _indicesAllocation = std::exchange( other._indicesAllocation, VK_NULL_HANDLE );
+    }
 
     auto operator=( const IndexedMeshBuffer& other ) -> IndexedMeshBuffer& = delete;
-    auto operator=( IndexedMeshBuffer&& other ) -> IndexedMeshBuffer& = delete;
+
+    auto operator=( IndexedMeshBuffer&& other ) noexcept -> IndexedMeshBuffer& {
+        if ( this != &other ) {
+            clean();
+
+            _vertexCount = other._vertexCount;
+            _indexCount = other._indexCount;
+
+            _verticesBuffer = std::exchange( other._verticesBuffer, VK_NULL_HANDLE );
+            _verticesAllocation = std::exchange( other._verticesAllocation, VK_NULL_HANDLE );
+            _normalsBuffer = std::exchange( other._normalsBuffer, VK_NULL_HANDLE );
+            _normalsAllocation = std::exchange( other._normalsAllocation, VK_NULL_HANDLE );
+            _txcoordsBuffer = std::exchange( other._txcoordsBuffer, VK_NULL_HANDLE );
+            _txcoordsAllocation = std::exchange( other._txcoordsAllocation, VK_NULL_HANDLE );
+            _indicesBuffer = std::exchange( other._indicesBuffer, VK_NULL_HANDLE );
+            _indicesAllocation = std::exchange( other._indicesAllocation, VK_NULL_HANDLE );
+        }
+
+        return *this;
+    }
 
     ~IndexedMeshBuffer() {
         //
