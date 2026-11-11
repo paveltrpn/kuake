@@ -170,24 +170,14 @@ export using vector4d = vector4<double>;
 namespace std {
 
 // Structured binding for vector3f
-// ============================================================================
-// ======================= tuple_size =========================================
-// ============================================================================
 
 export template <>
 struct tuple_size<tire::algebra::vector4f> : std::integral_constant<size_t, 4> {};
 
 // Structured binding for vector3d
-// ============================================================================
-// ======================= tuple_size =========================================
-// ============================================================================
 
 export template <>
 struct tuple_size<tire::algebra::vector4d> : std::integral_constant<size_t, 4> {};
-
-// ============================================================================
-// ====================== tuple_element =======================================
-// ============================================================================
 
 export template <size_t I, typename T>
 requires tire::algebra::Numerical<T> struct tuple_element<I, tire::algebra::vector4<T>> {
