@@ -5,6 +5,7 @@ export import : scene;
 export import : node;
 export import : visitor;
 export import : drawvisitor;
+export import : flycamera;
 export import : leaf;
 export import : drawable;
 export import : group;

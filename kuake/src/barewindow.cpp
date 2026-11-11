@@ -104,12 +104,20 @@ export struct BareWindow final {
         } );
 
         glfwSetMouseButtonCallback( _window, []( GLFWwindow* window, int button, int action, int mods ) -> void {
-            const auto rndrHandle = static_cast<tire::RenderVK*>( glfwGetWindowUserPointer( window ) );
+            // Only LEFT/MIDDLE/RIGHT (GLFW codes 0..2) are emitted, extra
+            // buttons are filtered out.
+            if ( ( button >= GLFW_MOUSE_BUTTON_LEFT ) && ( button <= GLFW_MOUSE_BUTTON_MIDDLE ) ) {
+                if ( action == GLFW_PRESS ) {
+                    auto event = std::make_shared<tire::EventMouse>( tire::KeyAction::PRESS,
+                                                                     static_cast<tire::MouseButton>( button ) );
+                    tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+                }
 
-            if ( action == GLFW_PRESS ) {
-            }
-
-            if ( action == GLFW_RELEASE ) {
+                if ( action == GLFW_RELEASE ) {
+                    auto event = std::make_shared<tire::EventMouse>( tire::KeyAction::RELEASE,
+                                                                     static_cast<tire::MouseButton>( button ) );
+                    tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+                }
             }
         } );
 
@@ -123,15 +131,24 @@ export struct BareWindow final {
             tire::GlobalEventEmitter::instance().notify( std::move( event ) );
         } );
 
-#define WINDOW_HOLD_X 500.0
-#define WINDOW_HOLD_Y 500.0
-
         glfwSetCursorPosCallback( _window, []( GLFWwindow* window, double posX, double posY ) -> void {
             const auto rndrHandle = static_cast<tire::RenderVK*>( glfwGetWindowUserPointer( window ) );
 
-            // if ( rndrHandle->holdMouse() ) {
-            //     rndrHandle->mouseOffsetEvent( posX, posY, WINDOW_HOLD_X, WINDOW_HOLD_Y );
-            // }
+            if ( !rndrHandle->holdMouse() ) {
+                return;
+            }
+
+            int width{};
+            int height{};
+
+            glfwGetWindowSize( window, &width, &height );
+
+            const auto centerX = static_cast<double>( width ) * 0.5;
+            const auto centerY = static_cast<double>( height ) * 0.5;
+
+            auto event = std::make_shared<tire::EventMouseOffset>( static_cast<float>( posX - centerX ),
+                                                                   static_cast<float>( centerY - posY ) );
+            tire::GlobalEventEmitter::instance().notify( std::move( event ) );
         } );
 
         glfwSetCursorEnterCallback( _window, []( GLFWwindow* window, int entered ) -> void {
@@ -160,9 +177,24 @@ export struct BareWindow final {
         _render->preLoop();
 
         while ( _render->isRun() ) {
-            // if ( render_->holdMouse() ) {
-            //     glfwSetCursorPos( window_, WINDOW_HOLD_X, WINDOW_HOLD_Y );
-            // }
+            if ( _render->holdMouse() ) {
+                if ( !_cursorCaptured ) {
+                    glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN );
+                    _cursorCaptured = true;
+                }
+
+                int width{};
+                int height{};
+
+                glfwGetWindowSize( _window, &width, &height );
+
+                glfwSetCursorPos( _window, static_cast<double>( width ) * 0.5, static_cast<double>( height ) * 0.5 );
+            } else {
+                if ( _cursorCaptured ) {
+                    glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_NORMAL );
+                    _cursorCaptured = false;
+                }
+            }
 
             glfwPollEvents();
 
@@ -185,4 +217,6 @@ private:
     int _height{ 1024 };
 
     std::shared_ptr<tire::RenderVK> _render;
+
+    bool _cursorCaptured{ false };
 };

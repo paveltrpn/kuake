@@ -10,7 +10,10 @@ export module graph : scene;
 
 import : locale;
 import : drawvisitor;
+import : flycamera;
 import : stategroup;
+
+import context;
 
 namespace tire {
 
@@ -30,8 +33,22 @@ public:
 
     ~Scene() = default;
 
-    auto walk( const VkCommandBuffer cb ) -> void {
-        auto dv = DrawVisitor{ cb };
+    [[nodiscard]] auto camera() const -> std::shared_ptr<FlyCamera> {
+        //
+        return _camera;
+    }
+
+    auto walk( const VkCommandBuffer cb, float dt ) -> void {
+        const auto [width, height] = Context::instance().currentExtent();
+
+        if ( height > 0 ) {
+            _camera->setAspect( static_cast<float>( width ) / static_cast<float>( height ) );
+        }
+
+        _camera->traverse( dt );
+
+        auto dv = DrawVisitor{ cb, _camera->projectionMatrix(), _camera->viewMatrix() };
+
         for ( auto&& locale : _locales ) {
             locale->accept( dv );
         }
@@ -53,6 +70,8 @@ public:
 
 private:
     std::vector<std::shared_ptr<Locale>> _locales{};
+
+    std::shared_ptr<FlyCamera> _camera{ std::make_shared<FlyCamera>() };
 };
 
 }  // namespace tire

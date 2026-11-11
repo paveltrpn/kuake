@@ -10,6 +10,7 @@
   "background_color": "#0c0c1c",
   "doublebuffer": true,
   "frame_count": 3,
+  "camera_sensitivity": 0.005,
   "enable_vsync": true,
   "enable_debug_output": false,
   "enable_validation_layers": true,

@@ -68,8 +68,21 @@ export struct EventKey : public EventBase {
 // ============================================================================
 
 export struct EventMouse : public EventBase {
+    EventMouse( KeyAction action, MouseButton button );
+
     KeyAction _action{};
     MouseButton _button{};
+};
+
+// ============================================================================
+// ============== EventMouseOffset ============================================
+// ============================================================================
+
+export struct EventMouseOffset : public EventBase {
+    EventMouseOffset( float offsetX, float offsetY );
+
+    float _offsetX{};
+    float _offsetY{};
 };
 
 export struct EventObserver : public std::enable_shared_from_this<EventObserver> {
@@ -128,6 +141,14 @@ EventWindow::EventWindow( WindowEventEnum action, int width, int height )
 EventKey::EventKey( KeyAction action, int key )
     : _action{ action }
     , _key{ key } {}
+
+EventMouse::EventMouse( KeyAction action, MouseButton button )
+    : _action{ action }
+    , _button{ button } {}
+
+EventMouseOffset::EventMouseOffset( float offsetX, float offsetY )
+    : _offsetX{ offsetX }
+    , _offsetY{ offsetY } {}
 
 GlobalEventEmitter::GlobalEventEmitter() {
 }

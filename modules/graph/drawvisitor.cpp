@@ -4,7 +4,6 @@ module;
 
 export module graph : drawvisitor;
 
-import context;
 import pipeline;
 import algebra;
 
@@ -30,14 +29,12 @@ export struct Drawable;
 
 struct DrawVisitor final : public Visitor {
 public:
-    explicit DrawVisitor( const VkCommandBuffer cb )
-        : _cb{ cb } {
-        const auto [width, height] = Context::instance().currentExtent();
-
-        const auto aspect = static_cast<float>( width ) / static_cast<float>( height );
-
-        _projection = algebra::perspective<float>( 40.0f, aspect, 0.1f, 100.0f );
-        _view = algebra::translate( 0.0f, 0.0f, -4.0f );
+    explicit DrawVisitor( const VkCommandBuffer cb, const algebra::matrix4f& projection,
+                          const algebra::matrix4f& view )
+        : _cb{ cb }
+        , _projection{ projection }
+        , _view{ view } {
+        //
     }
 
     DrawVisitor( const DrawVisitor& other ) = delete;

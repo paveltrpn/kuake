@@ -4,6 +4,7 @@ module;
 
 export module render : rendervk;
 
+import config;
 import event;
 import graph;
 import log;
@@ -39,6 +40,9 @@ export struct RenderVK final : public EventObserver {
 
     auto attachScene( std::shared_ptr<Scene> scene ) -> void;
 
+    [[nodiscard]]
+    auto holdMouse() const -> bool;
+
 private:
     bool _run{};
 
@@ -60,9 +64,12 @@ private:
     Timer _timer{};
 
     bool _holdMouse{ false };
+
+    float _mouseSensitivity{ 0.005f };
 };
 
-RenderVK::RenderVK() {
+RenderVK::RenderVK()
+    : _mouseSensitivity{ Config::instance().get<float>( "camera_sensitivity", 0.005f ) } {
     try {
         _ui = std::make_shared<UiVK>();
 
@@ -86,6 +93,11 @@ auto RenderVK::attachScene( std::shared_ptr<Scene> scene ) -> void {
     }
 
     _scene = std::move( scene );
+}
+
+auto RenderVK::holdMouse() const -> bool {
+    //
+    return _holdMouse;
 }
 
 }  // namespace tire
