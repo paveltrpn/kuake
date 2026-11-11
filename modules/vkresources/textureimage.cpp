@@ -11,7 +11,6 @@ module;
 #include "vma/vk_mem_alloc.h"
 
 #include "context/context.h"
-#include "image/image.h"
 #include "image/tga.h"
 
 export module vkresources : textureimage;
@@ -38,11 +37,10 @@ export struct TextureImage final {
         };
 
         initBuffer( imageSize );
+        fillBuffer( textureData.data(), imageSize );
 
         initImage( imageSize );
         initImageView();
-
-        fillBuffer( textureData.data(), imageSize );
 
         {
             auto command = Context::instance().blockingCommandScope();

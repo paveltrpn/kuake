@@ -23,42 +23,8 @@ export struct BufferObject final {
 
     explicit BufferObject( size_t size )
         : _size{ size } {
-        auto* allocator = Context::instance().allocator();
-
-        // Create staging buffer.
-        {
-            const auto bufferCreateInfo = VkBufferCreateInfo{
-                .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-                .pNext = nullptr,
-                .size = size,
-                .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-
-            };
-
-            const auto vmaallocInfo = VmaAllocationCreateInfo{
-                .usage = VMA_MEMORY_USAGE_CPU_ONLY,
-            };
-
-            vmaCreateBuffer( allocator, &bufferCreateInfo, &vmaallocInfo, &_stagingBuffer, &_stagingAllocation,
-                             nullptr );
-        }
-
-        // Create device buffer.
-        {
-            const auto bufferCreateInfo = VkBufferCreateInfo{
-                .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-                .size = _size,
-                .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-            };
-
-            const auto vmaallocInfo = VmaAllocationCreateInfo{
-                .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
-                .usage = VMA_MEMORY_USAGE_GPU_ONLY,
-
-            };
-
-            vmaCreateBuffer( allocator, &bufferCreateInfo, &vmaallocInfo, &_deviceBuffer, &_deviceAllocation, nullptr );
-        }
+        initStaging();
+        initBufer();
     }
 
     BufferObject( const BufferObject& other ) = delete;
@@ -91,6 +57,42 @@ export struct BufferObject final {
         //
         clean();
     };
+
+    auto initStaging() -> void {
+        const auto bufferCreateInfo = VkBufferCreateInfo{
+            .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+            .pNext = nullptr,
+            .size = _size,
+            .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+
+        };
+
+        const auto vmaallocInfo = VmaAllocationCreateInfo{
+            .usage = VMA_MEMORY_USAGE_CPU_ONLY,
+        };
+
+        vmaCreateBuffer( Context::instance().allocator(), &bufferCreateInfo, &vmaallocInfo, &_stagingBuffer,
+                         &_stagingAllocation, nullptr );
+    }
+
+    auto initBufer() -> void {
+        {
+            const auto bufferCreateInfo = VkBufferCreateInfo{
+                .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+                .size = _size,
+                .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+            };
+
+            const auto vmaallocInfo = VmaAllocationCreateInfo{
+                .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
+                .usage = VMA_MEMORY_USAGE_GPU_ONLY,
+
+            };
+
+            vmaCreateBuffer( Context::instance().allocator(), &bufferCreateInfo, &vmaallocInfo, &_deviceBuffer,
+                             &_deviceAllocation, nullptr );
+        }
+    }
 
     [[nodiscard]]
     auto deviceBuffer() const -> VkBuffer {
