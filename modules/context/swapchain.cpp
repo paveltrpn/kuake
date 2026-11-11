@@ -179,11 +179,11 @@ auto Context::makeFrames() -> void {
             .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, .pNext = nullptr, .flags = VK_FENCE_CREATE_SIGNALED_BIT };
 
         if ( vkCreateSemaphore( device(), &semaphoreInfo, nullptr, &_frames[i]._imageAvailableSemaphore ) !=
-                  VK_SUCCESS ||
+                 VK_SUCCESS ||
              vkCreateSemaphore( device(), &semaphoreInfo, nullptr, &_frames[i]._renderFinishedSemaphore ) !=
-                  VK_SUCCESS ||
+                 VK_SUCCESS ||
              vkCreateSemaphore( device(), &semaphoreInfo, nullptr, &_frames[i]._uploadFinishedSemaphore ) !=
-                  VK_SUCCESS ||
+                 VK_SUCCESS ||
              vkCreateFence( device(), &fenceInfo, nullptr, &_frames[i]._inFlightFence ) != VK_SUCCESS ) {
             log::fatal()( "failed to create semaphores!" );
         }
@@ -205,6 +205,41 @@ auto Context::makeFrames() -> void {
             log::fatal()( "failed to allocate command buffers with code {}!", string_VkResult( uploadErr ) );
         }
     }
+}
+
+auto Context::acquireImage( uint32_t frameId ) -> bool {
+    const auto [iaSem, rfSem, ifFnc, cb] = getFrameSyncSet( frameId );
+
+    // Wait for previous use of this frame slot to complete. Without this
+    // iaSem may still have a pending wait operation. Fence is NOT reset
+    // here: on acquire failure nothing is submitted this frame, and an
+    // unsignaled fence would deadlock the next frame. Reset happens in
+    // uploadCommandScope before the submit that re-signals the fence.
+    std::array<VkFence, 1> fences = { ifFnc };
+
+    vkWaitForFences( device(), fences.size(), fences.data(), VK_TRUE, UINT64_MAX );
+
+    // May return VK_SUBOPTIMAL_KHR or even VK_ERROR_OUT_OF_DATE_KHR
+    // if current surface properties are no longer matched
+    // exactly or swap chain has become incompatible
+    // with the surface and can no longer be used for rendering
+    const auto res =
+        vkAcquireNextImageKHR( device(), swapchain(), UINT64_MAX, iaSem, VK_NULL_HANDLE, &_acquiredImageIndex );
+
+    if ( res == VK_ERROR_OUT_OF_DATE_KHR ) {
+        // Nothing acquired, iaSem will never be signaled — caller must skip
+        // the whole frame (no submit, no present).
+        markSwapchainOutdated();
+        return false;
+    }
+
+    if ( res == VK_SUBOPTIMAL_KHR ) {
+        // Image acquired and must be presented, but recreate swapchain
+        // at the next frame start.
+        markSwapchainOutdated();
+    }
+
+    return true;
 }
 
 }  // namespace tire
