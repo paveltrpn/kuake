@@ -12,8 +12,7 @@ namespace tire {
 
 export struct Mesh {
     Mesh( const std::string& name )
-        : _name{ name } {
-    }
+        : _name{ name } {}
 
     Mesh( const Mesh& other ) = delete;
     Mesh( Mesh&& other ) = delete;

@@ -16,8 +16,6 @@ namespace tire {
 // ============================================================================
 
 export struct InterleavedMesh : Mesh {
-    // Precondition: validateObjMesh( source ) must return success before construction,
-    // otherwise out of bounds read occurs when normals or texcoords are missing.
     InterleavedMesh( OBJMesh&& source )
         : Mesh{ source.name() } {
         const auto& sourceVertices = source.vertices();
