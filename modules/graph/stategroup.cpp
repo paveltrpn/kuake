@@ -4,6 +4,8 @@ export module graph : stategroup;
 
 import : group;
 
+import pipeline;
+
 namespace tire {
 
 export struct StateGroup final : public Group {

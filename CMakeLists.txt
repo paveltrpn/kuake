@@ -1,291 +1,93 @@
-cmake_minimum_required(VERSION 4.4)
+cmake_minimum_required(VERSION 4.0)
 
-set(CMAKE_C_COMPILER clang)
+set(CMAKE_C_COMPILER   clang)
 set(CMAKE_CXX_COMPILER clang++)
 
-project(kuake)
-
-include_directories("modules")
-
-set(CMAKE_BUILD_TYPE Debug)
-set(CMAKE_EXPORT_COMPILE_COMMANDS true)
-set(CXX_STANDART -std=c++26)
+# ОДИН способ задать стандарт для всех таргетов
+set(CMAKE_CXX_STANDARD 26)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+project(kuake LANGUAGES C CXX)
+
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Debug)
+endif()
 
 add_compile_options(-Wno-nullability-completeness)
+include_directories("${CMAKE_CURRENT_SOURCE_DIR}/modules")
 
-if (DEFINED ENV{VULKAN_SDK} AND NOT "$ENV{VULKAN_SDK}" STREQUAL "")
-    message( "VULKAN_SDK is set to $ENV{VULKAN_SDK}")
-    include_directories($ENV{VULKAN_SDK}/include)
-else()
-    message(SEND_ERROR "VULKAN_SDK is not set")
-endif()
-
-if (DEFINED ENV{VMA_DIR} AND NOT "$ENV{VMA_DIR}" STREQUAL "")
-    message( "VMA_DIR is set to $ENV{VMA_DIR}")
-    include_directories($ENV{VMA_DIR}/include)
-else()
-    message(SEND_ERROR "VMA_DIR is not set")
-endif()
+foreach(var VULKAN_SDK VMA_DIR)
+  if(DEFINED ENV{${var}} AND NOT "$ENV{${var}}" STREQUAL "")
+    include_directories("$ENV{${var}}/include")
+  else()
+    message(SEND_ERROR "${var} is not set")
+  endif()
+endforeach()
 
 find_package(glslang 15.0 REQUIRED)
 find_package(glfw3 3.3 REQUIRED)
 
-# ================================
-# Module algebra
-# ================================
-file(GLOB_RECURSE MOD_ALGEBRA_SRC "modules/algebra/*.h")
-add_library(algebra ${MOD_ALGEBRA_SRC})
-target_compile_options(algebra PRIVATE "${CXX_STANDART}")
-set_target_properties(algebra PROPERTIES LINKER_LANGUAGE CXX)
+# --- хелпер: библиотека из C++20 модулей -------------------------------
+function(kuake_module name)
+  cmake_parse_arguments(M "" "" "DEPS" ${ARGN})
+  file(GLOB_RECURSE srcs CONFIGURE_DEPENDS
+       "${CMAKE_CURRENT_SOURCE_DIR}/modules/${name}/*.cpp")
+  add_library(${name} STATIC)
+  target_sources(${name} PUBLIC
+    FILE_SET CXX_MODULES TYPE CXX_MODULES
+      BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/modules"
+      FILES ${srcs})
+  target_compile_features(${name} PUBLIC cxx_std_26)
+  if(M_DEPS)
+    target_link_libraries(${name} PUBLIC ${M_DEPS})
+  endif()
+endfunction()
 
-# ================================
-# Module log
-# ================================
-file(GLOB MOD_LOG_SRC "modules/log/*.cpp")
-add_library(log)
-target_sources(log
-  PUBLIC
-    FILE_SET CXX_MODULES FILES
-    ${MOD_LOG_SRC}
-)
-target_compile_features(log PUBLIC cxx_std_26)
-target_compile_options(log PRIVATE "${CXX_STANDART}")
+# --- хелпер: обычная (немодульная) библиотека --------------------------
+function(kuake_plain name)
+  cmake_parse_arguments(P "" "" "DEPS" ${ARGN})
+  file(GLOB_RECURSE srcs CONFIGURE_DEPENDS
+       "${CMAKE_CURRENT_SOURCE_DIR}/modules/${name}/*.cpp")
+  add_library(${name} STATIC ${srcs})
+  target_compile_features(${name} PUBLIC cxx_std_26)   # тот же стандарт!
+  if(P_DEPS)
+    target_link_libraries(${name} PUBLIC ${P_DEPS})
+  endif()
+endfunction()
 
-# ================================
-# Module config
-# ================================
-file(GLOB MOD_CONFIG_SRC modules/config/*.cpp)
-add_library(config)
-target_sources(config
-  PUBLIC
-    FILE_SET CXX_MODULES FILES
-    ${MOD_CONFIG_SRC}
-)
-target_compile_features(config PUBLIC cxx_std_26)
-target_compile_options(config PRIVATE "${CXX_STANDART}")
-target_include_directories(config PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/libs/json/include
-)
-target_link_libraries(config log)
+kuake_module(log)
+kuake_module(config       DEPS log)
+kuake_module(pak)
+kuake_module(mdl)
 
-# ================================
-# Module pak
-# ================================
-file(GLOB MOD_PAK_SRC modules/pak/*.cpp)
-add_library(pak)
-target_sources(pak
-  PUBLIC
-    FILE_SET CXX_MODULES FILES
-    ${MOD_PAK_SRC}
-)
-target_compile_features(pak PUBLIC cxx_std_26)
-target_compile_options(pak PRIVATE "${CXX_STANDART}")
+kuake_plain(image         DEPS log)
+kuake_plain(event         DEPS log)
+kuake_plain(context       DEPS config image log vulkan)
+kuake_module(mesh         DEPS algebra log context)
+kuake_module(ui           DEPS log algebra image)
+kuake_module(program      DEPS log config context vulkan
+                              glslang glslang-default-resource-limits
+                              SPIRV-Tools-opt SPIRV-Tools SPIRV)
+kuake_module(vkresources  DEPS context)
+kuake_module(pipeline     DEPS log context program)
+kuake_module(graph        DEPS vkresources pipeline)
+kuake_plain(render        DEPS log config vulkan context program ui algebra
+                              vkresources graph pipeline)
 
-# ================================
-# Module mesh
-# ================================
-file(GLOB MOD_MESH_SRC modules/mesh/*.cpp)
-add_library(mesh)
-target_sources(mesh
-  PUBLIC
-    FILE_SET CXX_MODULES FILES
-    ${MOD_MESH_SRC}
-)
-target_compile_features(mesh PUBLIC cxx_std_26)
-target_compile_options(mesh PRIVATE "${CXX_STANDART}")
-target_link_libraries(mesh
-   algebra
-   log
-   context
-)
+# algebra: если это header-only без `export module` — INTERFACE-библиотека
+add_library(algebra INTERFACE)
+target_compile_features(algebra INTERFACE cxx_std_26)
+target_include_directories(algebra INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/modules")
 
-# ================================
-# Module context
-# ================================
-file(GLOB_RECURSE MOD_CONTEXT_SRC "modules/context/*.cpp" "src/context/*.h")
-add_library(context ${MOD_CONTEXT_SRC})
-target_compile_options(context PRIVATE "${CXX_STANDART}")
-target_link_libraries(context
-    vulkan
-    config
-    image
-    log
-)
+kuake_module(barewindow   DEPS log config graph event context algebra render
+                              glfw vulkan pak)
+# ВАЖНО: у barewindow исходники лежат в kuake/src — добавьте их явно:
+file(GLOB_RECURSE BW_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/src/*.cpp")
+target_sources(barewindow PUBLIC FILE_SET CXX_MODULES TYPE CXX_MODULES
+  BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/kuake" FILES ${BW_SRC})
 
-# ================================
-# Module ui
-# ================================
-file(GLOB MOD_UI_SRC modules/ui/*.cpp)
-add_library(ui)
-target_sources(ui
-  PUBLIC
-    FILE_SET CXX_MODULES FILES
-    ${MOD_UI_SRC}
-)
-target_compile_features(ui PUBLIC cxx_std_26)
-target_compile_options(ui PRIVATE "${CXX_STANDART}")
-target_link_libraries(ui log algebra image)
-
-# ================================
-# Module render
-# ================================
-file(GLOB_RECURSE MOD_RENDER_SRC "modules/render/*.cpp" "modules/render/*.h")
-add_library(render ${MOD_RENDER_SRC})
-target_compile_options(render PRIVATE "${CXX_STANDART}")
-target_link_libraries(render
-    log
-    config
-    vulkan
-    context
-    program
-    ui
-    algebra
-    vkresources
-    graph
-    pipeline
-)
-
-# ================================
-# Module image
-# ================================
-file(GLOB_RECURSE MOD_IMAGE_SRC "modules/image/*.cpp" "modules/image/*.h")
-add_library(image ${MOD_IMAGE_SRC})
-target_compile_options(image PRIVATE "${CXX_STANDART}")
-target_link_libraries(image
-    log
-)
-
-# ================================
-# Module event
-# ================================
-file(GLOB_RECURSE MOD_EVENT_SRC "modules/event/*.cpp" "modules/event/*.h")
-add_library(event ${MOD_EVENT_SRC})
-target_compile_options(event PRIVATE "${CXX_STANDART}")
-target_link_libraries(event
-    log
-)
-
-# ================================
-# Module program
-# ================================
-file(GLOB MOD_PROGRAM_SRC  modules/program/*.cpp )
-add_library(program)
-target_sources(program
-  PUBLIC
-    FILE_SET CXX_MODULES FILES
-    ${MOD_PROGRAM_SRC}
-)
-target_compile_features(program PUBLIC cxx_std_26)
-target_link_libraries(program
-    log
-    config
-    context
-    vulkan
-    glslang
-    glslang-default-resource-limits
-    SPIRV-Tools-opt
-    SPIRV-Tools
-    SPIRV-Tools-diff
-    SPIRV-Tools-link
-    SPIRV-Tools-lint
-    SPIRV-Tools-reduce
-    SPIRV
-)
-
-# ================================
-# Module vkresources
-# ================================
-file(GLOB MOD_VKRESOURCES_SRC  modules/vkresources/*.cpp )
-add_library(vkresources)
-target_sources(vkresources
-  PUBLIC
-    FILE_SET CXX_MODULES FILES
-    ${MOD_VKRESOURCES_SRC}
-)
-target_compile_features(vkresources PUBLIC cxx_std_26)
-target_link_libraries(vkresources
-    context
-)
-
-# ================================
-# Module pipeline
-# ================================
-file(GLOB MOD_PIPELINE_SRC  modules/pipeline/*.cpp )
-add_library(pipeline)
-target_sources(pipeline
-  PUBLIC
-    FILE_SET CXX_MODULES FILES
-    ${MOD_PIPELINE_SRC}
-)
-target_compile_features(pipeline PUBLIC cxx_std_26)
-target_link_libraries(pipeline
-    log
-    context
-    program
-)
-
-# ================================
-# Module graph
-# ================================
-file(GLOB MOD_GRAPH_SRC  modules/graph/*.cpp )
-add_library(graph)
-target_sources(graph
-  PUBLIC
-    FILE_SET CXX_MODULES FILES
-    ${MOD_GRAPH_SRC}
-)
-target_compile_features(graph PUBLIC cxx_std_26)
-target_link_libraries(graph
-    vkresources
-)
-
-# ================================
-# Module mdl
-# ================================
-file(GLOB MOD_MDL_SRC modules/mdl/*.cpp)
-add_library(mdl)
-target_sources(mdl
-  PUBLIC
-    FILE_SET CXX_MODULES FILES
-    ${MOD_MDL_SRC}
-)
-target_compile_features(mdl PUBLIC cxx_std_26)
-target_compile_options(mdl PRIVATE "${CXX_STANDART}")
-
-# ================================
-# Module barewindow
-# ================================
-file(GLOB_RECURSE EXE_BAREWINDOW_SRC "kuake/src/*.cpp")
-add_library(barewindow)
-target_sources(barewindow
-    PUBLIC
-    FILE_SET CXX_MODULES
-    FILES ${EXE_BAREWINDOW_SRC}
-)
-target_compile_features(barewindow PUBLIC cxx_std_26)
-target_link_libraries(barewindow
-    log
-    config
-    graph
-    event
-    context
-    algebra
-    render
-    glfw
-    vulkan
-    pak
-)
-
-# ================================
-# kuake executable
-# ================================
-set(KUAKE_EXE kuake)
-add_executable(${KUAKE_EXE})
-target_sources(${KUAKE_EXE} PUBLIC "kuake/main.cpp")
-target_compile_features(${KUAKE_EXE} PUBLIC cxx_std_26)
-target_compile_options(${KUAKE_EXE} PRIVATE "${CXX_STANDART}")
-target_link_libraries(${KUAKE_EXE}
-    barewindow
-)
-
+add_executable(kuake kuake/main.cpp)
+target_compile_features(kuake PRIVATE cxx_std_26)
+target_link_libraries(kuake PRIVATE barewindow)
