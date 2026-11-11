@@ -16,7 +16,7 @@ module;
 
 export module mesh : obj;
 
-import : mesh;
+import : objmesh;
 
 namespace tire {
 
