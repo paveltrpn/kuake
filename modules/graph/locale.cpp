@@ -2,13 +2,12 @@ module;
 
 #include <memory>
 
-#include "algebra/vector3.h"
-
 export module graph : locale;
 
 import : node;
 import : visitor;
 import : stategroup;
+import algebra;
 
 namespace tire {
 

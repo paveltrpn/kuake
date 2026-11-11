@@ -1,15 +1,17 @@
 // Portions of this code belongs to GML linear algebra library by Markus Ilmola.
 // Distributed under the Boost Software License, Version 1.0.
 
-#pragma once
+module;
 
 #include <cassert>
 #include <cmath>
 #include <concepts>
 #include <utility>
 
-#include "concepts.h"
-#include "vector.h"
+export module algebra : texture;
+
+import : concepts;
+import : vector;
 
 namespace tire::algebra {
 
@@ -23,7 +25,7 @@ namespace tire::algebra {
  * @param index Texel index in the texture.
  * @param size Size of the texture in texels.
  */
-template <std::floating_point TF, std::integral TI, std::integral TS>
+export template <std::floating_point TF, std::integral TI, std::integral TS>
 auto texelCenter( TI index, TS size ) -> TF {
     if ( size == static_cast<TS>( 0 ) ) {
         return static_cast<TF>( 0 );
@@ -41,7 +43,7 @@ auto texelCenter( TI index, TS size ) -> TF {
  * @param index Texel index in the texture.
  * @param size Size of the texture in texels.
  */
-template <std::floating_point TF, std::integral TI, std::integral TS, int N>
+export template <std::floating_point TF, std::integral TI, std::integral TS, int N>
 requires Positive<N> auto texelCenter( const vector<TI, N>& index, const vector<TS, N>& size ) -> vector<TF, N> {
     vector<TF, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -60,7 +62,7 @@ requires Positive<N> auto texelCenter( const vector<TI, N>& index, const vector<
  * @param coord The texture coordinate.
  * @param size Size of the texture in texels.
  */
-template <std::integral TI, std::floating_point TF, std::integral TS>
+export template <std::integral TI, std::floating_point TF, std::integral TS>
 auto nearestTexel( TF coord, TS size ) -> TI {
     const TF temp = coord * static_cast<TF>( size );
     return static_cast<TI>( temp ) - static_cast<TI>( temp < static_cast<TF>( 0 ) );
@@ -76,7 +78,7 @@ auto nearestTexel( TF coord, TS size ) -> TI {
  * @param coord The texture coordinate.
  * @param size Size of the texture in texels.
  */
-template <std::integral TI, std::floating_point TF, std::integral TS, int N>
+export template <std::integral TI, std::floating_point TF, std::integral TS, int N>
 requires Positive<N> auto nearestTexel( const vector<TF, N>& coord, const vector<TS, N>& size ) -> vector<TI, N> {
     vector<TI, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -90,7 +92,7 @@ requires Positive<N> auto nearestTexel( const vector<TF, N>& coord, const vector
  * @param direction The direction vector. Need not be normalized.
  * @return 0: +X, 1: -X, 2: +Y, 3: -Y, 4: +Z, 5: -Z.
  */
-template <std::floating_point TF>
+export template <std::floating_point TF>
 auto faceAt( const vector<TF, 3>& direction ) -> int {
     const vector<TF, 3> a = abs( direction );
 
@@ -135,7 +137,7 @@ auto faceAt( const vector<TF, 3>& direction ) -> int {
  * @param direction The direction vector. Need not be normalized.
  * @return 0: +X, 1: -X, 2: +Y, 3: -Y, 4: +Z, 5: -Z.
  */
-template <std::floating_point TF>
+export template <std::floating_point TF>
 auto cubeTexCoord( const vector<TF, 3>& direction ) -> std::pair<int, vector<TF, 2>> {
     const auto fn = []( TF sc, TF tc, TF ma ) -> vector<TF, 2> {
         using std::abs;
@@ -182,7 +184,7 @@ auto cubeTexCoord( const vector<TF, 3>& direction ) -> std::pair<int, vector<TF,
  * @param texCoord Texture coordinate in the given face.
  * @return Direction vector. The vector is not normalized.
  */
-template <std::floating_point TF>
+export template <std::floating_point TF>
 auto cubeDirection( int faceIndex, const vector<TF, 2>& texCoord ) -> vector<TF, 3> {
     assert( faceIndex >= 0 && faceIndex <= 5 );
 

@@ -3,16 +3,13 @@ module;
 #include <array>
 #include <cstddef>
 
-#include "algebra/vector2.h"
-#include "algebra/vector3.h"
-#include "algebra/vector4.h"
-
 #define VERTICIES_PER_QUAD 6
 #define JUST_SINGLE_QUAD 1
 
 export module ui : billboard;
 
 import image;
+import algebra;
 
 namespace tire {
 

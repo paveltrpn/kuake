@@ -1,19 +1,20 @@
 // Portions of this code belongs to GML linear algebra library by Markus Ilmola.
 // Distributed under the Boost Software License, Version 1.0.
 
-#pragma once
+module;
 
 #include <algorithm>
 #include <cmath>
 #include <concepts>
 #include <limits>
 
-#include "common.h"
-#include "concepts.h"
+export module algebra : util;
+
+import : concepts;
 
 namespace tire::algebra {
 
-template <Numerical T>
+export template <Numerical T>
 auto clamp( T val, T minVal, T maxVal ) -> T {
     return std::min<T>( std::max<T>( val, minVal ), maxVal );
 }
@@ -24,7 +25,7 @@ auto clamp( T val, T minVal, T maxVal ) -> T {
  * @param min Start point of the interval (inclusive)
  * @param max End point of the interval (exclusive)
  */
-template <std::floating_point T>
+export template <std::floating_point T>
 auto repeat( T val, T min, T max ) -> T {
     using std::fmod;
     T temp = fmod( val - min, max - min );
@@ -40,7 +41,7 @@ auto repeat( T val, T min, T max ) -> T {
  * @param min Start point of the interval (inclusive)
  * @param max End point of the interval (exclusive)
  */
-template <std::integral T>
+export template <std::integral T>
 auto repeat( T val, T min, T max ) -> T {
     T temp = ( val - min ) % ( max - min );
     if ( temp < static_cast<T>( 0 ) ) {
@@ -55,7 +56,7 @@ auto repeat( T val, T min, T max ) -> T {
  * @tparam TF Must be a floating point type.
  * @tparam TI Must be an unsigned integral type.
  */
-template <std::floating_point TF, UnsignedIntegral TI>
+export template <std::floating_point TF, UnsignedIntegral TI>
 auto unpackUnorm( TI val ) -> TF {
     return static_cast<TF>( val ) / static_cast<TF>( std::numeric_limits<TI>::max() );
 }
@@ -66,7 +67,7 @@ auto unpackUnorm( TI val ) -> TF {
  * @tparam TI Must be an unsigned integral type.
  * @tparam TF Must be a floating point type.
  */
-template <UnsignedIntegral TI, std::floating_point TF>
+export template <UnsignedIntegral TI, std::floating_point TF>
 auto packUnorm( TF val ) -> TI {
     return static_cast<TI>( clamp<TF>( val, static_cast<TF>( 0.0 ), static_cast<TF>( 1.0 ) ) *
                                 static_cast<TF>( std::numeric_limits<TI>::max() ) +
@@ -79,7 +80,7 @@ auto packUnorm( TF val ) -> TI {
  * @tparam TF Must be a floating point type.
  * @tparam TI Must be a signed integral type.
  */
-template <std::floating_point TF, SignedIntegral TI>
+export template <std::floating_point TF, SignedIntegral TI>
 auto unpackSnorm( TI val ) -> TF {
     return clamp( static_cast<TF>( val ) / static_cast<TF>( std::numeric_limits<TI>::max() ), static_cast<TF>( -1.0 ),
                   static_cast<TF>( 1.0 ) );
@@ -91,7 +92,7 @@ auto unpackSnorm( TI val ) -> TF {
  * @tparam TI Must be a signed integral type.
  * @tparam TF Must be a floating point type.
  */
-template <SignedIntegral TI, std::floating_point TF>
+export template <SignedIntegral TI, std::floating_point TF>
 auto packSnorm( TF val ) -> TI {
     return static_cast<TI>( clamp<TF>( val, static_cast<TF>( -1.0 ), static_cast<TF>( 1.0 ) ) *
                                 static_cast<TF>( std::numeric_limits<TI>::max() ) +

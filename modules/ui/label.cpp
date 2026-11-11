@@ -5,10 +5,6 @@ module;
 #include <cstdint>
 #include <string>
 
-#include "algebra/vector2.h"
-#include "algebra/vector3.h"
-#include "algebra/vector4.h"
-
 #define VERTICIES_PER_QUAD 6
 #define MAX_LETTERS_COUNT 64
 #define GLYPH_WIDTH 0.5f
@@ -18,6 +14,7 @@ module;
 export module ui : label;
 
 import image;
+import algebra;
 
 namespace tire {
 

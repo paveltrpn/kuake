@@ -64,10 +64,7 @@ endfunction()
 # Define modules
 # =================================================
 
-# Algebra is header-only
-add_library(algebra INTERFACE)
-target_compile_features(algebra INTERFACE cxx_std_26)
-target_include_directories(algebra INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/modules")
+kuake_module(algebra)
 
 kuake_module(log)
 
@@ -77,7 +74,9 @@ kuake_module(pak)
 
 kuake_module(mdl)
 
-kuake_module(image         DEPS log)
+kuake_module(image         DEPS log
+                                 algebra
+)
 
 kuake_module(event         DEPS log)
 
@@ -112,13 +111,15 @@ kuake_module(vkresources  DEPS context
                                 image
 )
 
-kuake_module(pipeline     DEPS log 
+kuake_module(pipeline     DEPS log
                                 context
                                 program
+                                algebra
 )
 
-kuake_module(graph        DEPS vkresources  
+kuake_module(graph        DEPS vkresources
                                 pipeline
+                                algebra
 )
 
 kuake_module(render       DEPS log 

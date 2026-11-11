@@ -1,13 +1,16 @@
 
-#pragma once
+module;
 
 #include <cmath>
 #include <cstddef>
 #include <initializer_list>
 
-#include "concepts.h"
-#include "matrix.h"
-#include "vector3.h"
+export module algebra : matrix3;
+
+import : concepts;
+import : matrix;
+import : vector;
+import : vector3;
 
 namespace tire::algebra {
 
@@ -15,7 +18,7 @@ namespace tire::algebra {
 // ======================== matrix3 ===========================================
 // ============================================================================
 
-template <typename T>
+export template <typename T>
 requires Numerical<T> struct matrix3 final {
     using value_type = T;
     using self = matrix3<value_type>;
@@ -104,8 +107,8 @@ private:
     matrix<value_type, 3, 3> _data;
 };
 
-using matrix3l = matrix3<long long>;
-using matrix3f = matrix3<float>;
-using matrix3d = matrix3<double>;
+export using matrix3l = matrix3<long long>;
+export using matrix3f = matrix3<float>;
+export using matrix3d = matrix3<double>;
 
 }  // namespace tire::algebra

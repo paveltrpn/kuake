@@ -1,7 +1,7 @@
 // Portions of this code belongs to GML linear algebra library by Markus Ilmola.
 // Distributed under the Boost Software License, Version 1.0.
 
-#pragma once
+module;
 
 #include <array>
 #include <cassert>
@@ -12,9 +12,11 @@
 #include <sstream>
 #include <string>
 
-#include "common.h"
-#include "concepts.h"
-#include "util.h"
+export module algebra : vector;
+
+import : concepts;
+import : common;
+import : util;
 
 namespace tire::algebra {
 
@@ -27,7 +29,7 @@ namespace tire::algebra {
  * @tparam T Type of a single component
  * @tparam N Number of components. Must not be zero!
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> class vector {
 public:
     /**
@@ -343,7 +345,7 @@ private:
 /**
  * Negates all components
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto operator-( const vector<T, N>& v ) -> vector<T, N> {
     vector<T, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -355,7 +357,7 @@ requires Numerical<T>&& Positive<N> auto operator-( const vector<T, N>& v ) -> v
 /**
  * Component-wise sum
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto operator+( const T& a, const vector<T, N>& v ) -> vector<T, N> {
     vector<T, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -367,7 +369,7 @@ requires Numerical<T>&& Positive<N> auto operator+( const T& a, const vector<T, 
 /**
  * Component-wise subtraction
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto operator-( const T& a, const vector<T, N>& v ) -> vector<T, N> {
     vector<T, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -379,7 +381,7 @@ requires Numerical<T>&& Positive<N> auto operator-( const T& a, const vector<T, 
 /**
  * Component-wise multiplication
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto operator*( const T& a, const vector<T, N>& v ) -> vector<T, N> {
     vector<T, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -391,7 +393,7 @@ requires Numerical<T>&& Positive<N> auto operator*( const T& a, const vector<T, 
 /**
  * Component-wise division
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto operator/( const T& a, const vector<T, N>& v ) -> vector<T, N> {
     vector<T, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -403,7 +405,7 @@ requires Numerical<T>&& Positive<N> auto operator/( const T& a, const vector<T, 
 /**
  * Prints the vector to a stream inside brackets components separated by a comma.
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto operator<<( std::ostream& os, const vector<T, N>& v ) -> std::ostream& {
     os << '(';
     for ( int i = 0; i < N; ++i ) {
@@ -420,7 +422,7 @@ requires Numerical<T>&& Positive<N> auto operator<<( std::ostream& os, const vec
  * Read a vector from a stream.
  * The vector must be inside brackets components separated by a comma.
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto operator>>( std::istream& is, vector<T, N>& v ) -> std::istream& {
     char tmp;
     is >> tmp;
@@ -434,7 +436,7 @@ requires Numerical<T>&& Positive<N> auto operator>>( std::istream& is, vector<T,
 /**
  * Converts a vector to std::string.
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto toString( const vector<T, N>& v ) -> std::string {
     std::stringstream ss{};
     ss << v;
@@ -444,7 +446,7 @@ requires Numerical<T>&& Positive<N> auto toString( const vector<T, N>& v ) -> st
 /**
  * Dot products of vectors v1 and v2
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto dot( const vector<T, N>& v1, const vector<T, N>& v2 ) -> T {
     T temp = v1[0] * v2[0];
     for ( int i = 1; i < N; ++i ) {
@@ -456,7 +458,7 @@ requires Numerical<T>&& Positive<N> auto dot( const vector<T, N>& v1, const vect
 /**
  * Dot product where v1 is replaced by vector rotated 90 degrees counter clockwise
  */
-template <typename T>
+export template <typename T>
 requires Numerical<T> auto perpDot( const vector<T, 2>& v1, const vector<T, 2>& v2 ) -> T {
     return v1[0] * v2[1] - v1[1] * v2[0];
 }
@@ -464,7 +466,7 @@ requires Numerical<T> auto perpDot( const vector<T, 2>& v1, const vector<T, 2>& 
 /**
  * Cross product of two 3 component vectors
  */
-template <typename T>
+export template <typename T>
 requires Numerical<T> auto cross( const vector<T, 3>& v1, const vector<T, 3>& v2 ) -> vector<T, 3> {
     return vector<T, 3>{ v1[1] * v2[2] - v1[2] * v2[1], v1[2] * v2[0] - v1[0] * v2[2], v1[0] * v2[1] - v1[1] * v2[0] };
 }
@@ -473,7 +475,7 @@ requires Numerical<T> auto cross( const vector<T, 3>& v1, const vector<T, 3>& v2
  * Returns a perpendicular vector (counter clockwise rotation by 90 degrees)
  * See: http://reference.wolfram.com/language/ref/Cross.html
  */
-template <typename T>
+export template <typename T>
 requires Numerical<T> auto cross( const vector<T, 2>& v ) -> vector<T, 2> {
     return vector<T, 2>{ -v[1], v[0] };
 }
@@ -481,7 +483,7 @@ requires Numerical<T> auto cross( const vector<T, 2>& v ) -> vector<T, 2> {
 /**
  * Returns the geometric length of the vector.
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto length( const vector<T, N>& v ) -> T {
     using std::sqrt;
     return sqrt( dot( v, v ) );
@@ -491,7 +493,7 @@ requires Numerical<T>&& Positive<N> auto length( const vector<T, N>& v ) -> T {
  * Returns a unit length copy of the vector
  * The vector must not have a zero length!
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto normalize( const vector<T, N>& v ) -> vector<T, N> {
     return v / length( v );
 }
@@ -499,7 +501,7 @@ requires Numerical<T>&& Positive<N> auto normalize( const vector<T, N>& v ) -> v
 /**
  * Returns the length of the vector from p1 to p2
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto distance( const vector<T, N>& p1, const vector<T, N>& p2 ) -> T {
     return length( p2 - p1 );
 }
@@ -507,7 +509,7 @@ requires Numerical<T>&& Positive<N> auto distance( const vector<T, N>& p1, const
 /**
  * Computes the area between the 3 points
  */
-template <typename T>
+export template <typename T>
 requires Numerical<T> auto area( const vector<T, 3>& p1, const vector<T, 3>& p2, const vector<T, 3>& p3 ) -> T {
     return length( cross( p2 - p1, p3 - p1 ) ) / T{ 2 };
 }
@@ -516,7 +518,7 @@ requires Numerical<T> auto area( const vector<T, 3>& p1, const vector<T, 3>& p2,
  * Calculate the reflection direction for an incident vector.
  * n must be normalized
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto reflect( const vector<T, N>& v, const vector<T, N>& n ) -> vector<T, N> {
     return v - T{ 2 } * dot( v, n ) * n;
 }
@@ -524,7 +526,7 @@ requires Numerical<T>&& Positive<N> auto reflect( const vector<T, N>& v, const v
 /**
  * Projects one vector on to another.
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto project( const vector<T, N>& v, const vector<T, N>& u ) -> vector<T, N> {
     return dot( v, u ) / dot( u, u ) * u;
 }
@@ -535,7 +537,7 @@ requires Numerical<T>&& Positive<N> auto project( const vector<T, N>& v, const v
  * @param n The normal vector
  * @param eta Index of refraction
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto refract( const vector<T, N>& v, const vector<T, N>& n, const T& eta )
     -> vector<T, N> {
     using std::sqrt;
@@ -550,7 +552,7 @@ requires Numerical<T>&& Positive<N> auto refract( const vector<T, N>& v, const v
 /**
  * Linear interpolation between v1 and v2 using a as factor
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto mix( const vector<T, N>& v1, const vector<T, N>& v2, const T& a )
     -> vector<T, N> {
     return ( T{ 1 } - a ) * v1 + a * v2;
@@ -559,7 +561,7 @@ requires Numerical<T>&& Positive<N> auto mix( const vector<T, N>& v1, const vect
 /**
  * Linear interpolation between v1 and v2 using a as factor
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto mix( const vector<T, N>& v1, const vector<T, N>& v2, const vector<T, N>& a )
     -> vector<T, N> {
     return ( vector<T, N>{ 1 } - a ) * v1 + a * v2;
@@ -568,7 +570,7 @@ requires Numerical<T>&& Positive<N> auto mix( const vector<T, N>& v1, const vect
 /**
  * Linear spherical interpolation between v1 and v2 using a as factor
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto slerp( const vector<T, N>& v1, const vector<T, N>& v2, const T& a )
     -> vector<T, N> {
     using std::sin;
@@ -581,7 +583,7 @@ requires Numerical<T>&& Positive<N> auto slerp( const vector<T, N>& v1, const ve
  * Returns the angle (in radians) between vectors v1 and v2
  * If v1 or v2 is zero length zero is returned.
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto angle( const vector<T, N>& v1, const vector<T, N>& v2 ) -> T {
     using std::acos;
     using std::numeric_limits;
@@ -597,7 +599,7 @@ requires Numerical<T>&& Positive<N> auto angle( const vector<T, N>& v1, const ve
 /**
  * Component-wise min
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto min( const vector<T, N>& v1, const vector<T, N>& v2 ) -> vector<T, N> {
     vector<T, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -613,7 +615,7 @@ requires Numerical<T>&& Positive<N> auto min( const vector<T, N>& v1, const vect
 /**
  * Component-wise min
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto min( const vector<T, N>& v, const T& a ) -> vector<T, N> {
     vector<T, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -629,7 +631,7 @@ requires Numerical<T>&& Positive<N> auto min( const vector<T, N>& v, const T& a 
 /**
  * Component-wise max
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto max( const vector<T, N>& v1, const vector<T, N>& v2 ) -> vector<T, N> {
     vector<T, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -645,7 +647,7 @@ requires Numerical<T>&& Positive<N> auto max( const vector<T, N>& v1, const vect
 /**
  * Component-wise max
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto max( const vector<T, N>& v, const T& a ) -> vector<T, N> {
     vector<T, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -661,7 +663,7 @@ requires Numerical<T>&& Positive<N> auto max( const vector<T, N>& v, const T& a 
 /**
  * Constrain components to lie between given values
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto clamp( const vector<T, N>& v, const vector<T, N>& minVal,
                                                 const vector<T, N>& maxVal ) -> vector<T, N> {
     return min( max( v, minVal ), maxVal );
@@ -670,7 +672,7 @@ requires Numerical<T>&& Positive<N> auto clamp( const vector<T, N>& v, const vec
 /**
  * Constrain components to lie between given values
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto clamp( const vector<T, N>& v, const T& minVal, const T& maxVal )
     -> vector<T, N> {
     return min( max( v, minVal ), maxVal );
@@ -680,7 +682,7 @@ requires Numerical<T>&& Positive<N> auto clamp( const vector<T, N>& v, const T& 
  * Computes the unit length normal of a triangle with vertices p1, p2 and p3
  * The points must not lie on the same line!
  */
-template <typename T>
+export template <typename T>
 requires Numerical<T> auto normal( const vector<T, 3>& p1, const vector<T, 3>& p2, const vector<T, 3>& p3 )
     -> vector<T, 3> {
     return normalize( cross( p2 - p1, p3 - p1 ) );
@@ -689,7 +691,7 @@ requires Numerical<T> auto normal( const vector<T, 3>& p1, const vector<T, 3>& p
 /**
  * Component-wise sin
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto sin( const vector<T, N>& v ) -> vector<T, N> {
     using std::sin;
     vector<T, N> temp;
@@ -702,7 +704,7 @@ requires Numerical<T>&& Positive<N> auto sin( const vector<T, N>& v ) -> vector<
 /**
  * Component-wise cos
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto cos( const vector<T, N>& v ) -> vector<T, N> {
     using std::cos;
     vector<T, N> temp;
@@ -715,7 +717,7 @@ requires Numerical<T>&& Positive<N> auto cos( const vector<T, N>& v ) -> vector<
 /**
  * Component-wise tan
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto tan( const vector<T, N>& v ) -> vector<T, N> {
     using std::tan;
     vector<T, N> temp;
@@ -728,7 +730,7 @@ requires Numerical<T>&& Positive<N> auto tan( const vector<T, N>& v ) -> vector<
 /**
  * Component-wise asin
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto asin( const vector<T, N>& v ) -> vector<T, N> {
     using std::asin;
     vector<T, N> temp;
@@ -741,7 +743,7 @@ requires Numerical<T>&& Positive<N> auto asin( const vector<T, N>& v ) -> vector
 /**
  * Component-wise acos
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto acos( const vector<T, N>& v ) -> vector<T, N> {
     using std::acos;
     vector<T, N> temp;
@@ -754,7 +756,7 @@ requires Numerical<T>&& Positive<N> auto acos( const vector<T, N>& v ) -> vector
 /**
  * Component-wise atan
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto atan( const vector<T, N>& v ) -> vector<T, N> {
     using std::atan;
     vector<T, N> temp;
@@ -767,7 +769,7 @@ requires Numerical<T>&& Positive<N> auto atan( const vector<T, N>& v ) -> vector
 /**
  * Component-wise sqrt
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto sqrt( const vector<T, N>& v ) -> vector<T, N> {
     using std::sqrt;
     vector<T, N> temp;
@@ -780,7 +782,7 @@ requires Numerical<T>&& Positive<N> auto sqrt( const vector<T, N>& v ) -> vector
 /**
  * Component-wise abs
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto abs( const vector<T, N>& v ) -> vector<T, N> {
     using std::abs;
     vector<T, N> temp;
@@ -793,7 +795,7 @@ requires Numerical<T>&& Positive<N> auto abs( const vector<T, N>& v ) -> vector<
 /**
  * Component-wise pow
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto pow( const vector<T, N>& v1, const vector<T, N>& v2 ) -> vector<T, N> {
     using std::pow;
     vector<T, N> temp;
@@ -806,7 +808,7 @@ requires Numerical<T>&& Positive<N> auto pow( const vector<T, N>& v1, const vect
 /**
  * Component-wise exp
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto exp( const vector<T, N>& v ) -> vector<T, N> {
     using std::exp;
     vector<T, N> temp;
@@ -819,7 +821,7 @@ requires Numerical<T>&& Positive<N> auto exp( const vector<T, N>& v ) -> vector<
 /**
  * Component-wise log
  */
-template <typename T, int N>
+export template <typename T, int N>
 requires Numerical<T>&& Positive<N> auto log( const vector<T, N>& v ) -> vector<T, N> {
     using std::log;
     vector<T, N> temp;
@@ -832,7 +834,7 @@ requires Numerical<T>&& Positive<N> auto log( const vector<T, N>& v ) -> vector<
 /**
  * Component-wise degToRad
  */
-template <std::floating_point T, int N>
+export template <std::floating_point T, int N>
 requires Positive<N> auto degToRad( const vector<T, N>& v ) -> vector<T, N> {
     vector<T, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -844,7 +846,7 @@ requires Positive<N> auto degToRad( const vector<T, N>& v ) -> vector<T, N> {
 /**
  * Component-wise radToDeg
  */
-template <std::floating_point T, int N>
+export template <std::floating_point T, int N>
 requires Positive<N> auto radToDeg( const vector<T, N>& v ) -> vector<T, N> {
     vector<T, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -856,7 +858,7 @@ requires Positive<N> auto radToDeg( const vector<T, N>& v ) -> vector<T, N> {
 /**
  * Static cast each component from T2 to T1.
  */
-template <typename T1, typename T2, int N>
+export template <typename T1, typename T2, int N>
 requires Numerical<T1>&& Numerical<T2>&& Positive<N> auto staticVectorCast( const vector<T2, N>& v ) -> vector<T1, N> {
     vector<T1, N> temp;
     for ( int i = 0; i < N; ++i ) {
@@ -868,7 +870,7 @@ requires Numerical<T1>&& Numerical<T2>&& Positive<N> auto staticVectorCast( cons
 /**
  * Component-wise unpackUnorm
  */
-template <typename TF, typename TI, int N>
+export template <typename TF, typename TI, int N>
 requires std::floating_point<TF>&& UnsignedIntegral<TI>&& Positive<N> auto unpackUnorm( const vector<TI, N>& v )
     -> vector<TF, N> {
     vector<TF, N> temp;
@@ -881,7 +883,7 @@ requires std::floating_point<TF>&& UnsignedIntegral<TI>&& Positive<N> auto unpac
 /**
  * Component-wise packUnorm
  */
-template <typename TI, typename TF, int N>
+export template <typename TI, typename TF, int N>
 requires UnsignedIntegral<TI>&& std::floating_point<TF>&& Positive<N> auto packUnorm( const vector<TF, N>& v )
     -> vector<TI, N> {
     vector<TI, N> temp;
@@ -894,7 +896,7 @@ requires UnsignedIntegral<TI>&& std::floating_point<TF>&& Positive<N> auto packU
 /**
  * Component-wise unpackSnorm
  */
-template <typename TF, typename TI, int N>
+export template <typename TF, typename TI, int N>
 requires std::floating_point<TF>&& SignedIntegral<TI>&& Positive<N> auto unpackSnorm( const vector<TI, N>& v )
     -> vector<TF, N> {
     vector<TF, N> temp;
@@ -907,7 +909,7 @@ requires std::floating_point<TF>&& SignedIntegral<TI>&& Positive<N> auto unpackS
 /**
  * Component-wise packSnorm
  */
-template <typename TI, typename TF, int N>
+export template <typename TI, typename TF, int N>
 requires SignedIntegral<TI>&& std::floating_point<TF>&& Positive<N> auto packSnorm( const vector<TF, N>& v )
     -> vector<TI, N> {
     vector<TI, N> temp;
@@ -920,7 +922,7 @@ requires SignedIntegral<TI>&& std::floating_point<TF>&& Positive<N> auto packSno
 /**
  * Pack a linear srgb color value to (non-linear) fixed-point.
  */
-template <typename TI, typename TF>
+export template <typename TI, typename TF>
 requires UnsignedIntegral<TI>&& std::floating_point<TF> auto packSrgb( const vector<TF, 3>& v ) -> vector<TI, 3> {
     const auto delinearize = []( TF cl ) -> TF {
         using std::pow;
@@ -942,7 +944,7 @@ requires UnsignedIntegral<TI>&& std::floating_point<TF> auto packSrgb( const vec
  * Pack a linear srgba color value to (non-linear) fixed-point.
  * Alpha is unpacked as is and is not delinearized.
  */
-template <typename TI, typename TF>
+export template <typename TI, typename TF>
 requires UnsignedIntegral<TI>&& std::floating_point<TF> auto packSrgba( const vector<TF, 4>& v ) -> vector<TI, 4> {
     const vector<TI, 3> temp = packSrgb<TI, TF>( vector<TF, 3>( v[0], v[1], v[2] ) );
     return vector<TI, 4>( temp[0], temp[1], temp[2], packUnorm<TI, TF>( v[3] ) );
@@ -951,7 +953,7 @@ requires UnsignedIntegral<TI>&& std::floating_point<TF> auto packSrgba( const ve
 /**
  * Unpack a linear srgb color value from (non-linear) fixed-point.
  */
-template <typename TF, typename TI>
+export template <typename TF, typename TI>
 requires std::floating_point<TF>&& UnsignedIntegral<TI> auto unpackSrgb( const vector<TI, 3>& v ) -> vector<TF, 3> {
     const auto linearize = []( TF cs ) -> TF {
         using std::pow;
@@ -968,7 +970,7 @@ requires std::floating_point<TF>&& UnsignedIntegral<TI> auto unpackSrgb( const v
  * Unpack a linear srgb color value from (non-linear) fixed-point.
  * Alpha is unpacked as is and is not linearized.
  */
-template <typename TF, typename TI>
+export template <typename TF, typename TI>
 requires std::floating_point<TF>&& UnsignedIntegral<TI> auto unpackSrgba( const vector<TI, 4>& v ) -> vector<TF, 4> {
     const vector<TF, 3> temp = unpackSrgb<TF, TI>( vector<TI, 3>( v[0], v[1], v[2] ) );
     return vector<TF, 4>( temp[0], temp[1], temp[2], unpackUnorm<TF, TI>( v[3] ) );

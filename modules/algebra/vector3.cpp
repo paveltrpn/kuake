@@ -1,5 +1,5 @@
 
-#pragma once
+module;
 
 #include <array>
 #include <cmath>
@@ -7,61 +7,31 @@
 #include <tuple>
 #include <utility>
 
-#include "concepts.h"
-#include "vector.h"
-#include "vector3.h"
+export module algebra : vector3;
+
+import : concepts;
+import : vector;
 
 namespace tire::algebra {
 
 // ============================================================================
-// ======================= vector4 ============================================
+// ======================= vector3 ============================================
 // ============================================================================
 
-template <typename T>
-requires Numerical<T> struct vector4 final {
+export template <typename T>
+requires Numerical<T> struct vector3 final {
     using value_type = T;
-    using self = vector4<value_type>;
+    using self = vector3<value_type>;
 
-    vector4() = default;
+    vector3() = default;
 
-    vector4( value_type x, value_type y, value_type z, value_type w )
-        : _data{ x, y, z, w } {}
+    vector3( value_type x, value_type y, value_type z )
+        : _data{ x, y, z } {}
 
-    vector4( const std::array<value_type, 4>& arr )
-        : _data{ arr[0], arr[1], arr[2], arr[3] } {}
+    vector3( const std::array<value_type, 3>& arr )
+        : _data{ arr[0], arr[1], arr[2] } {}
 
-    vector4( const std::array<value_type, 3>& arr, value_type w = 0.0 )
-        : _data{ arr[0], arr[1], arr[2], w } {}
-
-    vector4( const vector3<value_type> other, value_type w = 0.0 )
-        : _data{ other.x(), other.y(), other.z(), w } {}
-
-    vector4( const self& rhs ) = default;
-
-    vector4( vector4&& other ) = default;
-
-    auto operator=( const vector4& other ) -> vector4& = default;
-    auto operator=( vector4&& other ) -> vector4& = default;
-
-    auto operator=( const vector3<value_type>& other ) -> vector4& {
-        _data[0] = other.x();
-        _data[1] = other.y();
-        _data[2] = other.z();
-        _data[3] = 0.0;
-
-        return *this;
-    }
-
-    auto operator=( vector3<value_type>&& other ) -> vector4& {
-        _data[0] = other.x();
-        _data[1] = other.y();
-        _data[2] = other.z();
-        _data[3] = 0.0;
-
-        return *this;
-    }
-
-    ~vector4() = default;
+    vector3( const self& rhs ) = default;
 
     auto x() const -> value_type { return _data[0]; }
 
@@ -69,18 +39,17 @@ requires Numerical<T> struct vector4 final {
 
     auto z() const -> value_type { return _data[2]; }
 
-    auto w() const -> value_type { return _data[3]; }
-
     auto plus( const self& b ) -> void { _data += b._data; }
 
     auto minus( const self& b ) -> void { _data -= b._data; }
+
+    auto inverse() -> self { return { -_data[0], -_data[1], -_data[2] }; }
 
     template <typename U>
     auto scaleSelf( U factor ) -> void {
         _data[0] *= factor;
         _data[1] *= factor;
         _data[2] *= factor;
-        _data[3] *= factor;
     }
 
     template <typename U>
@@ -88,8 +57,7 @@ requires Numerical<T> struct vector4 final {
         const auto x = _data[0] * factor;
         const auto y = _data[1] * factor;
         const auto z = _data[2] * factor;
-        const auto w = _data[3] * factor;
-        return { value_type( x ), value_type( y ), value_type( z ), value_type( w ) };
+        return { value_type( x ), value_type( y ), value_type( z ) };
     }
 
     auto dot( const self& b ) const -> value_type { return algebra::dot( _data, b._data ); }
@@ -107,6 +75,11 @@ requires Numerical<T> struct vector4 final {
         if ( len > 0.0 ) {
             _data = algebra::normalize( _data );
         }
+    }
+
+    auto cross( const self& other ) const -> self {
+        const auto result = algebra::cross( _data, other._data );
+        return { result[0], result[1], result[2] };
     }
 
     auto operator[]( size_t index ) -> value_type& { return _data[static_cast<int>( index )]; }
@@ -135,11 +108,12 @@ requires Numerical<T> struct vector4 final {
         return *this;
     }
 
+    // Internal data pointer getter
     auto data() -> value_type* { return &_data[0]; }
 
     auto data() const -> const value_type* { return &_data[0]; }
 
-    // std::get overload for structured binding vector4 types
+    // std::get overload for structured binding vector3 types
     template <size_t I>
     auto get() & -> value_type& {
         return _data[I];
@@ -156,11 +130,11 @@ requires Numerical<T> struct vector4 final {
     }
 
 private:
-    vector<value_type, 4> _data{};
+    vector<value_type, 3> _data{};
 };
 
-using vector4f = vector4<float>;
-using vector4d = vector4<double>;
+export using vector3f = vector3<float>;
+export using vector3d = vector3<double>;
 
 }  // namespace tire::algebra
 
@@ -172,23 +146,23 @@ namespace std {
 // ======================= tuple_size =========================================
 // ============================================================================
 
-template <>
-struct tuple_size<tire::algebra::vector4f> : std::integral_constant<size_t, 4> {};
+export template <>
+struct tuple_size<tire::algebra::vector3f> : std::integral_constant<size_t, 3> {};
 
 // Structured binding for vector3d
 // ============================================================================
 // ======================= tuple_size =========================================
 // ============================================================================
 
-template <>
-struct tuple_size<tire::algebra::vector4d> : std::integral_constant<size_t, 4> {};
+export template <>
+struct tuple_size<tire::algebra::vector3d> : std::integral_constant<size_t, 3> {};
 
 // ============================================================================
 // ====================== tuple_element =======================================
 // ============================================================================
 
-template <size_t I, typename T>
-requires tire::algebra::Numerical<T> struct tuple_element<I, tire::algebra::vector4<T>> {
+export template <size_t I, typename T>
+requires tire::algebra::Numerical<T> struct tuple_element<I, tire::algebra::vector3<T>> {
     using type = T;
 };
 

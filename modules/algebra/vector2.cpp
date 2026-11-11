@@ -1,12 +1,14 @@
 
-#pragma once
+module;
 
 #include <array>
 #include <cmath>
 #include <cstddef>
 
-#include "concepts.h"
-#include "vector.h"
+export module algebra : vector2;
+
+import : concepts;
+import : vector;
 
 namespace tire::algebra {
 
@@ -14,7 +16,7 @@ namespace tire::algebra {
 // ====================== vector2 =============================================
 // ============================================================================
 
-template <typename T>
+export template <typename T>
 requires Numerical<T> struct vector2 final {
     using value_type = T;
     using self = vector2<value_type>;
@@ -97,8 +99,8 @@ private:
     vector<value_type, 2> _data{};
 };
 
-using vector2l = vector2<long long>;
-using vector2f = vector2<float>;
-using vector2d = vector2<double>;
+export using vector2l = vector2<long long>;
+export using vector2f = vector2<float>;
+export using vector2d = vector2<double>;
 
 }  // namespace tire::algebra

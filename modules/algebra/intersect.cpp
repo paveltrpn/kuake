@@ -1,15 +1,17 @@
 // Portions of this code belongs to GML linear algebra library by Markus Ilmola.
 // Distributed under the Boost Software License, Version 1.0.
 
-#pragma once
+module;
 
 #include <cmath>
 #include <limits>
 #include <tuple>
 
-#include "concepts.h"
-#include "matrix.h"
-#include "vector.h"
+export module algebra : intersect;
+
+import : concepts;
+import : vector;
+import : matrix;
 
 namespace tire::algebra {
 
@@ -22,7 +24,7 @@ namespace tire::algebra {
  * @param viewportSize Size of the viewport
  * @return Ray origin and unit length ray direction vector.
  */
-template <Numerical T, Numerical TI, Numerical TS>
+export template <Numerical T, Numerical TI, Numerical TS>
 auto pickRay( const vector<TI, 2>& mpos, const matrix<T, 4, 4>& view, const matrix<T, 4, 4>& proj,
               const vector<TI, 2>& viewportOrigin, const vector<TS, 2>& viewportSize )
     -> std::tuple<vector<T, 3>, vector<T, 3>> {
@@ -37,7 +39,7 @@ auto pickRay( const vector<TI, 2>& mpos, const matrix<T, 4, 4>& view, const matr
  * @param viewportSize Size of the viewport
  * @return Ray origin and unit length ray direction vector.
  */
-template <Numerical T, Numerical TI, Numerical TS>
+export template <Numerical T, Numerical TI, Numerical TS>
 auto pickRay( const vector<TI, 2>& mpos, const matrix<T, 4, 4>& invProjView, const vector<TI, 2>& viewportOrigin,
               const vector<TS, 2>& viewportSize ) -> std::tuple<vector<T, 3>, vector<T, 3>> {
     const T zero = static_cast<T>( 0 );
@@ -65,7 +67,7 @@ auto pickRay( const vector<TI, 2>& mpos, const matrix<T, 4, 4>& invProjView, con
  * and a scalar denoting the distance to the intersection point (positive or
  * negative depending if the point is in front of or behind the origin).
  */
-template <Numerical T, int N>
+export template <Numerical T, int N>
 requires Positive<N> auto intersectRayPlane( const vector<T, N>& origin, const vector<T, N>& direction,
                                              const vector<T, N>& center, const vector<T, N>& normal )
     -> std::tuple<bool, T> {
@@ -94,7 +96,7 @@ requires Positive<N> auto intersectRayPlane( const vector<T, N>& origin, const v
  * the front and back intersection points (positive or negative depending if
  * the point is in front of or behind the origin).
  */
-template <Numerical T, int N>
+export template <Numerical T, int N>
 requires Positive<N> auto intersectRaySphere( const vector<T, N>& origin, const vector<T, N>& direction,
                                               const vector<T, N>& center, T radius ) -> std::tuple<bool, T, T> {
     using std::sqrt;

@@ -1,4 +1,5 @@
-#pragma once
+
+module;
 
 #include <cmath>
 #include <cstddef>
@@ -6,11 +7,14 @@
 #include <limits>
 #include <type_traits>
 
-#include "common.h"
-#include "concepts.h"
-#include "matrix.h"
-#include "vector3.h"
-#include "vector4.h"
+export module algebra : matrix4;
+
+import : concepts;
+import : common;
+import : matrix;
+import : vector;
+import : vector3;
+import : vector4;
 
 namespace tire::algebra {
 
@@ -21,7 +25,7 @@ namespace tire::algebra {
 // ======================== matrix4 ===========================================
 // ============================================================================
 
-template <Numerical T>
+export template <Numerical T>
 struct matrix4 final {
     using value_type = T;
     using self = matrix4<value_type>;
@@ -563,75 +567,75 @@ private:
     matrix<value_type, 4, 4> _data{};
 };
 
-template <typename T>
+export template <typename T>
 auto transpose( const matrix4<T>& arg ) -> matrix4<T> {
     return arg.transpose();
 }
 
-template <typename T>
+export template <typename T>
 auto translate( T dx, T dy, T dz ) -> matrix4<T> {
     matrix4<T> rt{};
     rt.translate( dx, dy, dz );
     return rt;
 }
 
-template <typename T>
+export template <typename T>
 auto translate( vector3<T>& offset ) -> matrix4<T> {
     matrix4<T> rt{};
     rt.translate( offset );
     return rt;
 }
 
-template <typename T>
+export template <typename T>
 auto rotate( T dy, T dp, T dr ) -> matrix4<T> {
     matrix4<T> rt;
     rt.euler( dy, dp, dr );
     return rt;
 }
 
-template <typename T>
+export template <typename T>
 auto rotate( vector3<T> ax, T phi ) -> matrix4<T> {
     matrix4<T> rt;
     rt.axis_angle( ax, phi );
     return rt;
 }
 
-template <typename T>
+export template <typename T>
 auto scale( T dx, T dy, T dz ) -> matrix4<T> {
     matrix4<T> rt;
     rt.scale( { dx, dy, dz } );
     return rt;
 }
 
-template <typename T>
+export template <typename T>
 auto perspective( float fov, float aspect, float ncp, float fcp ) -> matrix4<T> {
     matrix4<T> rt;
     rt.perspective( fov, aspect, ncp, fcp );
     return rt;
 }
 
-template <typename T>
+export template <typename T>
 auto vperspective( float fov, float aspect, float ncp, float fcp ) -> matrix4<T> {
     matrix4<T> rt;
     rt.vperspective( fov, aspect, ncp, fcp );
     return rt;
 }
 
-template <typename T>
+export template <typename T>
 auto vperspective2( float fov, float aspect, float ncp, float fcp ) -> matrix4<T> {
     matrix4<T> rt;
     rt.vperspective2( fov, aspect, ncp, fcp );
     return rt;
 }
 
-template <typename T>
+export template <typename T>
 auto orthographic( T left, T right, T bottom, T top, T near, T far ) -> matrix4<T> {
     matrix4<T> rt;
     rt.orthographic( left, right, bottom, top, near, far );
     return rt;
 }
 
-using matrix4l = matrix4<long long>;
-using matrix4f = matrix4<float>;
-using matrix4d = matrix4<double>;
+export using matrix4l = matrix4<long long>;
+export using matrix4f = matrix4<float>;
+export using matrix4d = matrix4<double>;
 }  // namespace tire::algebra

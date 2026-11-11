@@ -1,11 +1,13 @@
 // Portions of this code belongs to GML linear algebra library by Markus Ilmola.
 // Distributed under the Boost Software License, Version 1.0.
 
-#pragma once
+module;
 
-#include "concepts.h"
-#include "matrix.h"
-#include "vector.h"
+export module algebra : spline;
+
+import : concepts;
+import : vector;
+import : matrix;
 
 namespace tire::algebra {
 
@@ -30,7 +32,7 @@ requires Positive<N> auto bezierImpl( const vector<T, N>* p, int n, T t1, T t2, 
  * @param p Control points.
  * @param t Interpolation value [0-1].
  */
-template <int D, Numerical T, int N>
+export template <int D, Numerical T, int N>
 requires Positive<D>&& Positive<N> auto bezier( const vector<T, N> ( &p )[D], T t ) -> vector<T, N> {
     return detail::bezierImpl( &p[0], D, static_cast<T>( 1 ) - t, t );
 }
@@ -42,7 +44,7 @@ requires Positive<D>&& Positive<N> auto bezier( const vector<T, N> ( &p )[D], T 
  * @param p Control points.
  * @param t Interpolation value [0-1].
  */
-template <int D0, int D1, Numerical T, int N>
+export template <int D0, int D1, Numerical T, int N>
 requires Positive<D0>&& Positive<D1>&& Positive<N> auto bezier2( const vector<T, N> ( &p )[D1][D0],
                                                                  const vector<T, 2>& t ) -> vector<T, N> {
     vector<T, N> temp[D1];
@@ -81,7 +83,7 @@ template <int O, int D, Numerical T, int N>
  * @param p Control points.
  * @param t Interpolation value [0-1].
  */
-template <int O, int D, Numerical T, int N>
+export template <int O, int D, Numerical T, int N>
 requires Positive<O>&& Positive<D>&& Positive<N> auto bezierDerivative( const vector<T, N> ( &p )[D], T t )
     -> vector<T, N> {
     return detail::bezierDerivativeImpl<O>( p, t );
@@ -98,7 +100,7 @@ requires Positive<O>&& Positive<D>&& Positive<N> auto bezierDerivative( const ve
  * @param p Control points.
  * @param t Interpolation value [0-1].
  */
-template <int O, int D0, int D1, Numerical T, int N>
+export template <int O, int D0, int D1, Numerical T, int N>
 requires Positive<O>&& Positive<D0>&& Positive<D1>&& Positive<N> auto bezier2Jacobian(
     const vector<T, N> ( &p )[D1][D0], const vector<T, 2>& t ) -> matrix<T, 2, N> {
     vector<T, N> temp0[D0];
