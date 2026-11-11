@@ -2,8 +2,6 @@
 module;
 
 #include <array>
-#include <cmath>
-#include <cstddef>
 
 export module algebra : vector2;
 
