@@ -39,9 +39,20 @@ export struct TextureImage final {
 
         initStagingBuffer( imageSize );
         initDeviceImage( imageSize );
-        uploadToStaging( textureData.data(), imageSize );
-        uploadCmd();
+
+        fillStaging( textureData.data(), imageSize );
+
+        {
+            auto command = Context::instance().blockingCommandScope();
+            command.begin();
+
+            transferLayoutSmd( command.buffer() );
+
+            command.end();
+        }
+
         generateMipmaps( _deviceImage, _imageExtent.width, _imageExtent.height );
+
         initImageView();
     }
 
@@ -91,10 +102,12 @@ private:
         }
     }
 
-    auto uploadToStaging( const void* data, VkDeviceSize size ) -> void {
+    auto fillStaging( const void* data, VkDeviceSize size ) -> void {
         void* mappedPtr{};
         vmaMapMemory( Context::instance().allocator(), _stagingAllocation, &mappedPtr );
+
         std::memcpy( mappedPtr, data, size );
+
         vmaUnmapMemory( Context::instance().allocator(), _stagingAllocation );
     }
 
@@ -131,11 +144,7 @@ private:
         }
     }
 
-    auto uploadCmd() -> void {
-        auto command = Context::instance().blockingCommandScope();
-
-        command.begin();
-
+    auto transferLayoutSmd( VkCommandBuffer cBuf ) -> void {
         const auto range = VkImageSubresourceRange{
             //
             .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
@@ -157,8 +166,8 @@ private:
         };
 
         // Barrier the image into the transfer-receive layout.
-        vkCmdPipelineBarrier( command.buffer(), VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0,
-                              nullptr, 0, nullptr, 1, &imageTransferBarrier );
+        vkCmdPipelineBarrier( cBuf, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
+                              nullptr, 1, &imageTransferBarrier );
 
         const auto imageSubresource = VkImageSubresourceLayers{
             //
@@ -176,10 +185,8 @@ private:
         };
 
         // Copy the buffer into the image.
-        vkCmdCopyBufferToImage( command.buffer(), _stagingBuffer, _deviceImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+        vkCmdCopyBufferToImage( cBuf, _stagingBuffer, _deviceImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
                                 &copyRegion );
-
-        command.end();
     }
 
     auto initImageView() -> void {

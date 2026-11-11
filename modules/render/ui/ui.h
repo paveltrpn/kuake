@@ -52,13 +52,13 @@ struct UiComponentVisitor final {
         const auto cOffset = buffer._primitievsCount * 4 * sizeof( float );
 
         const auto vDataPtr = reinterpret_cast<const void*>( item.verteciesData() );
-        buffer._vBuf.memcpy( vDataPtr, item.bufferVerticesSize(), vOffset );
+        buffer._vBuf.mapAndFill( vDataPtr, item.bufferVerticesSize(), vOffset );
 
         const auto tDataPtr = reinterpret_cast<const void*>( item.texcrdsData() );
-        buffer._tBuf.memcpy( tDataPtr, item.bufferTexcrdsSize(), tOffset );
+        buffer._tBuf.mapAndFill( tDataPtr, item.bufferTexcrdsSize(), tOffset );
 
         const auto cDataPtr = reinterpret_cast<const void*>( item.clrsData() );
-        buffer._cBuf.memcpy( cDataPtr, item.bufferVertclrsSize(), cOffset );
+        buffer._cBuf.mapAndFill( cDataPtr, item.bufferVertclrsSize(), cOffset );
 
         VkBufferCopy copyVrt{
             //

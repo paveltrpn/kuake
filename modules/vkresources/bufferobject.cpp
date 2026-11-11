@@ -104,7 +104,7 @@ export struct BufferObject final {
         return _stagingBuffer;
     }
 
-    auto memcpy( const void* data, size_t size, size_t offset ) const -> void {
+    auto mapAndFill( const void* data, size_t size, size_t offset ) const -> void {
         if ( size > _size ) {
             std::println( "Target memory chunk larger than allocated!" );
             std::terminate();
