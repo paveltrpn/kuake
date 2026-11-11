@@ -3,7 +3,6 @@ module;
 #include <array>
 #include <cstddef>
 
-#include "image/color.h"
 #include "algebra/vector2.h"
 #include "algebra/vector3.h"
 #include "algebra/vector4.h"
@@ -12,6 +11,8 @@ module;
 #define JUST_SINGLE_QUAD 1
 
 export module ui : billboard;
+
+import image;
 
 namespace tire {
 

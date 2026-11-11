@@ -12,9 +12,10 @@ module;
 #include "vma/vk_mem_alloc.h"
 
 #include "context/context.h"
-#include "image/tga.h"
 
 export module vkresources : textureimage;
+
+import image;
 
 namespace tire {
 

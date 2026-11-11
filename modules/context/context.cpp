@@ -2,10 +2,10 @@
 #include <memory>
 
 #include "context.h"
-#include "image/color.h"
 
 import config;
 import log;
+import image;
 
 namespace tire {
 

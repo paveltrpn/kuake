@@ -77,7 +77,7 @@ kuake_module(pak)
 
 kuake_module(mdl)
 
-kuake_plain(image         DEPS log)
+kuake_module(image         DEPS log)
 
 kuake_plain(event         DEPS log)
 
@@ -108,7 +108,9 @@ kuake_module(program      DEPS log
                                 SPIRV
 )
 
-kuake_module(vkresources  DEPS context)
+kuake_module(vkresources  DEPS context
+                                image
+)
 
 kuake_module(pipeline     DEPS log 
                                 context

@@ -5,7 +5,6 @@ module;
 #include <cstdint>
 #include <string>
 
-#include "image/color.h"
 #include "algebra/vector2.h"
 #include "algebra/vector3.h"
 #include "algebra/vector4.h"
@@ -17,6 +16,8 @@ module;
 #define GLYPH_GAP 0.0f
 
 export module ui : label;
+
+import image;
 
 namespace tire {
 
