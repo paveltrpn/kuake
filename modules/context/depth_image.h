@@ -14,10 +14,11 @@ namespace tire {
 
 struct DepthImage final {
     DepthImage() = delete;
-    DepthImage( const DepthImage& other ) = delete;
-    DepthImage( DepthImage&& other ) = delete;
 
     DepthImage( const Context* context, uint32_t width, uint32_t height );
+
+    DepthImage( const DepthImage& other ) = delete;
+    DepthImage( DepthImage&& other ) = delete;
 
     auto operator=( const DepthImage& other ) -> DepthImage& = delete;
     auto operator=( DepthImage&& other ) -> DepthImage& = delete;
@@ -29,11 +30,11 @@ struct DepthImage final {
     ~DepthImage();
 
 private:
-    auto initDeviceImage() -> void;
+    auto initImage() -> void;
 
     auto initImageView() -> void;
 
-    auto layoutTransitionCmd( VkCommandBuffer buf ) -> void;
+    auto transferLayoutCmd( VkCommandBuffer buf ) -> void;
 
     [[nodiscard]] auto findSupportedFormat( const std::vector<VkFormat>& candidates, VkImageTiling tiling,
                                             VkFormatFeatureFlags features ) const -> VkFormat;
@@ -43,11 +44,13 @@ private:
 
     uint32_t _width{};
     uint32_t _height{};
-    VkFormat _depthFormat{};
 
-    VkImage _depthImage{};
-    VmaAllocation _depthImageAllocation{};
-    VkImageView _depthImageView{};
+    VkFormat _format{};
+
+    VkImage _image{};
+    VmaAllocation _imageAllocation{};
+
+    VkImageView _imageView{};
 };
 
 }  // namespace tire

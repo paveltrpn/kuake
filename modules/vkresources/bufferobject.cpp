@@ -108,6 +108,7 @@ export struct BufferObject final {
 
     auto fillBuffer( const void* data, size_t size, size_t offset ) const -> void {
         if ( size > _size ) {
+            // NOTE: fatal.
             std::println( "Target memory chunk larger than allocated!" );
             std::terminate();
         }

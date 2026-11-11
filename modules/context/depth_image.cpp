@@ -2,40 +2,39 @@
 #include "depth_image.h"
 #include "vulkan/vulkan_core.h"
 
-import log;
-
 namespace tire {
 
 DepthImage::DepthImage( const Context* context, uint32_t width, uint32_t height )
     : _context{ context }
     , _width{ width }
     , _height{ height }
-    , _depthFormat{
-          findSupportedFormat( { VK_FORMAT_D32_SFLOAT, VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT },
-                               VK_IMAGE_TILING_OPTIMAL, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT ) } {
+    , _format{ findSupportedFormat( { VK_FORMAT_D32_SFLOAT, VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT },
+                                    VK_IMAGE_TILING_OPTIMAL, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT ) } {
     //
 
-    initDeviceImage();
+    initImage();
     initImageView();
 
-    auto c = _context->blockingCommandScope();
+    {
+        auto command = _context->blockingCommandScope();
 
-    c.begin();
+        command.begin();
 
-    layoutTransitionCmd( c.buffer() );
+        transferLayoutCmd( command.buffer() );
 
-    c.end();
+        command.end();
+    }
 }
 
 auto DepthImage::view() const -> VkImageView {
     //
-    return _depthImageView;
+    return _imageView;
 }
 
 auto DepthImage::clean() -> void {
     //
-    vmaDestroyImage( _context->allocator(), _depthImage, _depthImageAllocation );
-    vkDestroyImageView( _context->device(), _depthImageView, nullptr );
+    vmaDestroyImage( _context->allocator(), _image, _imageAllocation );
+    vkDestroyImageView( _context->device(), _imageView, nullptr );
 }
 
 DepthImage::~DepthImage() {
@@ -43,7 +42,7 @@ DepthImage::~DepthImage() {
     clean();
 };
 
-auto DepthImage::initDeviceImage() -> void {
+auto DepthImage::initImage() -> void {
     const auto imageExtent = VkExtent3D{
         //
         .width = _width,
@@ -56,7 +55,7 @@ auto DepthImage::initDeviceImage() -> void {
         .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
         .flags = 0,
         .imageType = VK_IMAGE_TYPE_2D,
-        .format = _depthFormat,
+        .format = _format,
         .extent = imageExtent,
         .mipLevels = 1,
         .arrayLayers = 1,
@@ -74,10 +73,12 @@ auto DepthImage::initDeviceImage() -> void {
     };
 
     {
-        const auto err = vmaCreateImage( _context->allocator(), &imgCreateInfo, &allocCreateInfo, &_depthImage,
-                                         &_depthImageAllocation, nullptr );
+        const auto err = vmaCreateImage( _context->allocator(), &imgCreateInfo, &allocCreateInfo, &_image,
+                                         &_imageAllocation, nullptr );
         if ( err != VK_SUCCESS ) {
-            log::fatal()( "error while creating device image {}", string_VkResult( err ) );
+            // NOTE: fatal.
+            std::println( "error while creating device image {}", string_VkResult( err ) );
+            std::terminate();
         }
     }
 }
@@ -95,22 +96,24 @@ auto DepthImage::initImageView() -> void {
     const auto imageinfo = VkImageViewCreateInfo{
         //
         .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-        .image = _depthImage,
+        .image = _image,
         .viewType = VK_IMAGE_VIEW_TYPE_2D,
-        .format = _depthFormat,
+        .format = _format,
         .subresourceRange = subResRange,
     };
 
-    const auto err = vkCreateImageView( _context->device(), &imageinfo, nullptr, &_depthImageView );
+    const auto err = vkCreateImageView( _context->device(), &imageinfo, nullptr, &_imageView );
     if ( err != VK_SUCCESS ) {
-        log::fatal()( "error while create image view {}", string_VkResult( err ) );
+        // NOTE: fatal.
+        std::println( "error while create image view {}", string_VkResult( err ) );
+        std::terminate();
     }
 }
 
-auto DepthImage::layoutTransitionCmd( VkCommandBuffer buf ) -> void {
+auto DepthImage::transferLayoutCmd( VkCommandBuffer buf ) -> void {
     auto aspectMask = VkImageAspectFlags{ VK_IMAGE_ASPECT_DEPTH_BIT };
 
-    if ( _depthFormat == VK_FORMAT_D32_SFLOAT_S8_UINT || _depthFormat == VK_FORMAT_D24_UNORM_S8_UINT ) {
+    if ( _format == VK_FORMAT_D32_SFLOAT_S8_UINT || _format == VK_FORMAT_D24_UNORM_S8_UINT ) {
         aspectMask |= VK_IMAGE_ASPECT_STENCIL_BIT;
     }
 
@@ -128,7 +131,7 @@ auto DepthImage::layoutTransitionCmd( VkCommandBuffer buf ) -> void {
         .newLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
         .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
         .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-        .image = _depthImage,
+        .image = _image,
         .subresourceRange = range,
     };
 
@@ -149,7 +152,9 @@ auto DepthImage::findSupportedFormat( const std::vector<VkFormat>& candidates, V
         }
     }
 
-    log::fatal()( "failed to find supported format!" );
+    // NOTE: fatal.
+    std::println( "Failed to find supported format!" );
+    std::terminate();
 
     // Silence warning
     return {};
