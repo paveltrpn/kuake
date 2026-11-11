@@ -27,6 +27,7 @@ namespace tire {
 
 export struct MeshBuffer {
     MeshBuffer() = default;
+
     MeshBuffer( const MeshBuffer& other ) = delete;
     MeshBuffer( MeshBuffer&& other ) = delete;
 
@@ -35,13 +36,14 @@ export struct MeshBuffer {
 
     virtual ~MeshBuffer() = default;
 
-    virtual auto recordDraw( const VkCommandBuffer cb ) -> void = 0;
+    virtual auto recordDrawCmd( const VkCommandBuffer cb ) -> void = 0;
 
 protected:
     // Upload helper: staging CPU_TO_GPU buffer -> blocking copy command ->
-    // device-local GPU_ONLY vertex buffer. Returns (buffer, allocation).
-    auto uploadToDeviceBuffer( const std::vector<float>& data ) -> std::pair<VkBuffer, VmaAllocation> {
-        const auto size = static_cast<VkDeviceSize>( data.size() * sizeof( float ) );
+    // device-local GPU_ONLY buffer. Returns (buffer, allocation).
+    auto uploadToDeviceBufferImpl( const void* data, const size_t elementCount, const size_t elementSize,
+                                   const VkBufferUsageFlags usage ) -> std::pair<VkBuffer, VmaAllocation> {
+        const auto size = static_cast<VkDeviceSize>( elementCount * elementSize );
 
         auto stagingBuffer = VkBuffer{ VK_NULL_HANDLE };
         auto stagingAllocation = VmaAllocation{ VK_NULL_HANDLE };
@@ -77,17 +79,17 @@ protected:
         void* mappedPtr{};
         vmaMapMemory( Context::instance().allocator(), stagingAllocation, &mappedPtr );
 
-        std::memcpy( mappedPtr, data.data(), size );
+        std::memcpy( mappedPtr, data, size );
 
         vmaUnmapMemory( Context::instance().allocator(), stagingAllocation );
 
-        // Device-local vertex buffer.
+        // Device-local buffer.
         const auto deviceInfo = VkBufferCreateInfo{
             //
             .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
             .pNext = nullptr,
             .size = size,
-            .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+            .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT | usage,
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         };
 
@@ -130,6 +132,20 @@ protected:
 
         return { deviceBuffer, deviceAllocation };
     }
+
+    // Vertex attribute data upload.
+    auto uploadToDeviceBuffer( const std::vector<float>& data, const VkBufferUsageFlags usage )
+        -> std::pair<VkBuffer, VmaAllocation> {
+        //
+        return uploadToDeviceBufferImpl( data.data(), data.size(), sizeof( float ), usage );
+    }
+
+    // Index data upload.
+    auto uploadToDeviceBuffer( const std::vector<uint32_t>& data, const VkBufferUsageFlags usage )
+        -> std::pair<VkBuffer, VmaAllocation> {
+        //
+        return uploadToDeviceBufferImpl( data.data(), data.size(), sizeof( uint32_t ), usage );
+    }
 };
 
 // ============================================================================
@@ -139,15 +155,23 @@ protected:
 export struct ArrayMeshBuffer final : MeshBuffer {
     ArrayMeshBuffer( const ArraysMesh& mesh )
         : _vertexCount{ static_cast<uint32_t>( mesh.vertices().size() / 3 ) } {
-        const auto [verticesBuffer, verticesAllocation] = uploadToDeviceBuffer( mesh.vertices() );
+        const auto [verticesBuffer, verticesAllocation] =
+            uploadToDeviceBuffer( mesh.vertices(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT );
 
         _verticesBuffer = verticesBuffer;
         _verticesAllocation = verticesAllocation;
 
-        const auto [normalsBuffer, normalsAllocation] = uploadToDeviceBuffer( mesh.vnormals() );
+        const auto [normalsBuffer, normalsAllocation] =
+            uploadToDeviceBuffer( mesh.vnormals(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT );
 
         _normalsBuffer = normalsBuffer;
         _normalsAllocation = normalsAllocation;
+
+        const auto [txcoordsBuffer, txcoordsAllocation] =
+            uploadToDeviceBuffer( mesh.txcoords(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT );
+
+        _txcoordsBuffer = txcoordsBuffer;
+        _txcoordsAllocation = txcoordsAllocation;
     }
 
     ArrayMeshBuffer( const ArrayMeshBuffer& other ) = delete;
@@ -161,9 +185,9 @@ export struct ArrayMeshBuffer final : MeshBuffer {
         clean();
     };
 
-    auto recordDraw( const VkCommandBuffer cb ) -> void override {
-        const auto buffers = std::array<VkBuffer, 2>{ _verticesBuffer, _normalsBuffer };
-        const auto offsets = std::array<VkDeviceSize, 2>{ 0, 0 };
+    auto recordDrawCmd( const VkCommandBuffer cb ) -> void override {
+        const auto buffers = std::array<VkBuffer, 3>{ _verticesBuffer, _normalsBuffer, _txcoordsBuffer };
+        const auto offsets = std::array<VkDeviceSize, 3>{ 0, 0, 0 };
 
         vkCmdBindVertexBuffers( cb, 0, static_cast<uint32_t>( buffers.size() ), buffers.data(), offsets.data() );
 
@@ -175,11 +199,10 @@ export struct ArrayMeshBuffer final : MeshBuffer {
 
         vmaDestroyBuffer( allocator, _verticesBuffer, _verticesAllocation );
         vmaDestroyBuffer( allocator, _normalsBuffer, _normalsAllocation );
+        vmaDestroyBuffer( allocator, _txcoordsBuffer, _txcoordsAllocation );
     }
 
 private:
-    // NOTE: deliberate fix over kogl - draw count is the vertex count, not
-    // the float count (kogl's GL buffer passed vertices.size, 3x too many).
     uint32_t _vertexCount{};
 
     VkBuffer _verticesBuffer{ VK_NULL_HANDLE };
@@ -187,6 +210,9 @@ private:
 
     VkBuffer _normalsBuffer{ VK_NULL_HANDLE };
     VmaAllocation _normalsAllocation{ VK_NULL_HANDLE };
+
+    VkBuffer _txcoordsBuffer{ VK_NULL_HANDLE };
+    VmaAllocation _txcoordsAllocation{ VK_NULL_HANDLE };
 };
 
 // ============================================================================
@@ -196,7 +222,7 @@ private:
 export struct InterleavedMeshBuffer final : MeshBuffer {
     InterleavedMeshBuffer( const InterleavedMesh& mesh )
         : _vertexCount{ static_cast<uint32_t>( mesh.mesh().size() / 8 ) } {
-        const auto [buffer, allocation] = uploadToDeviceBuffer( mesh.mesh() );
+        const auto [buffer, allocation] = uploadToDeviceBuffer( mesh.mesh(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT );
 
         _buffer = buffer;
         _allocation = allocation;
@@ -213,7 +239,7 @@ export struct InterleavedMeshBuffer final : MeshBuffer {
         clean();
     };
 
-    auto recordDraw( const VkCommandBuffer cb ) -> void override {
+    auto recordDrawCmd( const VkCommandBuffer cb ) -> void override {
         const auto buffers = std::array<VkBuffer, 1>{ _buffer };
         const auto offsets = std::array<VkDeviceSize, 1>{ 0 };
 
@@ -228,12 +254,98 @@ export struct InterleavedMeshBuffer final : MeshBuffer {
     }
 
 private:
-    // NOTE: deliberate fix over kogl - draw count is the vertex count
-    // (8 floats per vertex: pos3 + nrm3 + uv2).
     uint32_t _vertexCount{};
 
     VkBuffer _buffer{ VK_NULL_HANDLE };
     VmaAllocation _allocation{ VK_NULL_HANDLE };
+};
+
+// ============================================================================
+// ======================= IndexedMeshBuffer ==================================
+// ============================================================================
+
+export struct IndexedMeshBuffer final : MeshBuffer {
+    IndexedMeshBuffer( const IndexedMesh& mesh )
+        : _vertexCount{ static_cast<uint32_t>( mesh.vertices().size() / 3 ) }
+        , _indexCount{ static_cast<uint32_t>( mesh.indices().size() ) } {
+        const auto [verticesBuffer, verticesAllocation] =
+            uploadToDeviceBuffer( mesh.vertices(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT );
+
+        _verticesBuffer = verticesBuffer;
+        _verticesAllocation = verticesAllocation;
+
+        const auto [normalsBuffer, normalsAllocation] =
+            uploadToDeviceBuffer( mesh.vnormals(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT );
+
+        _normalsBuffer = normalsBuffer;
+        _normalsAllocation = normalsAllocation;
+
+        const auto [txcoordsBuffer, txcoordsAllocation] =
+            uploadToDeviceBuffer( mesh.txcoords(), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT );
+
+        _txcoordsBuffer = txcoordsBuffer;
+        _txcoordsAllocation = txcoordsAllocation;
+
+        auto indices = std::vector<uint32_t>{};
+        indices.reserve( mesh.indices().size() );
+
+        for ( const auto index : mesh.indices() ) {
+            indices.push_back( static_cast<uint32_t>( index ) );
+        }
+
+        const auto [indicesBuffer, indicesAllocation] =
+            uploadToDeviceBuffer( indices, VK_BUFFER_USAGE_INDEX_BUFFER_BIT );
+
+        _indicesBuffer = indicesBuffer;
+        _indicesAllocation = indicesAllocation;
+    }
+
+    IndexedMeshBuffer( const IndexedMeshBuffer& other ) = delete;
+    IndexedMeshBuffer( IndexedMeshBuffer&& other ) = delete;
+
+    auto operator=( const IndexedMeshBuffer& other ) -> IndexedMeshBuffer& = delete;
+    auto operator=( IndexedMeshBuffer&& other ) -> IndexedMeshBuffer& = delete;
+
+    ~IndexedMeshBuffer() {
+        //
+        clean();
+    };
+
+    auto recordDrawCmd( const VkCommandBuffer cb ) -> void override {
+        const auto buffers = std::array<VkBuffer, 3>{ _verticesBuffer, _normalsBuffer, _txcoordsBuffer };
+        const auto offsets = std::array<VkDeviceSize, 3>{ 0, 0, 0 };
+
+        vkCmdBindVertexBuffers( cb, 0, static_cast<uint32_t>( buffers.size() ), buffers.data(), offsets.data() );
+
+        vkCmdBindIndexBuffer( cb, _indicesBuffer, 0, VK_INDEX_TYPE_UINT32 );
+
+        vkCmdDrawIndexed( cb, _indexCount, 1, 0, 0, 0 );
+    }
+
+    auto clean() -> void {
+        auto* allocator = Context::instance().allocator();
+
+        vmaDestroyBuffer( allocator, _verticesBuffer, _verticesAllocation );
+        vmaDestroyBuffer( allocator, _normalsBuffer, _normalsAllocation );
+        vmaDestroyBuffer( allocator, _txcoordsBuffer, _txcoordsAllocation );
+        vmaDestroyBuffer( allocator, _indicesBuffer, _indicesAllocation );
+    }
+
+private:
+    uint32_t _vertexCount{};
+    uint32_t _indexCount{};
+
+    VkBuffer _verticesBuffer{ VK_NULL_HANDLE };
+    VmaAllocation _verticesAllocation{ VK_NULL_HANDLE };
+
+    VkBuffer _normalsBuffer{ VK_NULL_HANDLE };
+    VmaAllocation _normalsAllocation{ VK_NULL_HANDLE };
+
+    VkBuffer _txcoordsBuffer{ VK_NULL_HANDLE };
+    VmaAllocation _txcoordsAllocation{ VK_NULL_HANDLE };
+
+    VkBuffer _indicesBuffer{ VK_NULL_HANDLE };
+    VmaAllocation _indicesAllocation{ VK_NULL_HANDLE };
 };
 
 }  // namespace tire
