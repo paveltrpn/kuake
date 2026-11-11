@@ -32,8 +32,7 @@ export struct OBJMesh : Mesh {
         , _vertices{ std::move( vertices ) }
         , _vnormals{ std::move( vnormals ) }
         , _txcoords{ std::move( txcoords ) }
-        , _indices{ std::move( indices ) } {
-    }
+        , _indices{ std::move( indices ) } {}
 
     [[nodiscard]] auto vertices() const -> const std::vector<float>& {
         //
@@ -61,21 +60,5 @@ private:
     std::vector<float> _txcoords{};
     std::vector<ObjFileTriangleIndices> _indices{};
 };
-
-export [[nodiscard]] auto validateObjMesh( const OBJMesh& source ) -> std::expected<void, std::string> {
-    for ( const auto& triangle : source.indices() ) {
-        for ( size_t corner = 0; corner < 3; ++corner ) {
-            if ( triangle.normalIndex[corner] == -1 ) {
-                return std::unexpected( "mesh: OBJMesh has no normals to expand" );
-            }
-
-            if ( triangle.texCoordIndex[corner] == -1 ) {
-                return std::unexpected( "mesh: OBJMesh has no texcoords to expand" );
-            }
-        }
-    }
-
-    return {};
-}
 
 }  // namespace tire
