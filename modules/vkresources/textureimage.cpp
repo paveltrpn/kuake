@@ -70,10 +70,12 @@ export struct TextureImage final {
     };
 
     auto clean() -> void {
-        //
-        vmaDestroyImage( Context::instance().allocator(), _image, _imageAllocation );
-        vmaDestroyBuffer( Context::instance().allocator(), buffer, _bufferAllocation );
-        vkDestroyImageView( Context::instance().device(), _imageView, nullptr );
+        auto* allocator = Context::instance().allocator();
+        auto device = Context::instance().device();
+
+        vmaDestroyImage( allocator, _image, _imageAllocation );
+        vmaDestroyBuffer( allocator, buffer, _bufferAllocation );
+        vkDestroyImageView( device, _imageView, nullptr );
     }
 
 private:
