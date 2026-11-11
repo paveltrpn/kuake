@@ -93,8 +93,8 @@ auto RenderVK::frame() -> void {
 
         renderScope.begin();
 
-        _scene->traverse();
-        _testBox->draw( renderScope.buffer(), _timer.floatFrameDuration() );
+        _scene->walk( renderScope.buffer() );
+        // _testBox->draw( renderScope.buffer(), _timer.floatFrameDuration() );
         _ui->draw( renderScope.buffer(), _currentFrame );
 
         renderScope.end();

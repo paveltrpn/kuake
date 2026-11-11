@@ -7,6 +7,7 @@ export module graph : locale;
 import : node;
 import : visitor;
 import : stategroup;
+import : transformgroup;
 import algebra;
 
 namespace tire {
@@ -17,13 +18,18 @@ namespace tire {
 
 export struct Locale final : public std::enable_shared_from_this<Locale> {
 public:
-    Locale() = default;
+    Locale()
+        : _root{ std::make_shared<TransformGroup>() } {
+        //
+    }
 
     Locale( const Locale& other ) = delete;
     Locale( Locale&& other ) = delete;
 
     auto operator=( const Locale& other ) -> Locale& = delete;
     auto operator=( Locale&& other ) -> Locale& = delete;
+
+    ~Locale() = default;
 
     auto accept( Visitor& visitor ) -> void {
         //
@@ -38,6 +44,7 @@ public:
     auto setOrigin( algebra::vector3f value ) -> void {
         //
         _origin = value;
+        _root->setMatrix( algebra::translate( value ) );
     }
 
     auto attachStateGroup( std::shared_ptr<StateGroup> sg ) -> void {
@@ -51,11 +58,8 @@ public:
     }
 
 private:
-    ~Locale() = default;
-
-private:
     algebra::vector3f _origin{};
-    std::shared_ptr<Group> _root{};
+    std::shared_ptr<TransformGroup> _root{};
 };
 
 }  // namespace tire

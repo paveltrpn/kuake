@@ -8,6 +8,8 @@ import : visitor;
 namespace tire {
 
 export struct Leaf : public Node {
+    Leaf() = default;
+
     Leaf( const Leaf& other ) = delete;
     Leaf( Leaf&& other ) = delete;
 

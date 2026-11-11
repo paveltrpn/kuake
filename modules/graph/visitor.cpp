@@ -9,6 +9,8 @@ export struct Group;
 export struct StateGroup;
 export struct TransformGroup;
 export struct Switch;
+export struct Leaf;
+export struct Drawable;
 
 // ============================================================================
 // =================== Visitor ================================================
@@ -45,6 +47,14 @@ public:
     }
 
     virtual auto apply( Switch& node ) -> void {
+        //
+    }
+
+    virtual auto apply( Leaf& node ) -> void {
+        //
+    }
+
+    virtual auto apply( Drawable& node ) -> void {
         //
     }
 };

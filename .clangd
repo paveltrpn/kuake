@@ -63,5 +63,6 @@ Diagnostics:
       - "misc-use-internal-linkage"
       - "performance-unnecessary-value-param"
       - "cppcoreguidelines-pro-bounds-avoid-unchecked-container-access"
+      - "modernize-use-ranges"
     CheckOptions:
       readability-identifier-naming.VariableCase: CamelCase

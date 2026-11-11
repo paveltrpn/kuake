@@ -120,6 +120,8 @@ kuake_module(pipeline     DEPS log
 kuake_module(graph        DEPS vkresources
                                 pipeline
                                 algebra
+                                mesh
+                                context
 )
 
 kuake_module(render       DEPS log 
@@ -141,6 +143,9 @@ kuake_module(barewindow   DEPS log
                                 event
                                 context
                                 algebra
+                                mesh
+                                program
+                                pipeline
                                 render
                                 glfw
                                 vulkan

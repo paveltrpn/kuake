@@ -11,3 +11,5 @@ export import : stategroup;
 export import : transformgroup;
 export import : switchgroup;
 export import : visitor;
+export import : matrixstack;
+export import : locale;

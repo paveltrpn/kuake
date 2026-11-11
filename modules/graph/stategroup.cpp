@@ -10,7 +10,12 @@ import pipeline;
 
 namespace tire {
 
+// ============================================================================
+// =================== StateGroup =============================================
+// ============================================================================
+
 export struct StateGroup final : public Group {
+public:
     StateGroup( std::unique_ptr<Pipeline> pipeline )
         : _pipeline{ std::move( pipeline ) } {
         //
@@ -22,13 +27,17 @@ export struct StateGroup final : public Group {
     auto operator=( const StateGroup& other ) -> StateGroup& = delete;
     auto operator=( StateGroup&& other ) -> StateGroup& = delete;
 
+    ~StateGroup() override = default;
+
     auto accept( Visitor& visitor ) -> void override {
         //
         visitor.apply( *this );
     }
 
-private:
-    ~StateGroup() = default;
+    auto pipeline() const -> Pipeline* {
+        //
+        return _pipeline.get();
+    }
 
 private:
     std::unique_ptr<Pipeline> _pipeline{};
