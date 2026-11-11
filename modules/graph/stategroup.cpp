@@ -1,5 +1,7 @@
 module;
 
+#include <memory>
+
 export module graph : stategroup;
 
 import : group;
@@ -9,7 +11,10 @@ import pipeline;
 namespace tire {
 
 export struct StateGroup final : public Group {
-    StateGroup() = default;
+    StateGroup( std::unique_ptr<Pipeline> pipeline )
+        : _pipeline{ std::move( pipeline ) } {
+        //
+    }
 
     StateGroup( const StateGroup& other ) = delete;
     StateGroup( StateGroup&& other ) = delete;
@@ -24,6 +29,9 @@ export struct StateGroup final : public Group {
 
 private:
     ~StateGroup() = default;
+
+private:
+    std::unique_ptr<Pipeline> _pipeline{};
 };
 
 }  // namespace tire

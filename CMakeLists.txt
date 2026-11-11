@@ -3,7 +3,6 @@ cmake_minimum_required(VERSION 4.0)
 set(CMAKE_C_COMPILER   clang)
 set(CMAKE_CXX_COMPILER clang++)
 
-# ОДИН способ задать стандарт для всех таргетов
 set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -29,7 +28,9 @@ endforeach()
 find_package(glslang 15.0 REQUIRED)
 find_package(glfw3 3.3 REQUIRED)
 
-# --- хелпер: библиотека из C++20 модулей -------------------------------
+# =================================================
+# C++20 modules helper
+# =================================================
 function(kuake_module name)
   cmake_parse_arguments(M "" "" "DEPS" ${ARGN})
   file(GLOB_RECURSE srcs CONFIGURE_DEPENDS
@@ -45,13 +46,15 @@ function(kuake_module name)
   endif()
 endfunction()
 
-# --- хелпер: обычная (немодульная) библиотека --------------------------
+# =================================================
+# Plain old cpp + h helper
+# =================================================
 function(kuake_plain name)
   cmake_parse_arguments(P "" "" "DEPS" ${ARGN})
   file(GLOB_RECURSE srcs CONFIGURE_DEPENDS
        "${CMAKE_CURRENT_SOURCE_DIR}/modules/${name}/*.cpp")
   add_library(${name} STATIC ${srcs})
-  target_compile_features(${name} PUBLIC cxx_std_26)   # тот же стандарт!
+  target_compile_features(${name} PUBLIC cxx_std_26)
   if(P_DEPS)
     target_link_libraries(${name} PUBLIC ${P_DEPS})
   endif()
@@ -76,14 +79,14 @@ kuake_module(graph        DEPS vkresources pipeline)
 kuake_plain(render        DEPS log config vulkan context program ui algebra
                               vkresources graph pipeline)
 
-# algebra: если это header-only без `export module` — INTERFACE-библиотека
+# algebra is header-only
 add_library(algebra INTERFACE)
 target_compile_features(algebra INTERFACE cxx_std_26)
 target_include_directories(algebra INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/modules")
 
 kuake_module(barewindow   DEPS log config graph event context algebra render
                               glfw vulkan pak)
-# ВАЖНО: у barewindow исходники лежат в kuake/src — добавьте их явно:
+
 file(GLOB_RECURSE BW_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/src/*.cpp")
 target_sources(barewindow PUBLIC FILE_SET CXX_MODULES TYPE CXX_MODULES
   BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/kuake" FILES ${BW_SRC})
