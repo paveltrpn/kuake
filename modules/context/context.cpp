@@ -56,9 +56,32 @@ export struct Context final {
     auto operator=( const Context& other ) -> Context& = delete;
     auto operator=( Context&& other ) -> Context& = delete;
 
-    static void init( uint32_t width, uint32_t height, Display* display, Window window );
-    [[nodiscard]]
-    static auto instance() -> Context&;
+    static void init( uint32_t width, uint32_t height, Display* display, Window window ) {
+        if ( _initSuccess ) {
+            log::error()( "Warning: Singleton already initialized. Ignoring new arguments." );
+        }
+
+        std::call_once( _initFlag, [&]() -> void {
+            // We deliberately use 'new' and do not delete.
+            // This is intentional. It solves the Static Destruction Order Fiasco.
+            // If your Singleton is destroyed during program shutdown, and another static
+            // object's destructor tries to use it, your program crashes. By leaking
+            // the pointer, the Singleton survives past the end of the program, and the OS automatically
+            // reclaims the memory when the process exits anyway.
+            _instance.store( new Context( width, height, display, window ) );
+            _initSuccess = true;
+        } );
+    }
+
+    static auto instance() -> Context& {
+        // memory_order_acquire ensures we see the fully constructed object
+        Context* ptr = _instance.load();
+
+        if ( !ptr ) {
+            throw std::logic_error( "Singleton must be initialized via init() before calling getInstance()." );
+        }
+        return *ptr;
+    }
 
     [[nodiscard]]
     auto vkInstance() const -> VkInstance {
@@ -187,19 +210,35 @@ export struct Context final {
     // width/height == 0 means: re-query surface capabilities and use currentExtent.
     // Returns false if the target extent is zero (minimized) — nothing recreated.
     auto recreateSwapchain( uint32_t width = 0, uint32_t height = 0 ) -> bool;
-
-    [[nodiscard]] auto swapchainOutdated() const -> bool {
-        //
-        return _swapchainOutdated.load();
-    }
-
-    auto markSwapchainOutdated() -> void {
-        //
-        _swapchainOutdated.store( true );
-    }
+    [[nodiscard]] auto swapchainOutdated() const -> bool;
+    auto markSwapchainOutdated() -> void;
 
     // Destroy all Vulkan context here.
-    auto releaseContext() -> void;
+    auto releaseContext() -> void {
+        log::info()( "Release vulkan context..." );
+
+        vkDestroyFence( device(), _blockingCommandFence, nullptr );
+
+        for ( auto i = uint32_t{ 0 }; i < _framesCount; i++ ) {
+            vkDestroySemaphore( device(), _frames[i]._imageAvailableSemaphore, nullptr );
+            vkDestroySemaphore( device(), _frames[i]._renderFinishedSemaphore, nullptr );
+            vkDestroySemaphore( device(), _frames[i]._uploadFinishedSemaphore, nullptr );
+            vkDestroyFence( device(), _frames[i]._inFlightFence, nullptr );
+            vkDestroyImageView( device(), _frames[i]._view, nullptr );
+        }
+
+        _depthImage.reset();
+
+        vkDestroySwapchainKHR( device(), _swapchain, nullptr );
+
+        _contextPools.reset();
+
+        _presentation.reset();
+        _allocator.reset();
+        _vkSurface.reset();
+        _vkDevice.reset();
+        _vkInstance.reset();
+    };
 
 private:
 #ifdef SURFACE_X11
@@ -284,59 +323,6 @@ protected:
     // Reusable command buffer with fence.
     VkFence _blockingCommandFence{};
     VkCommandBuffer _blockingCommandBuffer{};
-};
-
-void Context::init( uint32_t width, uint32_t height, Display* display, Window window ) {
-    if ( _initSuccess ) {
-        log::error()( "Warning: Singleton already initialized. Ignoring new arguments." );
-    }
-
-    std::call_once( _initFlag, [&]() -> void {
-        // We deliberately use 'new' and do not delete.
-        // This is intentional. It solves the Static Destruction Order Fiasco.
-        // If your Singleton is destroyed during program shutdown, and another static
-        // object's destructor tries to use it, your program crashes. By leaking
-        // the pointer, the Singleton survives past the end of the program, and the OS automatically
-        // reclaims the memory when the process exits anyway.
-        _instance.store( new Context( width, height, display, window ) );
-        _initSuccess = true;
-    } );
-}
-
-auto Context::instance() -> Context& {
-    // memory_order_acquire ensures we see the fully constructed object
-    Context* ptr = _instance.load();
-
-    if ( !ptr ) {
-        throw std::logic_error( "Singleton must be initialized via init() before calling getInstance()." );
-    }
-    return *ptr;
-}
-
-auto Context::releaseContext() -> void {
-    log::info()( "Release vulkan context..." );
-
-    vkDestroyFence( device(), _blockingCommandFence, nullptr );
-
-    for ( auto i = uint32_t{ 0 }; i < _framesCount; i++ ) {
-        vkDestroySemaphore( device(), _frames[i]._imageAvailableSemaphore, nullptr );
-        vkDestroySemaphore( device(), _frames[i]._renderFinishedSemaphore, nullptr );
-        vkDestroySemaphore( device(), _frames[i]._uploadFinishedSemaphore, nullptr );
-        vkDestroyFence( device(), _frames[i]._inFlightFence, nullptr );
-        vkDestroyImageView( device(), _frames[i]._view, nullptr );
-    }
-
-    _depthImage.reset();
-
-    vkDestroySwapchainKHR( device(), _swapchain, nullptr );
-
-    _contextPools.reset();
-
-    _presentation.reset();
-    _allocator.reset();
-    _vkSurface.reset();
-    _vkDevice.reset();
-    _vkInstance.reset();
 };
 
 }  // namespace tire

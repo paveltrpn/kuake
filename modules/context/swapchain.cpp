@@ -21,6 +21,16 @@ import log;
 
 namespace tire {
 
+auto Context::swapchainOutdated() const -> bool {
+    //
+    return _swapchainOutdated.load();
+}
+
+auto Context::markSwapchainOutdated() -> void {
+    //
+    _swapchainOutdated.store( true );
+}
+
 auto Context::makeSwapchain() -> void {
     log::info()(
         "surface capabilities minImageCount: {}, "
