@@ -60,32 +60,92 @@ function(kuake_plain name)
   endif()
 endfunction()
 
-kuake_module(log)
-kuake_module(config       DEPS log)
-kuake_module(pak)
-kuake_module(mdl)
+# =================================================
+# Define modules
+# =================================================
 
-kuake_plain(image         DEPS log)
-kuake_plain(event         DEPS log)
-kuake_plain(context       DEPS config image log vulkan)
-kuake_module(mesh         DEPS algebra log context)
-kuake_module(ui           DEPS log algebra image)
-kuake_module(program      DEPS log config context vulkan
-                              glslang glslang-default-resource-limits
-                              SPIRV-Tools-opt SPIRV-Tools SPIRV)
-kuake_module(vkresources  DEPS context)
-kuake_module(pipeline     DEPS log context program)
-kuake_module(graph        DEPS vkresources pipeline)
-kuake_plain(render        DEPS log config vulkan context program ui algebra
-                              vkresources graph pipeline)
-
-# algebra is header-only
+# Algebra is header-only
 add_library(algebra INTERFACE)
 target_compile_features(algebra INTERFACE cxx_std_26)
 target_include_directories(algebra INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/modules")
 
-kuake_module(barewindow   DEPS log config graph event context algebra render
-                              glfw vulkan pak)
+kuake_module(log)
+
+kuake_module(config       DEPS log)
+
+kuake_module(pak)
+
+kuake_module(mdl)
+
+kuake_plain(image         DEPS log)
+
+kuake_plain(event         DEPS log)
+
+kuake_plain(context       DEPS log 
+                                config 
+                                image 
+                                vulkan
+)
+
+kuake_module(mesh         DEPS log 
+                                algebra 
+                                context
+)
+
+kuake_module(ui           DEPS log 
+                                algebra
+                                image
+)
+
+kuake_module(program      DEPS log 
+                                config
+                                context
+                                vulkan
+                                glslang
+                                glslang-default-resource-limits
+                                SPIRV-Tools-opt
+                                SPIRV-Tools
+                                SPIRV
+)
+
+kuake_module(vkresources  DEPS context)
+
+kuake_module(pipeline     DEPS log 
+                                context
+                                program
+)
+
+kuake_module(graph        DEPS vkresources  
+                                pipeline
+)
+
+kuake_plain(render        DEPS log 
+                                config 
+                                vulkan 
+                                context 
+                                program 
+                                ui 
+                                algebra
+                                vkresources 
+                                graph 
+                                pipeline
+)
+
+kuake_module(barewindow   DEPS log
+                                config 
+                                graph 
+                                event
+                                context
+                                algebra
+                                render
+                                glfw
+                                vulkan
+                                pak
+)
+
+# =================================================
+# Kuake executable
+# =================================================
 
 file(GLOB_RECURSE BW_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/src/*.cpp")
 target_sources(barewindow PUBLIC FILE_SET CXX_MODULES TYPE CXX_MODULES
