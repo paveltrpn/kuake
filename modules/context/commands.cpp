@@ -9,7 +9,7 @@
 
 #include "context.h"
 #include "commandscope.h"
-#include "depth_image.h"
+#include "depthimage.h"
 
 import log;
 

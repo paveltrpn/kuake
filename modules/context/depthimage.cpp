@@ -1,5 +1,5 @@
 
-#include "depth_image.h"
+#include "depthimage.h"
 #include "vulkan/vulkan_core.h"
 
 namespace tire {
