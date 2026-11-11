@@ -203,9 +203,34 @@ export struct Context final {
 
 private:
 #ifdef SURFACE_X11
-    Context( uint32_t width, uint32_t height, Display* display, Window window );
+    Context( uint32_t width, uint32_t height, Display* display, Window window )
+        : _width{ width }
+        , _height{ height } {
+        //
+        _vkInstance = std::make_unique<VKInstance>();
+        _vkDevice = std::make_unique<VKDevice>( _vkInstance.get() );
+        _vkSurface =
+            std::make_unique<VKSurfaceXLib>( _vkInstance.get(), _vkDevice.get(), width, height, display, window );
+        _allocator = std::make_unique<VMAllocator>( _vkInstance.get(), _vkDevice.get() );
+        _presentation = std::make_unique<Presentation>( _vkInstance.get(), _vkDevice.get() );
+        _contextPools = std::make_unique<ContextPools>( _vkInstance.get(), _vkDevice.get() );
+
+        initBlockingCommandBuffer();
+        makeSwapchain();
+        makeFrames();
+
+        // const auto colorString = tire::Config::instance().get<std::string>( "background_color" );
+        // const auto backgroundColor = Colorf( colorString );
+    }
 #elifdef SURFACE_WAYLAND
-    Context( uint32_t width, uint32_t height, wl_display* display, wl_surface* surface );
+    Context( uint32_t width, uint32_t height, wl_display* display, wl_surface* surface )
+        : width_{ width }
+        , height_{ height } {
+        //
+        makeInstance( "VK_KHR_wayland_surface" );
+        makeWaylandSurface( display, surface );
+        initRest();
+    }
 #endif
 
     ~Context() = default;
@@ -286,68 +311,6 @@ auto Context::instance() -> Context& {
         throw std::logic_error( "Singleton must be initialized via init() before calling getInstance()." );
     }
     return *ptr;
-}
-
-#ifdef SURFACE_X11
-Context::Context( uint32_t width, uint32_t height, Display* display, Window window )
-    : _width{ width }
-    , _height{ height } {
-    //
-    _vkInstance = std::make_unique<VKInstance>();
-    _vkDevice = std::make_unique<VKDevice>( _vkInstance.get() );
-    _vkSurface = std::make_unique<VKSurfaceXLib>( _vkInstance.get(), _vkDevice.get(), width, height, display, window );
-    _allocator = std::make_unique<VMAllocator>( _vkInstance.get(), _vkDevice.get() );
-    _presentation = std::make_unique<Presentation>( _vkInstance.get(), _vkDevice.get() );
-    _contextPools = std::make_unique<ContextPools>( _vkInstance.get(), _vkDevice.get() );
-
-    initBlockingCommandBuffer();
-    makeSwapchain();
-    makeFrames();
-
-    // const auto colorString = tire::Config::instance().get<std::string>( "background_color" );
-    // const auto backgroundColor = Colorf( colorString );
-}
-#elifdef SURFACE_WAYLAND
-Context::Context( uint32_t width, uint32_t height, wl_display* display, wl_surface* surface )
-    : width_{ width }
-    , height_{ height } {
-    //
-    makeInstance( "VK_KHR_wayland_surface" );
-    makeWaylandSurface( display, surface );
-    initRest();
-}
-#endif
-
-auto Context::recreateSwapchain( uint32_t width, uint32_t height ) -> bool {
-    vkDeviceWaitIdle( device() );
-
-    _vkSurface->updateCapabilities();
-
-    if ( width == 0 || height == 0 ) {
-        width = currentExtent().width;
-        height = currentExtent().height;
-    }
-
-    if ( width == 0 || height == 0 ) {
-        return false;
-    }
-
-    _width = width;
-    _height = height;
-
-    for ( auto i = uint32_t{ 0 }; i < _framesCount; i++ ) {
-        vkDestroyImageView( device(), _frames[i]._view, nullptr );
-    }
-
-    _depthImage.reset();
-
-    vkDestroySwapchainKHR( device(), _swapchain, nullptr );
-
-    makeSwapchain();
-    makeFramesImages();
-
-    _swapchainOutdated.store( false );
-    return true;
 }
 
 auto Context::releaseContext() -> void {

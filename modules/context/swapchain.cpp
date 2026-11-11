@@ -249,4 +249,36 @@ auto Context::acquireImage( uint32_t frameId ) -> bool {
     return true;
 }
 
+auto Context::recreateSwapchain( uint32_t width, uint32_t height ) -> bool {
+    vkDeviceWaitIdle( device() );
+
+    _vkSurface->updateCapabilities();
+
+    if ( width == 0 || height == 0 ) {
+        width = currentExtent().width;
+        height = currentExtent().height;
+    }
+
+    if ( width == 0 || height == 0 ) {
+        return false;
+    }
+
+    _width = width;
+    _height = height;
+
+    for ( auto i = uint32_t{ 0 }; i < _framesCount; i++ ) {
+        vkDestroyImageView( device(), _frames[i]._view, nullptr );
+    }
+
+    _depthImage.reset();
+
+    vkDestroySwapchainKHR( device(), _swapchain, nullptr );
+
+    makeSwapchain();
+    makeFramesImages();
+
+    _swapchainOutdated.store( false );
+    return true;
+}
+
 }  // namespace tire
