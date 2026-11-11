@@ -37,23 +37,22 @@ export struct TextureImage final {
             .depth = 1,
         };
 
-        initStagingBuffer( imageSize );
-        initDeviceImage( imageSize );
+        initBuffer( imageSize );
 
-        fillStaging( textureData.data(), imageSize );
+        initImage( imageSize );
+        initImageView();
+
+        fillBuffer( textureData.data(), imageSize );
 
         {
             auto command = Context::instance().blockingCommandScope();
             command.begin();
 
-            transferLayoutSmd( command.buffer() );
+            transferLayoutCmd( command.buffer() );
+            generateMipmapsCmd( command.buffer() );
 
             command.end();
         }
-
-        generateMipmaps( _deviceImage, _imageExtent.width, _imageExtent.height );
-
-        initImageView();
     }
 
     auto operator=( const TextureImage& other ) -> TextureImage& = delete;
@@ -72,14 +71,14 @@ export struct TextureImage final {
 
     auto clean() -> void {
         //
-        vmaDestroyImage( Context::instance().allocator(), _deviceImage, _deviceAllocation );
-        vmaDestroyBuffer( Context::instance().allocator(), _stagingBuffer, _stagingAllocation );
+        vmaDestroyImage( Context::instance().allocator(), _image, _imageAllocation );
+        vmaDestroyBuffer( Context::instance().allocator(), buffer, _bufferAllocation );
         vkDestroyImageView( Context::instance().device(), _imageView, nullptr );
     }
 
 private:
-    auto initStagingBuffer( VkDeviceSize size ) -> void {
-        const auto stagingBufferInfo = VkBufferCreateInfo{
+    auto initBuffer( VkDeviceSize size ) -> void {
+        const auto bufferInfo = VkBufferCreateInfo{
             //
             .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
             .pNext = nullptr,
@@ -93,25 +92,26 @@ private:
         };
 
         {
-            const auto err = vmaCreateBuffer( Context::instance().allocator(), &stagingBufferInfo, &vmaallocInfo,
-                                              &_stagingBuffer, &_stagingAllocation, nullptr );
+            const auto err = vmaCreateBuffer( Context::instance().allocator(), &bufferInfo, &vmaallocInfo, &buffer,
+                                              &_bufferAllocation, nullptr );
             if ( err != VK_SUCCESS ) {
+                // NOTE: fatal.
                 std::println( "error while creating staging buffer {}", string_VkResult( err ) );
                 std::terminate();
             }
         }
     }
 
-    auto fillStaging( const void* data, VkDeviceSize size ) -> void {
+    auto fillBuffer( const void* data, VkDeviceSize size ) -> void {
         void* mappedPtr{};
-        vmaMapMemory( Context::instance().allocator(), _stagingAllocation, &mappedPtr );
+        vmaMapMemory( Context::instance().allocator(), _bufferAllocation, &mappedPtr );
 
         std::memcpy( mappedPtr, data, size );
 
-        vmaUnmapMemory( Context::instance().allocator(), _stagingAllocation );
+        vmaUnmapMemory( Context::instance().allocator(), _bufferAllocation );
     }
 
-    auto initDeviceImage( VkDeviceSize size ) -> void {
+    auto initImage( VkDeviceSize size ) -> void {
         const auto imgCreateInfo = VkImageCreateInfo{
             //
             .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
@@ -135,8 +135,8 @@ private:
         };
 
         {
-            const auto err = vmaCreateImage( Context::instance().allocator(), &imgCreateInfo, &allocCreateInfo,
-                                             &_deviceImage, &_deviceAllocation, nullptr );
+            const auto err = vmaCreateImage( Context::instance().allocator(), &imgCreateInfo, &allocCreateInfo, &_image,
+                                             &_imageAllocation, nullptr );
             if ( err != VK_SUCCESS ) {
                 std::println( "error while creating device image {}", string_VkResult( err ) );
                 std::terminate();
@@ -144,7 +144,7 @@ private:
         }
     }
 
-    auto transferLayoutSmd( VkCommandBuffer cBuf ) -> void {
+    auto transferLayoutCmd( VkCommandBuffer cBuf ) -> void {
         const auto range = VkImageSubresourceRange{
             //
             .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
@@ -161,7 +161,7 @@ private:
             .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
             .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
             .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-            .image = _deviceImage,
+            .image = _image,
             .subresourceRange = range,
         };
 
@@ -185,44 +185,10 @@ private:
         };
 
         // Copy the buffer into the image.
-        vkCmdCopyBufferToImage( cBuf, _stagingBuffer, _deviceImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
-                                &copyRegion );
+        vkCmdCopyBufferToImage( cBuf, buffer, _image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copyRegion );
     }
 
-    auto initImageView() -> void {
-        const auto subResRange = VkImageSubresourceRange{
-            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-            .baseMipLevel = 0,
-            .levelCount = _mipLevels,
-            .baseArrayLayer = 0,
-            .layerCount = 1,
-
-        };
-
-        VkImageViewCreateInfo imageinfo = {
-            .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-            .image = _deviceImage,
-            .viewType = VK_IMAGE_VIEW_TYPE_2D,
-            .format = VK_FORMAT_R8G8B8A8_SRGB,
-            .components = { VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_G, VK_COMPONENT_SWIZZLE_B,
-                            VK_COMPONENT_SWIZZLE_A },
-            .subresourceRange = subResRange,
-        };
-
-        {
-            const auto err = vkCreateImageView( Context::instance().device(), &imageinfo, nullptr, &_imageView );
-            if ( err != VK_SUCCESS ) {
-                std::println( "error while create image view {}", string_VkResult( err ) );
-                std::terminate();
-            }
-        }
-    }
-
-    auto generateMipmaps( VkImage image, uint32_t texWidth, uint32_t texHeight ) -> void {
-        auto command = Context::instance().blockingCommandScope();
-
-        command.begin();
-
+    auto generateMipmapsCmd( VkCommandBuffer cBuf ) -> void {
         const auto subResource = VkImageSubresourceRange{
             //
             .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
@@ -237,12 +203,12 @@ private:
             .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
             .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
             .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .image = image,
+            .image = _image,
             .subresourceRange = subResource,
         };
 
-        auto mipWidth = static_cast<int32_t>( texWidth );
-        auto mipHeight = static_cast<int32_t>( texHeight );
+        auto mipWidth = static_cast<int32_t>( _imageExtent.width );
+        auto mipHeight = static_cast<int32_t>( _imageExtent.height );
 
         for ( uint32_t i = 1; i < _mipLevels; i++ ) {
             barrier.subresourceRange.baseMipLevel = i - 1;
@@ -251,8 +217,8 @@ private:
             barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
             barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
 
-            vkCmdPipelineBarrier( command.buffer(), VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
-                                  0, nullptr, 0, nullptr, 1, &barrier );
+            vkCmdPipelineBarrier( cBuf, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr,
+                                  0, nullptr, 1, &barrier );
 
             VkImageBlit blit{};
             blit.srcOffsets[0] = { 0, 0, 0 };
@@ -268,7 +234,7 @@ private:
             blit.dstSubresource.baseArrayLayer = 0;
             blit.dstSubresource.layerCount = 1;
 
-            vkCmdBlitImage( command.buffer(), image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image,
+            vkCmdBlitImage( cBuf, _image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, _image,
                             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR );
 
             barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
@@ -276,11 +242,16 @@ private:
             barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
             barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
 
-            vkCmdPipelineBarrier( command.buffer(), VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                  VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier );
+            vkCmdPipelineBarrier( cBuf, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0,
+                                  nullptr, 0, nullptr, 1, &barrier );
 
-            if ( mipWidth > 1 ) mipWidth /= 2;
-            if ( mipHeight > 1 ) mipHeight /= 2;
+            if ( mipWidth > 1 ) {
+                mipWidth /= 2;
+            }
+
+            if ( mipHeight > 1 ) {
+                mipHeight /= 2;
+            }
         }
 
         barrier.subresourceRange.baseMipLevel = _mipLevels - 1;
@@ -289,10 +260,38 @@ private:
         barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
         barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
 
-        vkCmdPipelineBarrier( command.buffer(), VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                              0, 0, nullptr, 0, nullptr, 1, &barrier );
+        vkCmdPipelineBarrier( cBuf, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0,
+                              nullptr, 0, nullptr, 1, &barrier );
+    }
 
-        command.end();
+    auto initImageView() -> void {
+        const auto subResRange = VkImageSubresourceRange{
+            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .baseMipLevel = 0,
+            .levelCount = _mipLevels,
+            .baseArrayLayer = 0,
+            .layerCount = 1,
+
+        };
+
+        VkImageViewCreateInfo imageinfo = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+            .image = _image,
+            .viewType = VK_IMAGE_VIEW_TYPE_2D,
+            .format = VK_FORMAT_R8G8B8A8_SRGB,
+            .components = { VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_G, VK_COMPONENT_SWIZZLE_B,
+                            VK_COMPONENT_SWIZZLE_A },
+            .subresourceRange = subResRange,
+        };
+
+        {
+            const auto err = vkCreateImageView( Context::instance().device(), &imageinfo, nullptr, &_imageView );
+            if ( err != VK_SUCCESS ) {
+                // NOTE: fatal.
+                std::println( "error while create image view {}", string_VkResult( err ) );
+                std::terminate();
+            }
+        }
     }
 
     [[nodiscard]]
@@ -306,13 +305,13 @@ private:
     VkFormat _imageFormat{};
     VkExtent3D _imageExtent{};
 
-    VkImage _deviceImage{ VK_NULL_HANDLE };
-    VmaAllocation _deviceAllocation{ VK_NULL_HANDLE };
+    VkBuffer buffer{ VK_NULL_HANDLE };
+    VmaAllocation _bufferAllocation{ VK_NULL_HANDLE };
 
-    VkBuffer _stagingBuffer{ VK_NULL_HANDLE };
-    VmaAllocation _stagingAllocation{ VK_NULL_HANDLE };
+    VkImage _image{ VK_NULL_HANDLE };
+    VmaAllocation _imageAllocation{ VK_NULL_HANDLE };
 
     VkImageView _imageView{};
-};  // namespace tire
+};
 
 }  // namespace tire
