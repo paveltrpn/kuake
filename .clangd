@@ -64,5 +64,6 @@ Diagnostics:
       - "performance-unnecessary-value-param"
       - "cppcoreguidelines-pro-bounds-avoid-unchecked-container-access"
       - "modernize-use-ranges"
+      - "modernize-raw-string-literal"
     CheckOptions:
       readability-identifier-naming.VariableCase: CamelCase

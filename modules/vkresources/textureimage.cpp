@@ -39,7 +39,7 @@ export struct TextureImage final {
     TextureImage( const std::string& fname )
         : _imageFormat{ VK_FORMAT_R8G8B8A8_SRGB } {
         //
-        tire::Tga textureData{ fname };
+        tire::Image textureData{ fname };
 
         VkDeviceSize imageSize = textureData.width() * textureData.height() * textureData.components();
 
