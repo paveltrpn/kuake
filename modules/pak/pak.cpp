@@ -1,44 +1,22 @@
 
 module;
 
+#include <vector>
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <print>
-#include <string>
 #include <string_view>
-#include <vector>
 #include <cstddef>
 #include <cstring>
 
 export module pak : pak;
 
+import : structs;
+
 namespace tire {
-
-inline constexpr size_t pakMagicSize{ 4 };
-inline constexpr size_t pakEntryNameSize{ 56 };
-inline constexpr size_t pakEntrySize{ 64 };
-inline constexpr const char* pakMagic{ "PACK" };
-
-struct PakHeaderRaw {
-    char _id[pakMagicSize]{};
-    std::int32_t _offset{};
-    std::int32_t _size{};
-};
-
-struct PakEntryRaw {
-    char _name[pakEntryNameSize]{};
-    std::int32_t _offset{};
-    std::int32_t _size{};
-};
-
-export struct PakEntry {
-    std::string _name{};
-    std::uint32_t _offset{};
-    std::uint32_t _size{};
-};
 
 // ============================================================================
 // ============== Pak =========================================================
@@ -219,7 +197,9 @@ private:
 
 private:
     std::filesystem::path _path{};
+
     std::vector<PakEntry> _entries{};
+
     std::ifstream _stream{};
 };
 

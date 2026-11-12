@@ -1,5 +1,6 @@
 module;
 
+#include <memory>
 #include <filesystem>
 #include <print>
 #include <string_view>
@@ -31,7 +32,9 @@ public:
                     return;
                 }
 
-                listEntries( std::filesystem::path{ argv[i + 1] } );
+                _pak = std::make_shared<tire::Pak>( tire::Pak{ std::filesystem::path{ argv[i + 1] } } );
+
+                listEntries();
 
                 return;
             }
@@ -56,11 +59,10 @@ public:
     }
 
 private:
-    auto listEntries( const std::filesystem::path& path ) -> void {
-        const auto pak{ tire::Pak{ path } };
-        const auto entries{ pak.entries() };
+    auto listEntries() -> void {
+        const auto entries{ _pak->entries() };
 
-        tire::log::info()( "pak: opened {}, {} entries", pak.path().string(), entries.size() );
+        tire::log::info()( "pak: opened {}, {} entries", _pak->path().string(), entries.size() );
 
         for ( const auto& entry : entries ) {
             std::print( "{}\n", entry._name );
@@ -70,6 +72,8 @@ private:
     }
 
 private:
+    std::shared_ptr<tire::Pak> _pak;
+
     bool _requested{};
     int _exitCode{};
 };
