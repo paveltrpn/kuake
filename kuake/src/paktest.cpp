@@ -4,11 +4,15 @@ module;
 #include <filesystem>
 #include <print>
 #include <string_view>
+#include <optional>
+#include <utility>
+#include <vector>
 
 export module barewindow : paktest;
 
 import log;
 import pak;
+import level;
 
 // ============================================================================
 // ============== PakTest =====================================================
@@ -20,6 +24,10 @@ public:
         : _requested{}
         , _exitCode{} {
         const std::string_view pakKey{ "--pak" };
+        const std::string_view bspKey{ "--bsp" };
+
+        std::optional<std::string_view> pakPath{};
+        std::optional<std::string_view> bspName{};
 
         for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
             if ( pakKey == argv[i] ) {
@@ -32,12 +40,46 @@ public:
                     return;
                 }
 
-                _pak = std::make_shared<tire::Pak>( tire::Pak{ std::filesystem::path{ argv[i + 1] } } );
+                pakPath = std::string_view{ argv[i + 1] };
+                ++i;
 
-                listEntries();
-
-                return;
+                continue;
             }
+
+            if ( bspKey == argv[i] ) {
+                _requested = true;
+
+                if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
+                    tire::log::error()( "pak: missing entry name after --bsp" );
+                    _exitCode = 1;
+
+                    return;
+                }
+
+                bspName = std::string_view{ argv[i + 1] };
+                ++i;
+
+                continue;
+            }
+        }
+
+        if ( bspName.has_value() && !pakPath.has_value() ) {
+            tire::log::error()( "pak: --bsp requires --pak" );
+            _exitCode = 1;
+
+            return;
+        }
+
+        if ( !pakPath.has_value() ) {
+            return;
+        }
+
+        _pak = std::make_shared<tire::Pak>( tire::Pak{ std::filesystem::path{ *pakPath } } );
+
+        if ( bspName.has_value() ) {
+            printBspHeader( *bspName );
+        } else {
+            listEntries();
         }
     }
 
@@ -67,6 +109,25 @@ private:
         for ( const auto& entry : entries ) {
             std::print( "{}\n", entry._name );
         }
+
+        _exitCode = 0;
+    }
+
+    auto printBspHeader( std::string_view name ) -> void {
+        const auto entry{ _pak->find( name ) };
+
+        if ( !entry.has_value() ) {
+            tire::log::error()( "pak: entry not found: {}", name );
+            _exitCode = 1;
+
+            return;
+        }
+
+        auto bspData = _pak->read( *entry );
+
+        const auto level = Level{ std::move( bspData ) };
+
+        level.printHeader();
 
         _exitCode = 0;
     }

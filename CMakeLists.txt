@@ -150,6 +150,7 @@ kuake_module(barewindow   DEPS log
                                 glfw
                                 vulkan
                                 pak
+                                level
 )
 
 # =================================================
