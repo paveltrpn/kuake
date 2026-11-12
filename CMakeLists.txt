@@ -151,6 +151,7 @@ kuake_module(barewindow   DEPS log
                                 vulkan
                                 pak
                                 level
+                                mdl
 )
 
 # =================================================

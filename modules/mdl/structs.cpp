@@ -11,6 +11,9 @@ namespace tire {
 
 export inline constexpr size_t mdlNameSize{ 16 };
 
+/* magic number: "IDPO" */
+inline constexpr int32_t mdlMagic{ ( 'O' << 24 ) + ( 'P' << 16 ) + ( 'D' << 8 ) + 'I' };
+
 /* 0 = synchron, 1 = random */
 export enum class MdlSyncType : int32_t {
     SYNC = 0,

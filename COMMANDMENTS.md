@@ -6,9 +6,11 @@ Follow it and all will be ok.
 - Each commitment must make sense.
 
 - Never run the project executeable.
-- You can do build for test it correctness and read compiler output (typically build command is `ninja -j 10`).
+- You can do build for test code correctness and read compiler output (typically build command is `ninja -j 10`).
+- Only check C++. Do lsp provided diagnostics and build files check only if build fails.
+
 - Never run `clang-format`.  
-- Only check C++ and QML code via LSP (diagnostics). Do not verify by building.  
+
 - Never clean project.  
 - No ternary operators, only explicit "if" statements.  
 - No "short" if statments, always brace-enclosed.  

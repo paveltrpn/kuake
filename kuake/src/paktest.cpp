@@ -13,6 +13,7 @@ export module barewindow : paktest;
 import log;
 import pak;
 import level;
+import mdl;
 
 // ============================================================================
 // ============== PakTest =====================================================
@@ -25,9 +26,11 @@ public:
         , _exitCode{} {
         const std::string_view pakKey{ "--pak" };
         const std::string_view bspKey{ "--bsp" };
+        const std::string_view mdlKey{ "--mdl" };
 
         std::optional<std::string_view> pakPath{};
         std::optional<std::string_view> bspName{};
+        std::optional<std::string_view> mdlName{};
 
         for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
             if ( pakKey == argv[i] ) {
@@ -61,10 +64,33 @@ public:
 
                 continue;
             }
+
+            if ( mdlKey == argv[i] ) {
+                _requested = true;
+
+                if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
+                    tire::log::error()( "pak: missing entry name after --mdl" );
+                    _exitCode = 1;
+
+                    return;
+                }
+
+                mdlName = std::string_view{ argv[i + 1] };
+                ++i;
+
+                continue;
+            }
         }
 
         if ( bspName.has_value() && !pakPath.has_value() ) {
             tire::log::error()( "pak: --bsp requires --pak" );
+            _exitCode = 1;
+
+            return;
+        }
+
+        if ( mdlName.has_value() && !pakPath.has_value() ) {
+            tire::log::error()( "pak: --mdl requires --pak" );
             _exitCode = 1;
 
             return;
@@ -78,7 +104,13 @@ public:
 
         if ( bspName.has_value() ) {
             printBspHeader( *bspName );
-        } else {
+        }
+
+        if ( mdlName.has_value() ) {
+            printMdlHeader( *mdlName );
+        }
+
+        if ( !bspName.has_value() && !mdlName.has_value() ) {
             listEntries();
         }
     }
@@ -128,6 +160,25 @@ private:
         const auto level = tire::Level{ std::move( bspData ) };
 
         level.printHeader();
+
+        _exitCode = 0;
+    }
+
+    auto printMdlHeader( std::string_view name ) -> void {
+        const auto entry{ _pak->find( name ) };
+
+        if ( !entry.has_value() ) {
+            tire::log::error()( "pak: entry not found: {}", name );
+            _exitCode = 1;
+
+            return;
+        }
+
+        auto mdlData = _pak->read( *entry );
+
+        const auto mdl = tire::Mdl{ std::move( mdlData ) };
+
+        mdl.printHeader();
 
         _exitCode = 0;
     }
