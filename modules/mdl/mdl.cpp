@@ -1,6 +1,8 @@
 
 module;
 
+#include <vector>
+
 export module mdl : mdl;
 
 namespace tire {
@@ -11,6 +13,8 @@ namespace tire {
 
 export struct Mdl final {
     Mdl() = default;
+
+    Mdl( std::vector<std::byte> bspData );
 
     Mdl( const Mdl& other ) = default;
     Mdl( Mdl&& other ) = default;
