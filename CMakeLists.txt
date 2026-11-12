@@ -70,10 +70,6 @@ kuake_module(log)
 
 kuake_module(config       DEPS log)
 
-kuake_module(pak)
-
-kuake_module(mdl)
-
 kuake_module(image         DEPS log
                                  algebra
 )
@@ -136,6 +132,10 @@ kuake_module(render       DEPS log
                                 graph 
                                 pipeline
 )
+
+kuake_module(pak)
+kuake_module(mdl)
+kuake_module(level)
 
 kuake_module(barewindow   DEPS log
                                 config 

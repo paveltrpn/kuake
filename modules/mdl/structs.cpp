@@ -5,7 +5,7 @@ module;
 #include <cstdint>
 #include <vector>
 
-export module mdl : datastructures;
+export module mdl : structs;
 
 namespace tire {
 
