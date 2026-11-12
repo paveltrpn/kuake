@@ -15,57 +15,49 @@ import : image;
 
 namespace tire {
 
-/*
- * Palette indices >= fullbrightStart ignore lighting (fullbright colors),
- * mirrors FULLBRIGHT_START in the reference. Reserved for future mdl skin
- * lighting work.
- */
+// Palette indices >= fullbrightStart ignore lighting (fullbright colors),
+// mirrors FULLBRIGHT_START in the reference. Reserved for future mdl skin
+// lighting work.
 export constexpr uint8_t fullbrightStart{ 224 };
 
 // ============================================================================
 // ======================= QImage =============================================
 // ============================================================================
 
-/*
- * Quake 1 palette-indexed image, name refers to "Quake Image", not a Qt
- * related class.
- *
- * Expands 768-byte palette indexed bytes to RGBA. The palette holds 256 RGB
- * triplets, 3 bytes per entry, and is consumed by the expansion, not stored:
- * QImage is a pure expansion, consumers needing the palette at runtime (mdl
- * skin remaps) pass it separately.
- *
- * Two source formats are accepted:
- *
- *   - ".lmp" blob: 8-byte header holding two little-endian int32 width and
- *     height values followed by width * height palette indices.
- *   - Raw pixels with explicit dimensions: bare palette indices, the BSP
- *     miptex level 0 and mdl skin format.
- *
- * Mandatory palette sanity check: indices 0-15 must be a gray ramp in steps
- * of 16, entry i must be (16 * i, 16 * i, 16 * i) from black at 0 up to
- * (240, 240, 240) at 15. Malformed palettes and malformed or truncated lumps
- * throw std::runtime_error.
- */
+// Quake 1 palette-indexed image, name refers to "Quake Image", not a Qt
+// related class.
+//
+// Expands 768-byte palette indexed bytes to RGBA. The palette holds 256 RGB
+// triplets, 3 bytes per entry, and is consumed by the expansion, not stored:
+// QImage is a pure expansion, consumers needing the palette at runtime (mdl
+// skin remaps) pass it separately.
+//
+// Two source formats are accepted:
+//
+// - ".lmp" blob: 8-byte header holding two little-endian int32 width and
+// height values followed by width * height palette indices.
+//    - Raw pixels with explicit dimensions: bare palette indices, the BSP
+// miptex level 0 and mdl skin format.
+//
+// Mandatory palette sanity check: indices 0-15 must be a gray ramp in steps
+// of 16, entry i must be (16 * i, 16 * i, 16 * i) from black at 0 up to
+// (240, 240, 240) at 15. Malformed palettes and malformed or truncated lumps
+// throw std::runtime_error.
 export struct QImage : public Image {
-    /*
-     * Construct from a ".lmp" blob: 8-byte header holding two little-endian
-     * int32 width and height values followed by exactly width * height
-     * palette indices. Truncated lumps are rejected, no silent truncation.
-     *
-     * Masked textures (Quake '{' prefixed ones) map palette index 255 to
-     * transparent (alpha 0), all other indices expand to alpha 255.
-     */
+    // Construct from a ".lmp" blob: 8-byte header holding two little-endian
+    // int32 width and height values followed by exactly width * height
+    // palette indices. Truncated lumps are rejected, no silent truncation.
+    //
+    // Masked textures (Quake '{' prefixed ones) map palette index 255 to
+    // transparent (alpha 0), all other indices expand to alpha 255.
     QImage( std::vector<std::byte> data, const std::array<std::byte, 768>& palette, bool masked = false );
 
-    /*
-     * Construct from raw palette indices with explicit dimensions, the BSP
-     * miptex level 0 and mdl skin format. Trailing bytes beyond width *
-     * height are ignored.
-     *
-     * Masked textures (Quake '{' prefixed ones) map palette index 255 to
-     * transparent (alpha 0), all other indices expand to alpha 255.
-     */
+    // Construct from raw palette indices with explicit dimensions, the BSP
+    // miptex level 0 and mdl skin format. Trailing bytes beyond width *
+    // height are ignored.
+    //
+    // Masked textures (Quake '{' prefixed ones) map palette index 255 to
+    // transparent (alpha 0), all other indices expand to alpha 255.
     QImage( int32_t width, int32_t height, std::vector<std::byte> pixels, const std::array<std::byte, 768>& palette,
             bool masked = false );
 
@@ -78,18 +70,14 @@ export struct QImage : public Image {
     ~QImage() = default;
 
 private:
-    /*
-     * Palette sanity check: indices 0-15 must be a gray ramp in steps of 16,
-     * entry i must be (16 * i, 16 * i, 16 * i). Throws std::runtime_error
-     * naming the failing index with expected and actual values.
-     */
+    // Palette sanity check: indices 0-15 must be a gray ramp in steps of 16,
+    // entry i must be (16 * i, 16 * i, 16 * i). Throws std::runtime_error
+    // naming the failing index with expected and actual values.
     static auto checkPalette( const std::array<std::byte, 768>& palette ) -> void;
 
-    /*
-     * Expand palette indices to RGBA image data, per pixel the index selects
-     * an RGB triplet from the palette and alpha is set to 255, or to 0 for
-     * index 255 on masked textures.
-     */
+    // Expand palette indices to RGBA image data, per pixel the index selects
+    // an RGB triplet from the palette and alpha is set to 255, or to 0 for
+    // index 255 on masked textures.
     auto expand( int32_t width, int32_t height, const std::byte* pixels, const std::array<std::byte, 768>& palette,
                  bool masked ) -> void;
 };
@@ -100,8 +88,8 @@ QImage::QImage( std::vector<std::byte> data, const std::array<std::byte, 768>& p
     constexpr size_t lmpHeaderSize{ 8 };
 
     if ( data.size() < lmpHeaderSize ) {
-        throw std::runtime_error( std::format(
-            "qimage: truncated lump header: {} bytes, header requires {} bytes", data.size(), lmpHeaderSize ) );
+        throw std::runtime_error( std::format( "qimage: truncated lump header: {} bytes, header requires {} bytes",
+                                               data.size(), lmpHeaderSize ) );
     }
 
     // Little-endian host assumption, same as the reference LittleLong(x) TODO.
@@ -118,9 +106,8 @@ QImage::QImage( std::vector<std::byte> data, const std::array<std::byte, 768>& p
     const auto pixelCount = static_cast<size_t>( w ) * static_cast<size_t>( h );
 
     if ( data.size() != lmpHeaderSize + pixelCount ) {
-        throw std::runtime_error( std::format(
-            "qimage: lump size {} does not match {}x{} image, expected {} bytes", data.size(), w, h,
-            lmpHeaderSize + pixelCount ) );
+        throw std::runtime_error( std::format( "qimage: lump size {} does not match {}x{} image, expected {} bytes",
+                                               data.size(), w, h, lmpHeaderSize + pixelCount ) );
     }
 
     expand( w, h, data.data() + lmpHeaderSize, palette, masked );
@@ -137,9 +124,8 @@ QImage::QImage( int32_t width, int32_t height, std::vector<std::byte> pixels, co
     const auto pixelCount = static_cast<size_t>( width ) * static_cast<size_t>( height );
 
     if ( pixels.size() < pixelCount ) {
-        throw std::runtime_error( std::format(
-            "qimage: truncated pixel data: {} bytes, {}x{} image requires {} bytes", pixels.size(), width, height,
-            pixelCount ) );
+        throw std::runtime_error( std::format( "qimage: truncated pixel data: {} bytes, {}x{} image requires {} bytes",
+                                               pixels.size(), width, height, pixelCount ) );
     }
 
     expand( width, height, pixels.data(), palette, masked );
@@ -154,9 +140,9 @@ auto QImage::checkPalette( const std::array<std::byte, 768>& palette ) -> void {
         const auto b = static_cast<uint8_t>( palette[i * 3 + 2] );
 
         if ( ( r != expected ) || ( g != expected ) || ( b != expected ) ) {
-            throw std::runtime_error( std::format(
-                "qimage: bad palette, index {} must be ({}, {}, {}) but is ({}, {}, {})", i, expected, expected,
-                expected, r, g, b ) );
+            throw std::runtime_error(
+                std::format( "qimage: bad palette, index {} must be ({}, {}, {}) but is ({}, {}, {})", i, expected,
+                             expected, expected, r, g, b ) );
         }
     }
 }
