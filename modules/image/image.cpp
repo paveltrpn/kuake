@@ -9,6 +9,7 @@ module;
 
 export module image : image;
 
+import : rgbaimage;
 import : color;
 import log;
 
@@ -18,7 +19,7 @@ namespace tire {
 // ======================= Image ==============================================
 // ============================================================================
 
-export struct Image {
+export struct Image : public RGBAImage {
     Image() = default;
 
     Image( int32_t width, int32_t height, const Colori& dc );
@@ -35,20 +36,24 @@ export struct Image {
         return *this;
     }
 
-    [[nodiscard]] auto bpp() const -> int;
-    [[nodiscard]] auto components() const -> int;
-    [[nodiscard]] auto width() const -> int;
-    [[nodiscard]] auto height() const -> int;
-    [[nodiscard]] auto data() const -> uint8_t*;
+    [[nodiscard]]
+    auto width() const -> int override;
 
-    [[nodiscard]] auto asPPM() const -> std::string;
+    [[nodiscard]]
+    auto height() const -> int override;
 
-    /**
-     * @brief Exports image as simple PPM format file.
-     */
+    [[nodiscard]]
+    auto data() const -> uint8_t* override;
+
+    [[nodiscard]]
+    auto asPPM() const -> std::string;
+
     auto writeToFile( const std::string& path ) const -> void;
 
-    ~Image();
+    ~Image() {
+        //
+        delete[] _data;
+    };
 
 private:
     auto swap( Image& other ) noexcept -> void {
@@ -93,21 +98,6 @@ Image::Image( Image&& other ) noexcept {
     _height = std::exchange( other._height, 0 );
     _data = std::exchange( other._data, nullptr );
 }
-
-Image::~Image() {
-    //
-    delete[] _data;
-};
-
-auto Image::bpp() const -> int {
-    //
-    return 32;
-};
-
-auto Image::components() const -> int {
-    //
-    return 4;
-};
 
 auto Image::width() const -> int {
     //

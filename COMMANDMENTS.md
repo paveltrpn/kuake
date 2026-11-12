@@ -71,6 +71,8 @@ Follow it and all will be ok.
 - Do not use namespace level function calls like static_assert.
 - Do not use std namespace prefix on simple types (like cstdint).
 
+- Never define multiple variables with same type on single line (i.e. `int a{}, b{}, c{};` is forbidden).
+
 ### Project specefic
 - This project is implementing a quake 1 like engine about.  
   

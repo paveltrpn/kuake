@@ -39,7 +39,7 @@ module;
 
 export module image : tga;
 
-import :image;
+import : image;
 import log;
 
 namespace tire {
@@ -72,9 +72,12 @@ export struct Tga final : Image {
 
 Tga::Tga( std::string_view fname ) {
     uint8_t color[4] = { 0, 0, 0, 255 };
+
     uint8_t blockInfo{}, isPacked{};
     uint32_t numPixels{};
-    size_t i{}, k{};
+
+    size_t i{};
+    size_t k{};
 
     // Open file.
     std::ifstream _fileStream;
@@ -86,7 +89,7 @@ Tga::Tga( std::string_view fname ) {
     // Read header.
     STGAHeader header{};
     std::array<std::byte, TGA_HEADER_SIZE> headerRaw{};
-    _fileStream.read( reinterpret_cast<char *>( &headerRaw ), TGA_HEADER_SIZE );
+    _fileStream.read( reinterpret_cast<char*>( &headerRaw ), TGA_HEADER_SIZE );
     header.identsize = static_cast<uint8_t>( headerRaw[0] );
     header.colorMapType = static_cast<uint8_t>( headerRaw[1] );
     header.imageType = static_cast<uint8_t>( headerRaw[2] );
@@ -107,12 +110,11 @@ Tga::Tga( std::string_view fname ) {
 
     // Only uncompressed or RLE compressed truecolor images are supported,
     // colormap and grayscale images are rejected.
-    if ( ( header.imageType != static_cast<decltype( header.imageType )>( TgaCompress::NONE ) )
-         && ( header.imageType != static_cast<decltype( header.imageType )>( TgaCompress::RLE ) ) ) {
-        throw std::runtime_error( std::format(
-            "tga file \"{}\" has unsupported image type {}, must be uncompressed or RLE truecolor",
-            std::string{ fname },
-            header.imageType ) );
+    if ( ( header.imageType != static_cast<decltype( header.imageType )>( TgaCompress::NONE ) ) &&
+         ( header.imageType != static_cast<decltype( header.imageType )>( TgaCompress::RLE ) ) ) {
+        throw std::runtime_error(
+            std::format( "tga file \"{}\" has unsupported image type {}, must be uncompressed or RLE truecolor",
+                         std::string{ fname }, header.imageType ) );
     }
 
     // Read file body.
@@ -126,13 +128,13 @@ Tga::Tga( std::string_view fname ) {
     // to 255 by the color array initializer above.
     _data = new uint8_t[header.width * header.height * components()];
 
-    auto getByte = [&_fileStream, availableComponents]( uint8_t *c ) {
+    auto getByte = [&_fileStream, availableComponents]( uint8_t* c ) {
         // availableComponents can be == 3 or 4. Hence we read 4 bytes in 4-bytes array
         // or read 3 bytes and leave 4-th byte unused.
-        _fileStream.read( reinterpret_cast<char *>( c ), availableComponents );
+        _fileStream.read( reinterpret_cast<char*>( c ), availableComponents );
     };
 
-    auto setByte = [this]( size_t i, uint8_t c[4] ) {
+    auto setByte = [this]( size_t i, uint8_t c[4] ) -> void {
         // TGA store pixel as BGRA, write it to decompressed
         // array as RGBA.
         _data[i * components() + 0] = c[2];
@@ -152,7 +154,7 @@ Tga::Tga( std::string_view fname ) {
     // Read RLE compressed TGA.
     if ( header.imageType == static_cast<decltype( header.imageType )>( TgaCompress::RLE ) ) {
         for ( i = 0; i < header.width * header.height; ) {
-            _fileStream.read( reinterpret_cast<char *>( &blockInfo ), 1 );
+            _fileStream.read( reinterpret_cast<char*>( &blockInfo ), 1 );
 
             isPacked = blockInfo & 128;
             numPixels = blockInfo & 127;

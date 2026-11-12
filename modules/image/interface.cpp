@@ -1,6 +1,7 @@
 module;
 
 export module image;
-export import : color;
+export import : rgbaimage;
 export import : image;
+export import : color;
 export import : tga;
