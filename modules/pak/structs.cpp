@@ -6,6 +6,8 @@ module;
 
 export module pak : structs;
 
+namespace tire {
+
 inline constexpr size_t pakMagicSize{ 4 };
 inline constexpr size_t pakEntryNameSize{ 56 };
 inline constexpr size_t pakEntrySize{ 64 };
@@ -28,3 +30,5 @@ export struct PakEntry {
     std::uint32_t _offset{};
     std::uint32_t _size{};
 };
+
+}  // namespace tire
