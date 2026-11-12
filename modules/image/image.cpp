@@ -1,6 +1,5 @@
 module;
 
-#include <algorithm>
 #include <array>
 #include <cctype>
 #include <charconv>
@@ -14,7 +13,7 @@ module;
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <utility>
+#include <vector>
 
 #define TGA_HEADER_SIZE 18
 
@@ -83,18 +82,12 @@ export struct Image : public RGBAImage {
 
     Image( int32_t width, int32_t height, const Colori& dc );
     explicit Image( const std::string& fname );
-    explicit Image( const Image& other );
-    explicit Image( Image&& other ) noexcept;
 
-    auto operator=( const Image& other ) noexcept -> Image& {
-        Image{ other }.swap( *this );
-        return *this;
-    }
+    Image( const Image& other ) = default;
+    Image( Image&& other ) noexcept = default;
 
-    auto operator=( Image&& other ) noexcept -> Image& {
-        Image{ std::move( other ) }.swap( *this );
-        return *this;
-    }
+    auto operator=( const Image& other ) -> Image& = default;
+    auto operator=( Image&& other ) noexcept -> Image& = default;
 
     [[nodiscard]]
     auto width() const -> int override;
@@ -103,7 +96,7 @@ export struct Image : public RGBAImage {
     auto height() const -> int override;
 
     [[nodiscard]]
-    auto data() const -> uint8_t* override;
+    auto data() const -> const uint8_t* override;
 
     [[nodiscard]]
     auto asPPM() const -> std::string;
@@ -113,19 +106,9 @@ export struct Image : public RGBAImage {
 
     auto writeToFile( const std::string& path ) const -> void;
 
-    ~Image() {
-        //
-        delete[] _data;
-    };
+    ~Image() = default;
 
 private:
-    auto swap( Image& other ) noexcept -> void {
-        using std::swap;
-        swap( _width, other._width );
-        swap( _height, other._height );
-        swap( _data, other._data );
-    }
-
     auto readPpm( const std::string& path ) -> void;
     auto readTga( const std::string& path ) -> void;
 
@@ -136,13 +119,13 @@ protected:
     int _width{};
     int _height{};
 
-    uint8_t* _data{};
+    std::vector<uint8_t> _data{};
 };
 
 Image::Image( int32_t width, int32_t height, const Colori& dc )
     : _width{ width }
     , _height{ height } {
-    _data = new uint8_t[_width * _height * components()];
+    _data.resize( _width * _height * components() );
 
     // Fill with provided default color.
     for ( int j = 0; j < _width * _height; j++ ) {
@@ -167,20 +150,6 @@ Image::Image( const std::string& fname ) {
     }
 }
 
-Image::Image( const Image& other )
-    : _width{ other._width }
-    , _height{ other._height }
-    , _data{ new uint8_t[_width * _height * components()] } {
-    //
-    std::copy( other._data, other._data + _width * _height * components(), _data );
-}
-
-Image::Image( Image&& other ) noexcept {
-    _width = std::exchange( other._width, 0 );
-    _height = std::exchange( other._height, 0 );
-    _data = std::exchange( other._data, nullptr );
-}
-
 auto Image::width() const -> int {
     //
     return _width;
@@ -191,9 +160,9 @@ auto Image::height() const -> int {
     return _height;
 };
 
-auto Image::data() const -> uint8_t* {
+auto Image::data() const -> const uint8_t* {
     //
-    return _data;
+    return _data.data();
 };
 
 auto Image::asPPM() const -> std::string {
@@ -378,33 +347,27 @@ auto Image::readPpm( const std::string& path ) -> void {
     // Parse body, always expand to RGBA image data.
     const auto pixelCount = static_cast<size_t>( _width ) * static_cast<size_t>( _height );
 
-    _data = new uint8_t[pixelCount * components()];
+    _data.resize( pixelCount * components() );
 
-    try {
-        for ( size_t i = 0; i < pixelCount; ++i ) {
-            const auto r = nextValue();
-            const auto g = nextValue();
-            const auto b = nextValue();
+    for ( size_t i = 0; i < pixelCount; ++i ) {
+        const auto r = nextValue();
+        const auto g = nextValue();
+        const auto b = nextValue();
 
-            if ( !r || !g || !b ) {
-                throw std::runtime_error( std::format( "ppm file \"{}\" has truncated body", path ) );
-            }
-
-            if ( ( *r < 0 ) || ( *r > maxValue ) || ( *g < 0 ) || ( *g > maxValue ) || ( *b < 0 ) ||
-                 ( *b > maxValue ) ) {
-                throw std::runtime_error( std::format( "ppm file \"{}\" has out of range pixel value", path ) );
-            }
-
-            const auto base = i * components();
-
-            _data[base + 0] = static_cast<uint8_t>( *r );
-            _data[base + 1] = static_cast<uint8_t>( *g );
-            _data[base + 2] = static_cast<uint8_t>( *b );
-            _data[base + 3] = static_cast<uint8_t>( maxValue );
+        if ( !r || !g || !b ) {
+            throw std::runtime_error( std::format( "ppm file \"{}\" has truncated body", path ) );
         }
-    } catch ( std::runtime_error& e ) {
-        delete[] _data;
-        throw;
+
+        if ( ( *r < 0 ) || ( *r > maxValue ) || ( *g < 0 ) || ( *g > maxValue ) || ( *b < 0 ) || ( *b > maxValue ) ) {
+            throw std::runtime_error( std::format( "ppm file \"{}\" has out of range pixel value", path ) );
+        }
+
+        const auto base = i * components();
+
+        _data[base + 0] = static_cast<uint8_t>( *r );
+        _data[base + 1] = static_cast<uint8_t>( *g );
+        _data[base + 2] = static_cast<uint8_t>( *b );
+        _data[base + 3] = static_cast<uint8_t>( maxValue );
     }
 }
 
@@ -470,7 +433,7 @@ auto Image::readTga( const std::string& path ) -> void {
 
     // Always expand to RGBA image data, 24-bit files get alpha byte set
     // to 255 by the color array initializer above.
-    _data = new uint8_t[header.width * header.height * components()];
+    _data.resize( header.width * header.height * components() );
 
     auto getByte = [&fileStream, availableComponents]( uint8_t* c ) -> void {
         // availableComponents can be == 3 or 4. Hence we read 4 bytes in 4-bytes array

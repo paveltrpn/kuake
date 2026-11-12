@@ -166,7 +166,7 @@ auto QImage::expand( int32_t width, int32_t height, const std::byte* pixels, con
     const auto transparentIndex = std::numeric_limits<uint8_t>::max();
     const auto opaqueAlpha = std::numeric_limits<uint8_t>::max();
 
-    _data = new uint8_t[pixelCount * components()];
+    _data.resize( pixelCount * components() );
 
     for ( size_t i = 0; i < pixelCount; ++i ) {
         const auto index = static_cast<size_t>( pixels[i] );

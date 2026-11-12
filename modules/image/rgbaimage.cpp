@@ -18,7 +18,7 @@ struct RGBAImage {
     virtual auto height() const -> int = 0;
 
     [[nodiscard]]
-    virtual auto data() const -> uint8_t* = 0;
+    virtual auto data() const -> const uint8_t* = 0;
 
     [[nodiscard]]
     auto components() const -> int {
