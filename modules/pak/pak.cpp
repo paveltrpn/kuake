@@ -197,10 +197,9 @@ private:
 
 private:
     std::filesystem::path _path{};
+    std::ifstream _stream{};
 
     std::vector<PakEntry> _entries{};
-
-    std::ifstream _stream{};
 };
 
 }  // namespace tire
