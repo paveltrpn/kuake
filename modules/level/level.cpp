@@ -2,4 +2,13 @@ module;
 
 export module level : level;
 
-namespace tire {}
+import : bspheader;
+
+namespace tire {
+
+struct Level final {
+private:
+    DHeader _bspHeader{};
+};
+
+}  // namespace tire
