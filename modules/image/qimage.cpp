@@ -15,10 +15,16 @@ import : image;
 
 namespace tire {
 
+// Palette lump file size in bytes.
+constexpr int32_t kMaxPaletteLumpSize{ 768 };
+
+//
+using paletteLumpType = std::array<std::byte, kMaxPaletteLumpSize>;
+
 // Palette indices >= fullbrightStart ignore lighting (fullbright colors),
 // mirrors FULLBRIGHT_START in the reference. Reserved for future mdl skin
 // lighting work.
-export constexpr uint8_t fullbrightStart{ 224 };
+export constexpr uint8_t kFullbrightStart{ 224 };
 
 // ============================================================================
 // ======================= QImage =============================================
@@ -50,7 +56,7 @@ export struct QImage : public Image {
     //
     // Masked textures (Quake '{' prefixed ones) map palette index 255 to
     // transparent (alpha 0), all other indices expand to alpha 255.
-    QImage( std::vector<std::byte> data, const std::array<std::byte, 768>& palette, bool masked = false );
+    QImage( std::vector<std::byte> data, const paletteLumpType& palette, bool masked = false );
 
     // Construct from raw palette indices with explicit dimensions, the BSP
     // miptex level 0 and mdl skin format. Trailing bytes beyond width *
@@ -58,7 +64,7 @@ export struct QImage : public Image {
     //
     // Masked textures (Quake '{' prefixed ones) map palette index 255 to
     // transparent (alpha 0), all other indices expand to alpha 255.
-    QImage( int32_t width, int32_t height, std::vector<std::byte> pixels, const std::array<std::byte, 768>& palette,
+    QImage( int32_t width, int32_t height, std::vector<std::byte> pixels, const paletteLumpType& palette,
             bool masked = false );
 
     QImage( const QImage& other ) = default;
@@ -74,16 +80,16 @@ private:
     // ramp, entry i is (ramp[i], ramp[i], ramp[i]). Throws
     // std::runtime_error naming the failing index with expected and actual
     // values.
-    static auto checkPalette( const std::array<std::byte, 768>& palette ) -> void;
+    static auto checkPalette( const paletteLumpType& palette ) -> void;
 
     // Expand palette indices to RGBA image data, per pixel the index selects
     // an RGB triplet from the palette and alpha is set to 255, or to 0 for
     // index 255 on masked textures.
-    auto expand( int32_t width, int32_t height, const std::byte* pixels, const std::array<std::byte, 768>& palette,
-                 bool masked ) -> void;
+    auto expand( int32_t width, int32_t height, const std::byte* pixels, const paletteLumpType& palette, bool masked )
+        -> void;
 };
 
-QImage::QImage( std::vector<std::byte> data, const std::array<std::byte, 768>& palette, bool masked ) {
+QImage::QImage( std::vector<std::byte> data, const paletteLumpType& palette, bool masked ) {
     checkPalette( palette );
 
     constexpr size_t lmpHeaderSize{ 8 };
@@ -114,7 +120,7 @@ QImage::QImage( std::vector<std::byte> data, const std::array<std::byte, 768>& p
     expand( w, h, data.data() + lmpHeaderSize, palette, masked );
 }
 
-QImage::QImage( int32_t width, int32_t height, std::vector<std::byte> pixels, const std::array<std::byte, 768>& palette,
+QImage::QImage( int32_t width, int32_t height, std::vector<std::byte> pixels, const paletteLumpType& palette,
                 bool masked ) {
     checkPalette( palette );
 
@@ -132,11 +138,10 @@ QImage::QImage( int32_t width, int32_t height, std::vector<std::byte> pixels, co
     expand( width, height, pixels.data(), palette, masked );
 }
 
-auto QImage::checkPalette( const std::array<std::byte, 768>& palette ) -> void {
+auto QImage::checkPalette( const paletteLumpType& palette ) -> void {
     // Indices 0-15 must be the standard Quake gray ramp, entry i is
     // (ramp[i], ramp[i], ramp[i]).
-    const auto ramp = std::array<uint8_t, 16>{ 0,  15, 31,  47,  63,  75,  91,  107,
-                                               123, 139, 155, 171, 187, 203, 219, 235 };
+    const auto ramp = std::array<uint8_t, 16>{ 0, 15, 31, 47, 63, 75, 91, 107, 123, 139, 155, 171, 187, 203, 219, 235 };
 
     for ( size_t i = 0; i < 16; ++i ) {
         const auto expected = ramp[i];
@@ -152,7 +157,7 @@ auto QImage::checkPalette( const std::array<std::byte, 768>& palette ) -> void {
     }
 }
 
-auto QImage::expand( int32_t width, int32_t height, const std::byte* pixels, const std::array<std::byte, 768>& palette,
+auto QImage::expand( int32_t width, int32_t height, const std::byte* pixels, const paletteLumpType& palette,
                      bool masked ) -> void {
     _width = width;
     _height = height;
