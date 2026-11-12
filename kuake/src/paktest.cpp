@@ -125,7 +125,7 @@ private:
 
         auto bspData = _pak->read( *entry );
 
-        const auto level = Level{ std::move( bspData ) };
+        const auto level = tire::Level{ std::move( bspData ) };
 
         level.printHeader();
 
