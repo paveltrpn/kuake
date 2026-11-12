@@ -152,6 +152,7 @@ kuake_module(barewindow   DEPS log
                                 pak
                                 level
                                 mdl
+                                image
 )
 
 # =================================================

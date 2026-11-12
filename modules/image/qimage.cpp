@@ -39,10 +39,10 @@ export constexpr uint8_t fullbrightStart{ 224 };
 //    - Raw pixels with explicit dimensions: bare palette indices, the BSP
 // miptex level 0 and mdl skin format.
 //
-// Mandatory palette sanity check: indices 0-15 must be a gray ramp in steps
-// of 16, entry i must be (16 * i, 16 * i, 16 * i) from black at 0 up to
-// (240, 240, 240) at 15. Malformed palettes and malformed or truncated lumps
-// throw std::runtime_error.
+// Mandatory palette sanity check: indices 0-15 must be the standard Quake
+// gray ramp, entry i must be (ramp[i], ramp[i], ramp[i]) from black at 0 up
+// to (235, 235, 235) at 15. Malformed palettes and malformed or truncated
+// lumps throw std::runtime_error.
 export struct QImage : public Image {
     // Construct from a ".lmp" blob: 8-byte header holding two little-endian
     // int32 width and height values followed by exactly width * height
@@ -70,9 +70,10 @@ export struct QImage : public Image {
     ~QImage() = default;
 
 private:
-    // Palette sanity check: indices 0-15 must be a gray ramp in steps of 16,
-    // entry i must be (16 * i, 16 * i, 16 * i). Throws std::runtime_error
-    // naming the failing index with expected and actual values.
+    // Palette sanity check: indices 0-15 must be the standard Quake gray
+    // ramp, entry i is (ramp[i], ramp[i], ramp[i]). Throws
+    // std::runtime_error naming the failing index with expected and actual
+    // values.
     static auto checkPalette( const std::array<std::byte, 768>& palette ) -> void;
 
     // Expand palette indices to RGBA image data, per pixel the index selects
@@ -132,9 +133,13 @@ QImage::QImage( int32_t width, int32_t height, std::vector<std::byte> pixels, co
 }
 
 auto QImage::checkPalette( const std::array<std::byte, 768>& palette ) -> void {
-    // Indices 0-15 must be a gray ramp, entry i is (16 * i, 16 * i, 16 * i).
+    // Indices 0-15 must be the standard Quake gray ramp, entry i is
+    // (ramp[i], ramp[i], ramp[i]).
+    const auto ramp = std::array<uint8_t, 16>{ 0,  15, 31,  47,  63,  75,  91,  107,
+                                               123, 139, 155, 171, 187, 203, 219, 235 };
+
     for ( size_t i = 0; i < 16; ++i ) {
-        const auto expected = static_cast<uint8_t>( i * 16 );
+        const auto expected = ramp[i];
         const auto r = static_cast<uint8_t>( palette[i * 3 + 0] );
         const auto g = static_cast<uint8_t>( palette[i * 3 + 1] );
         const auto b = static_cast<uint8_t>( palette[i * 3 + 2] );
