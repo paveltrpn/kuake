@@ -31,7 +31,9 @@ Follow it and all will be ok.
   enclosed with equals signs line end enclosing equals signs line (do not use that pattern for nested classes), place empty line after preable.
 - Always use trailing return type syntax for functions and class methods only except for Q_INVOKABLE marked methods.
 
-- Do not use comment style with three slashes like `///`, use two slashes for single and multiline comments and classic C lang comments `/* ... */` for comments that provide JSDoc like documentation.
+- Do not use comment style with three slashes like `///` or classic C lang comments `/* ... */`, use two slashes for single and multiline comments.
+- Use classic C lang comments `/* ... */` for comments that provide JSDoc like documentation.
+
 - Use curly brace (unicorn) initialization style with assignment (`const auto foo = std::bar{}` for example).
 
 - Use `auto`, `const auto` (same with star or ref qualification) when appropriate. 
