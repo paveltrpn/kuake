@@ -42,6 +42,7 @@ export constexpr uint8_t kFullbrightStart{ 224 };
 //
 // - ".lmp" blob: 8-byte header holding two little-endian int32 width and
 // height values followed by width * height palette indices.
+//
 //    - Raw pixels with explicit dimensions: bare palette indices, the BSP
 // miptex level 0 and mdl skin format.
 //
@@ -80,7 +81,25 @@ private:
     // ramp, entry i is (ramp[i], ramp[i], ramp[i]). Throws
     // std::runtime_error naming the failing index with expected and actual
     // values.
-    static auto checkPalette( const paletteLumpType& palette ) -> void;
+    static auto checkPalette( const paletteLumpType& palette ) -> void {
+        // Indices 0-15 must be the standard Quake gray ramp, entry i is
+        // (ramp[i], ramp[i], ramp[i]).
+        const auto ramp =
+            std::array<uint8_t, 16>{ 0, 15, 31, 47, 63, 75, 91, 107, 123, 139, 155, 171, 187, 203, 219, 235 };
+
+        for ( size_t i = 0; i < 16; ++i ) {
+            const auto expected = ramp[i];
+            const auto r = static_cast<uint8_t>( palette[i * 3 + 0] );
+            const auto g = static_cast<uint8_t>( palette[i * 3 + 1] );
+            const auto b = static_cast<uint8_t>( palette[i * 3 + 2] );
+
+            if ( ( r != expected ) || ( g != expected ) || ( b != expected ) ) {
+                throw std::runtime_error(
+                    std::format( "qimage: bad palette, index {} must be ({}, {}, {}) but is ({}, {}, {})", i, expected,
+                                 expected, expected, r, g, b ) );
+            }
+        }
+    }
 
     // Expand palette indices to RGBA image data, per pixel the index selects
     // an RGB triplet from the palette and alpha is set to 255, or to 0 for
@@ -136,25 +155,6 @@ QImage::QImage( int32_t width, int32_t height, std::vector<std::byte> pixels, co
     }
 
     expand( width, height, pixels.data(), palette, masked );
-}
-
-auto QImage::checkPalette( const paletteLumpType& palette ) -> void {
-    // Indices 0-15 must be the standard Quake gray ramp, entry i is
-    // (ramp[i], ramp[i], ramp[i]).
-    const auto ramp = std::array<uint8_t, 16>{ 0, 15, 31, 47, 63, 75, 91, 107, 123, 139, 155, 171, 187, 203, 219, 235 };
-
-    for ( size_t i = 0; i < 16; ++i ) {
-        const auto expected = ramp[i];
-        const auto r = static_cast<uint8_t>( palette[i * 3 + 0] );
-        const auto g = static_cast<uint8_t>( palette[i * 3 + 1] );
-        const auto b = static_cast<uint8_t>( palette[i * 3 + 2] );
-
-        if ( ( r != expected ) || ( g != expected ) || ( b != expected ) ) {
-            throw std::runtime_error(
-                std::format( "qimage: bad palette, index {} must be ({}, {}, {}) but is ({}, {}, {})", i, expected,
-                             expected, expected, r, g, b ) );
-        }
-    }
 }
 
 auto QImage::expand( int32_t width, int32_t height, const std::byte* pixels, const paletteLumpType& palette,
