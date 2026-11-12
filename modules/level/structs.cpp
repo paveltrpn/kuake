@@ -1,63 +1,58 @@
+
 module;
+
+#include <cstdint>
 
 export module level : structs;
 
 namespace tire {
 
-struct DEntry  // A Directory entry
-{
-    long _offset;  // Offset to entry, in bytes, from start of file
-    long _size;    // Size of entry in file, in bytes
+export using scalar_type = float;  // Scalar value
+
+/* Directory entry */
+export struct DEntry {
+    int32_t _offset{};  // Offset to entry, in bytes, from start of file
+    int32_t _size{};    // Size of entry in file, in bytes
 };
 
-typedef struct  // The BSP file header
-{
-    long version;        // Model version, must be 0x17 (23).
-    dentry_t entities;   // List of Entities.
-    dentry_t planes;     // Map Planes.
-                         // numplanes = size/sizeof(plane_t)
-    dentry_t miptex;     // Wall Textures.
-    dentry_t vertices;   // Map Vertices.
-                         // numvertices = size/sizeof(vertex_t)
-    dentry_t visilist;   // Leaves Visibility lists.
-    dentry_t nodes;      // BSP Nodes.
-                         // numnodes = size/sizeof(node_t)
-    dentry_t texinfo;    // Texture Info for faces.
-                         // numtexinfo = size/sizeof(texinfo_t)
-    dentry_t faces;      // Faces of each surface.
-                         // numfaces = size/sizeof(face_t)
-    dentry_t lightmaps;  // Wall Light Maps.
-    dentry_t clipnodes;  // clip nodes, for Models.
-                         // numclips = size/sizeof(clipnode_t)
-    dentry_t leaves;     // BSP Leaves.
-                         // numlaves = size/sizeof(leaf_t)
-    dentry_t lface;      // List of Faces.
-    dentry_t edges;      // Edges of faces.
-                         // numedges = Size/sizeof(edge_t)
-    dentry_t ledges;     // List of Edges.
-    dentry_t models;     // List of Models.
-                         // nummodels = Size/sizeof(model_t)
-} dheader_t;
+/* BSP file header */
+export struct DHeader {
+    int32_t _version{};  // Model version, must be 0x17 (23)
 
-using scalar_type = float;  // Scalar value,
+    DEntry _entities{};   // List of Entities
+    DEntry _planes{};     // Map Planes. numplanes = size/sizeof(Plane)
+    DEntry _miptex{};     // Wall Textures
+    DEntry _vertices{};   // Map Vertices. numvertices = size/sizeof(Vertex)
+    DEntry _visilist{};   // Leaves Visibility lists
+    DEntry _nodes{};      // BSP Nodes. numnodes = size/sizeof(Node)
+    DEntry _texinfo{};    // Texture Info for faces. numtexinfo = size/sizeof(TexInfo)
+    DEntry _faces{};      // Faces of each surface. numfaces = size/sizeof(Face)
+    DEntry _lightmaps{};  // Wall Light Maps
+    DEntry _clipnodes{};  // Clip nodes, for Models. numclips = size/sizeof(ClipNode)
+    DEntry _leaves{};     // BSP Leaves. numleaves = size/sizeof(Leaf)
+    DEntry _lface{};      // List of Faces
+    DEntry _edges{};      // Edges of faces. numedges = size/sizeof(Edge)
+    DEntry _ledges{};     // List of Edges
+    DEntry _models{};     // List of Models. nummodels = size/sizeof(Model)
+};
 
-typedef struct  // Vector or Position
-{
-    scalar_t x;  // horizontal
-    scalar_t y;  // horizontal
-    scalar_t z;  // vertical
-} vec3_t;
+/* Vector or position */
+export struct Vec3 {
+    scalar_type _x{};  // horizontal
+    scalar_type _y{};  // horizontal
+    scalar_type _z{};  // vertical
+};
 
-typedef struct  // Bounding Box, Float values
-{
-    vec3_t min;  // minimum values of X,Y,Z
-    vec3_t max;  // maximum values of X,Y,Z
-} boundbox_t;
+/* Bounding box, float values */
+export struct BoundBox {
+    Vec3 _min{};  // minimum values of X,Y,Z
+    Vec3 _max{};  // maximum values of X,Y,Z
+};
 
-typedef struct  // Bounding Box, Short values
-{
-    short min;  // minimum values of X,Y,Z
-    short max;  // maximum values of X,Y,Z
-} bboxshort_t;
+/* Bounding box, short values */
+export struct BoundBoxShort {
+    int16_t _min{};  // minimum values of X,Y,Z
+    int16_t _max{};  // maximum values of X,Y,Z
+};
 
 }  // namespace tire

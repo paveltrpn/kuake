@@ -1,7 +1,8 @@
-# COMMANDMENTS
+## COMMANDMENTS
 
 Follow it and all will be ok.
 
+### Code style and conventions
 - Each commitment must make sense.
 
 - Never build the project: do not run `ninja`, `cmake --build`, `make`, or any other build command.
@@ -27,7 +28,7 @@ Follow it and all will be ok.
   enclosed with equals signs line end enclosing equals signs line (do not use that pattern for nested classes), place empty line after preable.
 - Always use trailing return type syntax for functions and class methods only except for Q_INVOKABLE marked methods.
 
-- Do not use comment style with three slashes like "///", use two slashes or classic C lang comments "/* ... */"
+- Do not use comment style with three slashes like `///`, use two slashes for single and multiline comments and classic C lang comments `/* ... */` for comments that provide JSDoc like documentation.
 - Use curly brace (unicorn) initialization style with assignment (`const auto foo = std::bar{}` for example).
 
 - Use `auto`, `const auto` (same with star or ref qualification) when appropriate. 
@@ -39,7 +40,8 @@ Follow it and all will be ok.
 - Never use private, protected or virtual inheritance.
 - Never use multiple inheritance, except inharitance only from multiple pure virtual bases (interfaces).
 
-- Prefer `#pragma once` guard over ifdefs.
+- This is a c++20 models based project.
+- If cpp + header source par needed prefer `#pragma once` guard over ifdefs.
 
 - Do not touch `NOTE` and `TODO` that the one leaves across codebase.
 - Do not use ancient c++ patterns like private constructors or something, use latest c++ fetures, final classes, defalted and deleted speacial members and other.
@@ -65,3 +67,18 @@ Follow it and all will be ok.
 
 - Do not use namespace level function calls like static_assert.
 - Do not use std namespace prefix on simple types (like cstdint).
+
+### Project specefic
+- This project is implementing a quake 1 like engine about.  
+  
+- Data types conventions:  
+char     = 8 bit signed integer  
+u_char   = 8 bit unsigned integer (BYTE)  
+short    = 16 bit signed integer  
+u_short  = 16 bit unsigned integer (WORD)  
+long     = 32 bit signed integer  
+u_long   = 32 bit unsigned integer (DWORD)  
+float    = 32 bit single precision real (floating point)  
+  
+- Use cstdint types with explicetely defined size insetad of plain c-types.
+- For struct definitions (POD like types) use same convention as for calss nameing - PascalCase (if first letter is self meaning or name start from abbriviation then all this letters must be capital - i.e. `MDLLoader` for example)
