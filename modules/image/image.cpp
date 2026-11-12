@@ -14,11 +14,9 @@ import log;
 
 namespace tire {
 
-export enum class IMAGE_DEPTH {
-    //
-    RGB = 24,
-    RGBA = 32,
-};
+// ============================================================================
+// ======================= Image ==============================================
+// ============================================================================
 
 export struct Image {
     Image() = default;
@@ -46,31 +44,21 @@ export struct Image {
     [[nodiscard]] auto asPPM() const -> std::string;
 
     /**
-     * @brief Base class exports as simple PPM format encoded
-     * as base64 string.
+     * @brief Exports image as simple PPM format file.
      */
-    [[nodiscard]] virtual auto asBase64() const -> std::string;
+    auto writeToFile( const std::string& path ) const -> void;
 
-    /**
-     * @brief Base class exports as simple PPM format.
-     */
-    virtual auto writeToFile( const std::string& path ) const -> void;
-
-    virtual ~Image();
+    ~Image();
 
 private:
     auto swap( Image& other ) noexcept -> void {
         using std::swap;
-        swap( _bpp, other._bpp );
-        swap( _components, other._components );
         swap( _width, other._width );
         swap( _height, other._height );
         swap( _data, other._data );
     }
 
 protected:
-    int _bpp{};
-    int _components{};
     int _width{};
     int _height{};
 
@@ -78,39 +66,29 @@ protected:
 };
 
 Image::Image( int32_t width, int32_t height, const Colori& dc )
-    : _height{ height }
-    , _width{ width } {
-    _bpp = static_cast<decltype( _bpp )>( IMAGE_DEPTH::RGBA );
-
-    const auto components = _bpp / 8;
-
-    _data = new uint8_t[_width * _height * components];
-
-    // Zeroed canvas color.
-    // std::fill( data_, data_ + width_ * height_ * components, 0 );
+    : _width{ width }
+    , _height{ height } {
+    _data = new uint8_t[_width * _height * components()];
 
     // Fill with provided default color.
     for ( int j = 0; j < _width * _height; j++ ) {
-        size_t base = j * components;
-        _data[base + 0] = 0;  //dc.r();
-        _data[base + 1] = 0;  //dc.g();
-        _data[base + 2] = 0;  //dc.b();
+        size_t base = j * components();
+        _data[base + 0] = dc.r();
+        _data[base + 1] = dc.g();
+        _data[base + 2] = dc.b();
+        _data[base + 3] = dc.a();
     }
 };
 
 Image::Image( const Image& other )
-    : _bpp{ other._bpp }
-    , _components{ _bpp / 8 }
-    , _width{ other._width }
+    : _width{ other._width }
     , _height{ other._height }
-    , _data{ new uint8_t[_width * _height * _components] } {
+    , _data{ new uint8_t[_width * _height * components()] } {
     //
-    std::copy( other._data, other._data + _width * _height * _components, _data );
+    std::copy( other._data, other._data + _width * _height * components(), _data );
 }
 
 Image::Image( Image&& other ) noexcept {
-    _bpp = std::exchange( other._bpp, 0 );
-    _components = std::exchange( other._components, 0 );
     _width = std::exchange( other._width, 0 );
     _height = std::exchange( other._height, 0 );
     _data = std::exchange( other._data, nullptr );
@@ -123,12 +101,12 @@ Image::~Image() {
 
 auto Image::bpp() const -> int {
     //
-    return _bpp;
+    return 32;
 };
 
 auto Image::components() const -> int {
     //
-    return _components;
+    return 4;
 };
 
 auto Image::width() const -> int {
@@ -148,14 +126,13 @@ auto Image::data() const -> uint8_t* {
 
 auto Image::asPPM() const -> std::string {
     auto stream = std::stringstream{};
-    const auto components = _bpp / 8;
 
     // Write header.
     stream << "P3\n" << _width << ' ' << _height << "\n255\n";
 
     // Write body.
     for ( int j = 0; j < _width * _height; j++ ) {
-        size_t base = j * components;
+        size_t base = j * components();
         const auto ir = static_cast<int>( _data[base + 0] );
         const auto ig = static_cast<int>( _data[base + 1] );
         const auto ib = static_cast<int>( _data[base + 2] );
@@ -166,11 +143,6 @@ auto Image::asPPM() const -> std::string {
     stream.flush();
 
     return stream.str();
-}
-
-auto Image::asBase64() const -> std::string {
-    //
-    return {};
 }
 
 auto Image::writeToFile( const std::string& path ) const -> void {

@@ -62,11 +62,12 @@ export struct STGAHeader {
     uint8_t descriptor;
 };
 
+// ============================================================================
+// ======================= Tga ================================================
+// ============================================================================
+
 export struct Tga final : Image {
     Tga( std::string_view fname );
-
-private:
-    STGAHeader _header{};
 };
 
 Tga::Tga( std::string_view fname ) {
@@ -83,47 +84,47 @@ Tga::Tga( std::string_view fname ) {
     }
 
     // Read header.
-    std::array<std::byte, TGA_HEADER_SIZE> header{};
-    _fileStream.read( reinterpret_cast<char *>( &header ), TGA_HEADER_SIZE );
-    _header.identsize = static_cast<uint8_t>( header[0] );
-    _header.colorMapType = static_cast<uint8_t>( header[1] );
-    _header.imageType = static_cast<uint8_t>( header[2] );
-    _header.colorMapStart = static_cast<uint8_t>( header[3] ) + static_cast<uint16_t>( header[4] ) * 256;
-    _header.colorMapLength = static_cast<uint8_t>( header[5] ) + static_cast<uint16_t>( header[6] ) * 256;
-    _header.colorMapBits = static_cast<uint8_t>( header[7] );
-    _header.xstart = static_cast<uint8_t>( header[8] ) + static_cast<uint16_t>( header[9] ) * 256;
-    _header.ystart = static_cast<uint8_t>( header[10] ) + static_cast<uint16_t>( header[11] ) * 256;
-    _header.width = static_cast<uint8_t>( header[12] ) + static_cast<uint16_t>( header[13] ) * 256;
-    _header.height = static_cast<uint8_t>( header[14] ) + static_cast<uint16_t>( header[15] ) * 256;
-    _header.bits = static_cast<uint8_t>( header[16] );
-    _header.descriptor = static_cast<uint8_t>( header[17] );
+    STGAHeader header{};
+    std::array<std::byte, TGA_HEADER_SIZE> headerRaw{};
+    _fileStream.read( reinterpret_cast<char *>( &headerRaw ), TGA_HEADER_SIZE );
+    header.identsize = static_cast<uint8_t>( headerRaw[0] );
+    header.colorMapType = static_cast<uint8_t>( headerRaw[1] );
+    header.imageType = static_cast<uint8_t>( headerRaw[2] );
+    header.colorMapStart = static_cast<uint8_t>( headerRaw[3] ) + static_cast<uint16_t>( headerRaw[4] ) * 256;
+    header.colorMapLength = static_cast<uint8_t>( headerRaw[5] ) + static_cast<uint16_t>( headerRaw[6] ) * 256;
+    header.colorMapBits = static_cast<uint8_t>( headerRaw[7] );
+    header.xstart = static_cast<uint8_t>( headerRaw[8] ) + static_cast<uint16_t>( headerRaw[9] ) * 256;
+    header.ystart = static_cast<uint8_t>( headerRaw[10] ) + static_cast<uint16_t>( headerRaw[11] ) * 256;
+    header.width = static_cast<uint8_t>( headerRaw[12] ) + static_cast<uint16_t>( headerRaw[13] ) * 256;
+    header.height = static_cast<uint8_t>( headerRaw[14] ) + static_cast<uint16_t>( headerRaw[15] ) * 256;
+    header.bits = static_cast<uint8_t>( headerRaw[16] );
+    header.descriptor = static_cast<uint8_t>( headerRaw[17] );
 
-    if ( ( _header.bits != 24 ) && ( _header.bits != 32 ) ) {
+    if ( ( header.bits != 24 ) && ( header.bits != 32 ) ) {
         throw std::runtime_error(
-            std::format( "error read tga file it must be RGB or RGBA but have {} bpp!", _header.bits ) );
+            std::format( "error read tga file it must be RGB or RGBA but have {} bpp!", header.bits ) );
     }
 
-    if ( _header.imageType == TGA_IMGTYPE_BW_FLAG ) {
-        log::info()( "note that tga image is grayscale!" );
+    // Only uncompressed or RLE compressed truecolor images are supported,
+    // colormap and grayscale images are rejected.
+    if ( ( header.imageType != static_cast<decltype( header.imageType )>( TgaCompress::NONE ) )
+         && ( header.imageType != static_cast<decltype( header.imageType )>( TgaCompress::RLE ) ) ) {
+        throw std::runtime_error( std::format(
+            "tga file \"{}\" has unsupported image type {}, must be uncompressed or RLE truecolor",
+            std::string{ fname },
+            header.imageType ) );
     }
 
     // Read file body.
-    _width = _header.width;
-    _height = _header.height;
+    _width = header.width;
+    _height = header.height;
 
     // Actual image format.
-    const auto availableComponents = _header.bits / 8;
+    const auto availableComponents = header.bits / 8;
 
-    // Always expand RGB to RGBA image.
-    if ( _header.bits == 24 ) {
-        _bpp = _header.bits + 8;
-    } else {
-        _bpp = _header.bits;
-    }
-
-    _components = _bpp / 8;
-
-    _data = new uint8_t[_header.width * _header.height * _components];
+    // Always expand to RGBA image data, 24-bit files get alpha byte set
+    // to 255 by the color array initializer above.
+    _data = new uint8_t[header.width * header.height * components()];
 
     auto getByte = [&_fileStream, availableComponents]( uint8_t *c ) {
         // availableComponents can be == 3 or 4. Hence we read 4 bytes in 4-bytes array
@@ -134,23 +135,23 @@ Tga::Tga( std::string_view fname ) {
     auto setByte = [this]( size_t i, uint8_t c[4] ) {
         // TGA store pixel as BGRA, write it to decompressed
         // array as RGBA.
-        _data[i * _components + 0] = c[2];
-        _data[i * _components + 1] = c[1];
-        _data[i * _components + 2] = c[0];
-        _data[i * _components + 3] = c[3];
+        _data[i * components() + 0] = c[2];
+        _data[i * components() + 1] = c[1];
+        _data[i * components() + 2] = c[0];
+        _data[i * components() + 3] = c[3];
     };
 
     // Read TGA as non compressed data.
-    if ( _header.imageType == static_cast<decltype( _header.imageType )>( TgaCompress::NONE ) ) {
-        for ( i = 0; i < _header.width * _header.height; i++ ) {
+    if ( header.imageType == static_cast<decltype( header.imageType )>( TgaCompress::NONE ) ) {
+        for ( i = 0; i < header.width * header.height; i++ ) {
             getByte( color );
             setByte( i, color );
         }
     }
 
     // Read RLE compressed TGA.
-    if ( _header.imageType == static_cast<decltype( _header.imageType )>( TgaCompress::RLE ) ) {
-        for ( i = 0; i < _header.width * _header.height; ) {
+    if ( header.imageType == static_cast<decltype( header.imageType )>( TgaCompress::RLE ) ) {
+        for ( i = 0; i < header.width * header.height; ) {
             _fileStream.read( reinterpret_cast<char *>( &blockInfo ), 1 );
 
             isPacked = blockInfo & 128;
