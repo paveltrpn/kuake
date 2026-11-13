@@ -16,6 +16,10 @@ using namespace algebra;
 // ============================================================================
 
 export struct UiComponentBase {
+protected:
+    static constexpr int VERTICIES_PER_QUAD{ 6 };
+
+public:
     using value_type = float;
     using vector2_type = vector2<value_type>;
     using vector3_type = vector3<value_type>;
@@ -31,13 +35,17 @@ export struct UiComponentBase {
 
     virtual ~UiComponentBase() = default;
 
-    [[nodiscard]] virtual auto lettersCount() const -> size_t = 0;
+    [[nodiscard]]
+    virtual auto lettersCount() const -> size_t = 0;
 
-    [[nodiscard]] virtual auto verteciesData() const -> const vector3_type* = 0;
+    [[nodiscard]]
+    virtual auto verteciesData() const -> const vector3_type* = 0;
 
-    [[nodiscard]] virtual auto texcrdsData() const -> const vector2_type* = 0;
+    [[nodiscard]]
+    virtual auto texcrdsData() const -> const vector2_type* = 0;
 
-    [[nodiscard]] virtual auto clrsData() const -> const vector4_type* = 0;
+    [[nodiscard]]
+    virtual auto clrsData() const -> const vector4_type* = 0;
 
     auto setColor( const Colorf& value ) -> void {
         //
@@ -73,9 +81,6 @@ protected:
     float _posY{ 0.0f };
 
     Colorf _color{};
-
-private:
-    static constexpr int VERTICIES_PER_QUAD{ 6 };
 };
 
 }  // namespace tire

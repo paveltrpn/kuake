@@ -5,12 +5,6 @@ module;
 #include <cstdint>
 #include <string>
 
-#define VERTICIES_PER_QUAD 6
-#define MAX_LETTERS_COUNT 64
-#define GLYPH_WIDTH 0.5f
-#define GLYPH_HEIGHT 1.6f
-#define GLYPH_GAP 0.0f
-
 export module ui : label;
 
 import image;
@@ -26,6 +20,13 @@ using namespace algebra;
 // ============================================================================
 
 export struct Label final : UiComponentBase {
+private:
+    static constexpr int MAX_LETTERS_COUNT{ 64 };
+    static constexpr float GLYPH_WIDTH{ 0.5f };
+    static constexpr float GLYPH_HEIGHT{ 1.6f };
+    static constexpr float GLYPH_GAP{ 0.0f };
+
+public:
     Label() = default;
 
     Label( const Label& other ) = default;
@@ -115,19 +116,29 @@ export struct Label final : UiComponentBase {
         }
     }
 
-    [[nodiscard]] auto lettersCount() const -> size_t override {
+    [[nodiscard]]
+    auto lettersCount() const -> size_t override {
         //
         return _lettersCount;
     }
 
-    [[nodiscard]] auto verteciesData() const -> const vector3_type* override {
+    [[nodiscard]]
+    auto verteciesData() const -> const vector3_type* override {
         //
         return _letterQuadsVertecies.data();
     }
 
-    [[nodiscard]] auto texcrdsData() const -> const vector2_type* override { return _letterQuadsTexcrds.data(); }
+    [[nodiscard]]
+    auto texcrdsData() const -> const vector2_type* override {
+        //
+        return _letterQuadsTexcrds.data();
+    }
 
-    [[nodiscard]] auto clrsData() const -> const vector4_type* override { return _letterQuadsColors.data(); }
+    [[nodiscard]]
+    auto clrsData() const -> const vector4_type* override {
+        //
+        return _letterQuadsColors.data();
+    }
 
 private:
     std::array<vector3_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _letterQuadsVertecies{};

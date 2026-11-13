@@ -3,9 +3,6 @@ module;
 #include <array>
 #include <cstddef>
 
-#define VERTICIES_PER_QUAD 6
-#define JUST_SINGLE_QUAD 1
-
 export module ui : billboard;
 
 import image;
@@ -21,6 +18,10 @@ using namespace algebra;
 // ============================================================================
 
 export struct Billboard final : UiComponentBase {
+private:
+    static constexpr int MAX_LETTERS_COUNT{ 64 };
+
+public:
     Billboard() = default;
 
     Billboard( const Billboard& other ) = default;
@@ -76,24 +77,34 @@ export struct Billboard final : UiComponentBase {
         _quadsColors[5] = color;
     }
 
-    [[nodiscard]] auto lettersCount() const -> size_t override {
+    [[nodiscard]]
+    auto lettersCount() const -> size_t override {
         //
-        return JUST_SINGLE_QUAD;
+        return MAX_LETTERS_COUNT;
     }
 
-    [[nodiscard]] auto verteciesData() const -> const vector3_type* override {
+    [[nodiscard]]
+    auto verteciesData() const -> const vector3_type* override {
         //
         return _quadVerticies.data();
     }
 
-    [[nodiscard]] auto texcrdsData() const -> const vector2_type* override { return _quadTexcrds.data(); }
+    [[nodiscard]]
+    auto texcrdsData() const -> const vector2_type* override {
+        //
+        return _quadTexcrds.data();
+    }
 
-    [[nodiscard]] auto clrsData() const -> const vector4_type* override { return _quadsColors.data(); }
+    [[nodiscard]]
+    auto clrsData() const -> const vector4_type* override {
+        //
+        return _quadsColors.data();
+    }
 
 private:
-    std::array<vector3_type, JUST_SINGLE_QUAD * VERTICIES_PER_QUAD> _quadVerticies{};
-    std::array<vector2_type, JUST_SINGLE_QUAD * VERTICIES_PER_QUAD> _quadTexcrds{};
-    std::array<vector4_type, JUST_SINGLE_QUAD * VERTICIES_PER_QUAD> _quadsColors{};
+    std::array<vector3_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _quadVerticies{};
+    std::array<vector2_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _quadTexcrds{};
+    std::array<vector4_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _quadsColors{};
 
     float _z{ 0.0f };
 

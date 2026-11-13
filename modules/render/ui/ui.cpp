@@ -82,6 +82,12 @@ private:
 private:
     std::shared_ptr<PipelineUi> _pipeline{};
 
+    // One geometry buffer set per frame in flight, indexed by frameId.
+    // UI geometry is rebuilt each frame: the CPU writes staging data and
+    // records copies while the GPU may still execute commands from previous
+    // frames. Per-frame buffers keep each recorded frame's vertex data and
+    // its baked-in vertex count valid until the frame slot is reused,
+    // avoiding CPU/GPU data races without extra synchronization.
     std::vector<UiGeometryBuffer> _labelBuffers{};
     std::vector<UiGeometryBuffer> _billboardBuffers{};
 
