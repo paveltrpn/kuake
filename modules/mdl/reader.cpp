@@ -27,7 +27,7 @@ namespace tire {
 // same as the reference LittleLong(x) TODO.
 struct MdlReader final {
 public:
-    MdlReader( const std::byte* data, size_t size );
+    MdlReader( const std::vector<std::byte>& data );
 
     MdlReader( const MdlReader& other ) = delete;
     MdlReader( MdlReader&& other ) = delete;
@@ -49,21 +49,19 @@ public:
 private:
     auto require( size_t count, std::string_view section ) const -> void;
 
-    const std::byte* _data{};
-    size_t _size{};
+    const std::vector<std::byte>& _data;
     size_t _offset{};
 };
 
-MdlReader::MdlReader( const std::byte* data, size_t size )
+MdlReader::MdlReader( const std::vector<std::byte>& data )
     : _data{ data }
-    , _size{ size }
     , _offset{} {
 }
 
 auto MdlReader::require( size_t count, std::string_view section ) const -> void {
-    if ( ( _offset + count ) > _size ) {
+    if ( ( _offset + count ) > _data.size() ) {
         throw std::runtime_error( std::format( "mdl: truncated {}: {} bytes needed at offset {}, {} available", section,
-                                               count, _offset, _size - _offset ) );
+                                               count, _offset, _data.size() - _offset ) );
     }
 }
 
@@ -72,7 +70,7 @@ auto MdlReader::readInt32( std::string_view section ) -> int32_t {
 
     auto value{ int32_t{} };
 
-    std::memcpy( &value, _data + _offset, sizeof( value ) );
+    std::memcpy( &value, _data.data() + _offset, sizeof( value ) );
 
     _offset += sizeof( value );
 
@@ -84,7 +82,7 @@ auto MdlReader::readFloat( std::string_view section ) -> float {
 
     auto value{ float{} };
 
-    std::memcpy( &value, _data + _offset, sizeof( value ) );
+    std::memcpy( &value, _data.data() + _offset, sizeof( value ) );
 
     _offset += sizeof( value );
 
@@ -97,7 +95,7 @@ auto MdlReader::readBytes( size_t count, std::string_view section ) -> std::vect
     auto bytes{ std::vector<std::byte>( count ) };
 
     if ( count > 0 ) {
-        std::memcpy( bytes.data(), _data + _offset, count );
+        std::memcpy( bytes.data(), _data.data() + _offset, count );
     }
 
     _offset += count;
@@ -110,7 +108,7 @@ auto MdlReader::readVertex( std::string_view section ) -> MdlVertex {
 
     auto vertex{ MdlVertex{} };
 
-    std::memcpy( &vertex, _data + _offset, sizeof( vertex ) );
+    std::memcpy( &vertex, _data.data() + _offset, sizeof( vertex ) );
 
     _offset += sizeof( vertex );
 
@@ -122,7 +120,7 @@ auto MdlReader::readName( std::string_view section ) -> std::array<char, mdlName
 
     auto name{ std::array<char, mdlNameSize>{} };
 
-    std::memcpy( name.data(), _data + _offset, mdlNameSize );
+    std::memcpy( name.data(), _data.data() + _offset, mdlNameSize );
 
     _offset += mdlNameSize;
 
