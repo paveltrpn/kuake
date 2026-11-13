@@ -31,14 +31,18 @@ private:
     static constexpr int VERTICIES_PER_QUAD{ 6 };
 
 public:
-    explicit UiGeometryBuffer( size_t quadsCount );
+    explicit UiGeometryBuffer( size_t quadsCount )
+        : _quadsCapacity{ quadsCount }
+        , _vBuf{ BufferObject{ quadsCount * VERTICIES_PER_QUAD * 3 * sizeof( float ) } }
+        , _tBuf{ BufferObject{ quadsCount * VERTICIES_PER_QUAD * 2 * sizeof( float ) } }
+        , _cBuf{ BufferObject{ quadsCount * VERTICIES_PER_QUAD * 4 * sizeof( float ) } } {
+        //
+    }
 
     UiGeometryBuffer( const UiGeometryBuffer& other ) = delete;
-
     UiGeometryBuffer( UiGeometryBuffer&& other ) = default;
 
     auto operator=( const UiGeometryBuffer& other ) -> UiGeometryBuffer& = delete;
-
     auto operator=( UiGeometryBuffer&& other ) -> UiGeometryBuffer& = default;
 
     ~UiGeometryBuffer() = default;
@@ -122,12 +126,5 @@ private:
     BufferObject _tBuf;
     BufferObject _cBuf;
 };
-
-UiGeometryBuffer::UiGeometryBuffer( size_t quadsCount )
-    : _quadsCapacity{ quadsCount }
-    , _vBuf{ BufferObject{ quadsCount * VERTICIES_PER_QUAD * 3 * sizeof( float ) } }
-    , _tBuf{ BufferObject{ quadsCount * VERTICIES_PER_QUAD * 2 * sizeof( float ) } }
-    , _cBuf{ BufferObject{ quadsCount * VERTICIES_PER_QUAD * 4 * sizeof( float ) } } {
-}
 
 }  // namespace tire
