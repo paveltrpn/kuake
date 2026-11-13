@@ -150,7 +150,7 @@ private:
     std::vector<QuadDrawBuffer> _labelBuffers{};
     std::vector<QuadDrawBuffer> _billboardBuffers{};
 
-    std::shared_ptr<tire::TextureImage> _testImage;
+    std::shared_ptr<tire::TextureImage> _fontImage;
     VkSampler _fontSampler{};
     VkDescriptorSet _fontDescSet{};
 };
@@ -171,7 +171,7 @@ UiVK::UiVK() {
     const auto fontFile = Config::instance().get<std::string>( "ui_font" );
 
     try {
-        _testImage = std::make_shared<TextureImage>( basePath + "/assets/fonts/" + fontFile );
+        _fontImage = std::make_shared<TextureImage>( basePath + "/assets/fonts/" + fontFile );
     } catch ( std::exception& e ) {
         log::fatal()( "font image {}", e.what() );
     }
@@ -207,7 +207,7 @@ auto UiVK::draw( const VkCommandBuffer cb, uint32_t frameId ) -> void {
 
     // =================================================================================
 
-    // Pass viewport size.
+    // Pass viewport size. vec4 - aka "view".
     const auto v = std::array<float, 4>{ 48, 48, 48, 48 };
     vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof( float ) * 4, &v );
 
@@ -217,12 +217,12 @@ auto UiVK::draw( const VkCommandBuffer cb, uint32_t frameId ) -> void {
         vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_FRAGMENT_BIT, sizeof( float ) * 4,
                             sizeof( uint32_t ) * 4, &f );
 
-        auto vbo = _billboardBuffers[frameId]._vBuf.deviceBuffer();
-        auto tbo = _billboardBuffers[frameId]._tBuf.deviceBuffer();
-        auto cbo = _billboardBuffers[frameId]._cBuf.deviceBuffer();
+        const auto vbo = _billboardBuffers[frameId]._vBuf.deviceBuffer();
+        const auto tbo = _billboardBuffers[frameId]._tBuf.deviceBuffer();
+        const auto cbo = _billboardBuffers[frameId]._cBuf.deviceBuffer();
 
-        std::array<VkBuffer, 3> vertexBuffers = { vbo, tbo, cbo };
-        std::array<VkDeviceSize, 3> offsets = { 0, 0, 0 };
+        const auto vertexBuffers = std::array<VkBuffer, 3>{ vbo, tbo, cbo };
+        const auto offsets = std::array<VkDeviceSize, 3>{ 0, 0, 0 };
 
         vkCmdBindVertexBuffers( cb, 0, vertexBuffers.size(), vertexBuffers.data(), offsets.data() );
 
@@ -239,8 +239,8 @@ auto UiVK::draw( const VkCommandBuffer cb, uint32_t frameId ) -> void {
         auto tbo = _labelBuffers[frameId]._tBuf.deviceBuffer();
         auto cbo = _labelBuffers[frameId]._cBuf.deviceBuffer();
 
-        std::array<VkBuffer, 3> vertexBuffers = { vbo, tbo, cbo };
-        std::array<VkDeviceSize, 3> offsets = { 0, 0, 0 };
+        const auto vertexBuffers = std::array<VkBuffer, 3>{ vbo, tbo, cbo };
+        const auto offsets = std::array<VkDeviceSize, 3>{ 0, 0, 0 };
 
         vkCmdBindVertexBuffers( cb, 0, vertexBuffers.size(), vertexBuffers.data(), offsets.data() );
 
@@ -279,11 +279,11 @@ auto UiVK::initDescriptorSets() -> void {
     const auto textureImageDescInfo = VkDescriptorImageInfo{
         //
         .sampler = _fontSampler,
-        .imageView = _testImage->view(),
+        .imageView = _fontImage->view(),
         .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
     };
 
-    VkWriteDescriptorSet textureWrite = {
+    const auto textureWrite = VkWriteDescriptorSet{
         //
         .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
         .pNext = nullptr,

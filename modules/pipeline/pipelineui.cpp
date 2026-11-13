@@ -21,7 +21,7 @@ export struct PipelineUi final : Pipeline {
     PipelineUi() = default;
 
     ~PipelineUi() override {
-        vkDestroyDescriptorSetLayout( Context::instance().device(), textureDescSetLayout_, nullptr );
+        vkDestroyDescriptorSetLayout( Context::instance().device(), _textureDescSetLayout, nullptr );
     }
 
     auto buildPipeline( const Program& program ) -> void override {
@@ -264,9 +264,9 @@ export struct PipelineUi final : Pipeline {
         };
 
         vkCreateDescriptorSetLayout( Context::instance().device(), &textureDescSetCreateInfo, nullptr,
-                                     &textureDescSetLayout_ );
+                                     &_textureDescSetLayout );
 
-        std::array<VkDescriptorSetLayout, 1> descSetLayouts{ textureDescSetLayout_ };
+        std::array<VkDescriptorSetLayout, 1> descSetLayouts{ _textureDescSetLayout };
 
         // Setup push constants.
 
@@ -338,11 +338,11 @@ export struct PipelineUi final : Pipeline {
 
     [[nodiscard]] auto pipelineSescSetsLayout() const -> std::array<VkDescriptorSetLayout, 1> {
         //
-        return { textureDescSetLayout_ };
+        return { _textureDescSetLayout };
     }
 
 private:
-    VkDescriptorSetLayout textureDescSetLayout_{};
+    VkDescriptorSetLayout _textureDescSetLayout{};
 };
 
 }  // namespace tire
