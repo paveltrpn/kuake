@@ -64,7 +64,7 @@ public:
             throw std::runtime_error( "mdl: model has no frames" );
         }
 
-        auto reader{ MdlReader{ mdlData } };
+        auto reader{ MdlReader{ std::move( mdlData ) } };
 
         reader.skip( sizeof( MdlHeader ), "header" );
 

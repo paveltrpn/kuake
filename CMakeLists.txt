@@ -134,7 +134,9 @@ kuake_module(render       DEPS log
 )
 
 kuake_module(pak)
-kuake_module(mdl)
+kuake_module(mdl          DEPS log
+                                context
+)
 kuake_module(level)
 
 kuake_module(barewindow   DEPS log

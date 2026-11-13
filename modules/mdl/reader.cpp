@@ -27,7 +27,7 @@ namespace tire {
 // same as the reference LittleLong(x) TODO.
 struct MdlReader final {
 public:
-    MdlReader( const std::vector<std::byte>& data );
+    MdlReader( std::vector<std::byte> data );
 
     MdlReader( const MdlReader& other ) = delete;
     MdlReader( MdlReader&& other ) = delete;
@@ -49,12 +49,13 @@ public:
 private:
     auto require( size_t count, std::string_view section ) const -> void;
 
-    const std::vector<std::byte>& _data;
+private:
+    std::vector<std::byte> _data;
     size_t _offset{};
 };
 
-MdlReader::MdlReader( const std::vector<std::byte>& data )
-    : _data{ data }
+MdlReader::MdlReader( std::vector<std::byte> data )
+    : _data{ std::move( data ) }
     , _offset{} {
 }
 
