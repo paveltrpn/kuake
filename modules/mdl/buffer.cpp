@@ -1,5 +1,6 @@
 module;
 
+#include <memory>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -38,8 +39,8 @@ namespace tire {
 //                         backfaces carry a negated normal;
 //   section B (constant): uv per triangle corner, frame-invariant.
 export struct MdlBuffer final {
-    explicit MdlBuffer( const Mdl& mdl ) {
-        const auto header = mdl.header();
+    explicit MdlBuffer( std::shared_ptr<Mdl> mdl ) {
+        const auto header = mdl->header();
 
         const auto numTris = static_cast<size_t>( header._numTris );
         const auto numVerts = static_cast<size_t>( header._numVerts );
@@ -47,7 +48,7 @@ export struct MdlBuffer final {
         const auto skinHeight = static_cast<float>( header._skinHeight );
 
         // Flatten all poses of all frames into a single pose list.
-        const auto frames = mdl.frames();
+        const auto frames = mdl->frames();
 
         auto poses = std::vector<MdlSimpleFrame>{};
 
@@ -59,8 +60,8 @@ export struct MdlBuffer final {
 
         const auto poseCount = poses.size();
 
-        const auto triangles = mdl.triangles();
-        const auto texCoords = mdl.texCoords();
+        const auto triangles = mdl->triangles();
+        const auto texCoords = mdl->texCoords();
 
         _framesCount = poseCount;
         _frameVertexCount = static_cast<uint32_t>( numTris * 3 );
