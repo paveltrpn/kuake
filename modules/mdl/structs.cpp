@@ -2,6 +2,7 @@
 module;
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -30,6 +31,20 @@ export enum class MdlSkinType : int32_t {
 export enum class MdlFrameType : int32_t {
     SIMPLE = 0,
     GROUP = 1,
+};
+
+/* Header flags: bits 0-7 are the id EF_* bits, HOLEY (0x4000) is the
+   Ironwail/QuakeSpasm MF_HOLEY extension */
+export enum class MdlFlag : int32_t {
+    ROCKET = 1,
+    GRENADE = 2,
+    GIB = 4,
+    ROTATE = 8,
+    TRACER = 16,
+    ZOMGIB = 32,
+    TRACER2 = 64,
+    TRACER3 = 128,
+    HOLEY = 0x4000,
 };
 
 // MDL header
@@ -78,18 +93,12 @@ export struct MdlHeader {
     float _size{};
 };
 
-/* Skin */
+/* Skin entry: single image or animated group of images, each image is
+   skinWidth * skinHeight palette indices */
 export struct MdlSkin {
-    MdlSkinType _group{};          // 0 = single, 1 = group
-    std::vector<uint8_t> _data{};  // texture data
-};
-
-/* Group of pictures */
-export struct MdlGroupSkin {
-    MdlSkinType _group{};                       // 1 = group
-    int32_t _nb{};                              // number of pics
-    std::vector<float> _time{};                 // time duration for each pic
-    std::vector<std::vector<uint8_t>> _data{};  // texture data
+    MdlSkinType _type{};                            // SINGLE, or GROUP (any non-zero raw type)
+    std::vector<float> _intervals{};                // cumulative end times, GROUP only
+    std::vector<std::vector<std::byte>> _images{};  // 1 image SINGLE, n images GROUP
 };
 
 /* Texture coords */
@@ -119,20 +128,13 @@ export struct MdlSimpleFrame {
     std::vector<MdlVertex> _verts{};        // vertex list of the frame
 };
 
-/* Model frame */
+/* Frame entry: single pose or animated group of poses */
 export struct MdlFrame {
-    MdlFrameType _type{};     // 0 = simple, !0 = group
-    MdlSimpleFrame _frame{};  // this program can't read models composed of group frames!
-};
-
-/* Group of simple frames */
-export struct MdlGroupFrame {
-    MdlFrameType _type{};                   // !0 = group
-    int32_t _nb{};                          // number of frames in group
-    MdlVertex _min{};                       // min pos in all simple frames
-    MdlVertex _max{};                       // max pos in all simple frames
-    std::vector<float> _time{};             // time duration for each frame
-    std::vector<MdlSimpleFrame> _frames{};  // simple frame list
+    MdlFrameType _type{};                   // SIMPLE, or GROUP (any non-zero raw type)
+    MdlVertex _min{};                       // group-level bbox min, GROUP only
+    MdlVertex _max{};                       // group-level bbox max, GROUP only
+    std::vector<float> _intervals{};        // cumulative end times, GROUP only
+    std::vector<MdlSimpleFrame> _frames{};  // 1 pose SIMPLE, n poses GROUP
 };
 
 }  // namespace tire
