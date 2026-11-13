@@ -34,7 +34,8 @@ Follow it and all will be ok.
 - Do not use comment style with three slashes like `///` or classic C lang comments `/* ... */`, use two slashes for single and multiline comments.
 - Use classic C lang comments `/* ... */` for comments that provide JSDoc like documentation.
 
-- Use curly brace (unicorn) initialization style with assignment (`const auto foo = std::bar{}` for example).
+- Use curly brace (unicorn) initialization style with assignment (`const auto foo = std::bar{some value}` for example).
+- Use uniform initializaition in form of `auto foo{}` when foo is basic type such as `int` etc.
 
 - Use `auto`, `const auto` (same with star or ref qualification) when appropriate. 
 - Prefer `const auto foo{0}` style initialization instead of assignment operator.

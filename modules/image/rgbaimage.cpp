@@ -34,6 +34,7 @@ struct RGBAImage {
 
     virtual ~RGBAImage() = default;
 
+private:
     static constexpr int _components{ 4 };
     static constexpr int _bpp{ 32 };
 };
