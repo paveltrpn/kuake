@@ -99,7 +99,7 @@ public:
                                 sizeof( uint32_t ) * 4, &f );
 
             const auto vertexBuffers = _billboardBuffers[frameId].deviceBuffers();
-            const auto offsets = std::array<VkDeviceSize, 3>{ 0, 0, 0 };
+            const auto offsets = _billboardBuffers[frameId].deviceOffsets();
 
             vkCmdBindVertexBuffers( cb, 0, vertexBuffers.size(), vertexBuffers.data(), offsets.data() );
 
@@ -113,7 +113,7 @@ public:
                                 sizeof( uint32_t ) * 4, &f );
 
             const auto vertexBuffers = _labelBuffers[frameId].deviceBuffers();
-            const auto offsets = std::array<VkDeviceSize, 3>{ 0, 0, 0 };
+            const auto offsets = _labelBuffers[frameId].deviceOffsets();
 
             vkCmdBindVertexBuffers( cb, 0, vertexBuffers.size(), vertexBuffers.data(), offsets.data() );
 
