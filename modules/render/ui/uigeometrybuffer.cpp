@@ -11,8 +11,6 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-#define VERTICIES_PER_QUAD 6
-
 export module render : uigeometrybuffer;
 
 import log;
@@ -29,6 +27,10 @@ concept UiGeometrySource = std::same_as<T, Label> || std::same_as<T, Billboard>;
 // ============================================================================
 
 export struct UiGeometryBuffer final {
+private:
+    static constexpr int VERTICIES_PER_QUAD{ 6 };
+
+public:
     explicit UiGeometryBuffer( size_t quadsCount );
 
     UiGeometryBuffer( const UiGeometryBuffer& other ) = delete;

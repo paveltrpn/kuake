@@ -14,8 +14,6 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-#define OUTPUT_QUADS_COUNT 128 * 2
-
 export module render : uivk;
 
 import context;
@@ -36,6 +34,10 @@ namespace tire {
 // ============================================================================
 
 export struct UiVK final : tire::Ui {
+private:
+    static constexpr int OUTPUT_QUADS_COUNT{ 128 * 2 };
+
+public:
     UiVK() {
         //
         const auto framesCount = Context::instance().framesCount();
