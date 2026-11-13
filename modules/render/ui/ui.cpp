@@ -14,11 +14,11 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-#define VERTICIES_PER_QUAD 6
 #define OUTPUT_QUADS_COUNT 128 * 2
 
 export module render : uivk;
 
+import : uigeometrybuffer;
 import context;
 import config;
 import log;
@@ -30,89 +30,24 @@ import vkresources;
 namespace tire {
 
 // ============================================================================
-// =================== QuadDrawBuffer =========================================
-// ============================================================================
-
-export struct QuadDrawBuffer final {
-    QuadDrawBuffer( size_t quadsCount );
-
-    BufferObject _vBuf;
-    BufferObject _tBuf;
-    BufferObject _cBuf;
-
-    uint32_t _primitievsCount{};
-};
-
-QuadDrawBuffer::QuadDrawBuffer( size_t quadsCount )
-    : _vBuf{ BufferObject{ quadsCount * VERTICIES_PER_QUAD * 3 * sizeof( float ) } }
-    , _tBuf{ BufferObject{ quadsCount * VERTICIES_PER_QUAD * 2 * sizeof( float ) } }
-    , _cBuf{ BufferObject{ quadsCount * VERTICIES_PER_QUAD * 4 * sizeof( float ) } } {
-}
-
-// ============================================================================
 // =================== UiComponentVisitor =====================================
 // ============================================================================
 
 export struct UiComponentVisitor final {
-    UiComponentVisitor( VkCommandBuffer cb, QuadDrawBuffer& labelBuffer, QuadDrawBuffer& billboardBuffer );
+    UiComponentVisitor( VkCommandBuffer cb, UiGeometryBuffer& labelBuffer, UiGeometryBuffer& billboardBuffer );
 
     auto operator()( const tire::Label& item ) -> void;
 
     auto operator()( const tire::Billboard& item ) -> void;
 
-    template <typename T>
-    auto dispath( const T& item, QuadDrawBuffer& buffer ) -> void {
-        const auto vOffset = buffer._primitievsCount * 3 * sizeof( float );
-        const auto tOffset = buffer._primitievsCount * 2 * sizeof( float );
-        const auto cOffset = buffer._primitievsCount * 4 * sizeof( float );
-
-        const auto vDataPtr = reinterpret_cast<const void*>( item.verteciesData() );
-        buffer._vBuf.fillBuffer( vDataPtr, item.bufferVerticesSize(), vOffset );
-
-        const auto tDataPtr = reinterpret_cast<const void*>( item.texcrdsData() );
-        buffer._tBuf.fillBuffer( tDataPtr, item.bufferTexcrdsSize(), tOffset );
-
-        const auto cDataPtr = reinterpret_cast<const void*>( item.clrsData() );
-        buffer._cBuf.fillBuffer( cDataPtr, item.bufferVertclrsSize(), cOffset );
-
-        VkBufferCopy copyVrt{
-            //
-            .srcOffset = vOffset,
-            .dstOffset = vOffset,
-            .size = item.bufferVerticesSize(),
-        };
-
-        vkCmdCopyBuffer( _cb, buffer._vBuf.stagingBuffer(), buffer._vBuf.deviceBuffer(), 1, &copyVrt );
-
-        VkBufferCopy copyTxc{
-            //
-            .srcOffset = tOffset,
-            .dstOffset = tOffset,
-            .size = item.bufferTexcrdsSize(),
-        };
-
-        vkCmdCopyBuffer( _cb, buffer._tBuf.stagingBuffer(), buffer._tBuf.deviceBuffer(), 1, &copyTxc );
-
-        VkBufferCopy copyClrs{
-            //
-            .srcOffset = cOffset,
-            .dstOffset = cOffset,
-            .size = item.bufferVertclrsSize(),
-        };
-
-        vkCmdCopyBuffer( _cb, buffer._cBuf.stagingBuffer(), buffer._cBuf.deviceBuffer(), 1, &copyClrs );
-
-        buffer._primitievsCount += item.lettersCount() * VERTICIES_PER_QUAD;
-    }
-
     VkCommandBuffer _cb;
 
-    QuadDrawBuffer& _labelBuffer;
-    QuadDrawBuffer& _billboardBuffer;
+    UiGeometryBuffer& _labelBuffer;
+    UiGeometryBuffer& _billboardBuffer;
 };
 
-UiComponentVisitor::UiComponentVisitor( VkCommandBuffer cb, QuadDrawBuffer& labelBuffer,
-                                        QuadDrawBuffer& billboardBuffer )
+UiComponentVisitor::UiComponentVisitor( VkCommandBuffer cb, UiGeometryBuffer& labelBuffer,
+                                        UiGeometryBuffer& billboardBuffer )
     : _cb{ cb }
     , _labelBuffer{ labelBuffer }
     , _billboardBuffer{ billboardBuffer } {
@@ -120,12 +55,12 @@ UiComponentVisitor::UiComponentVisitor( VkCommandBuffer cb, QuadDrawBuffer& labe
 
 auto UiComponentVisitor::operator()( const tire::Label& item ) -> void {
     //
-    dispath( item, _labelBuffer );
+    _labelBuffer.updateGeometry( item, _cb );
 }
 
 auto UiComponentVisitor::operator()( const tire::Billboard& item ) -> void {
     //
-    dispath( item, _billboardBuffer );
+    _billboardBuffer.updateGeometry( item, _cb );
 }
 
 // ============================================================================
@@ -147,8 +82,8 @@ private:
 private:
     std::shared_ptr<PipelineUi> _pipeline{};
 
-    std::vector<QuadDrawBuffer> _labelBuffers{};
-    std::vector<QuadDrawBuffer> _billboardBuffers{};
+    std::vector<UiGeometryBuffer> _labelBuffers{};
+    std::vector<UiGeometryBuffer> _billboardBuffers{};
 
     std::shared_ptr<tire::TextureImage> _fontImage;
     VkSampler _fontSampler{};
@@ -217,16 +152,12 @@ auto UiVK::draw( const VkCommandBuffer cb, uint32_t frameId ) -> void {
         vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_FRAGMENT_BIT, sizeof( float ) * 4,
                             sizeof( uint32_t ) * 4, &f );
 
-        const auto vbo = _billboardBuffers[frameId]._vBuf.deviceBuffer();
-        const auto tbo = _billboardBuffers[frameId]._tBuf.deviceBuffer();
-        const auto cbo = _billboardBuffers[frameId]._cBuf.deviceBuffer();
-
-        const auto vertexBuffers = std::array<VkBuffer, 3>{ vbo, tbo, cbo };
+        const auto vertexBuffers = _billboardBuffers[frameId].deviceBuffers();
         const auto offsets = std::array<VkDeviceSize, 3>{ 0, 0, 0 };
 
         vkCmdBindVertexBuffers( cb, 0, vertexBuffers.size(), vertexBuffers.data(), offsets.data() );
 
-        vkCmdDraw( cb, _billboardBuffers[frameId]._primitievsCount, 3, 0, 0 );
+        vkCmdDraw( cb, _billboardBuffers[frameId].verticesCount(), 3, 0, 0 );
     }
 
     {
@@ -235,23 +166,19 @@ auto UiVK::draw( const VkCommandBuffer cb, uint32_t frameId ) -> void {
         vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_FRAGMENT_BIT, sizeof( float ) * 4,
                             sizeof( uint32_t ) * 4, &f );
 
-        auto vbo = _labelBuffers[frameId]._vBuf.deviceBuffer();
-        auto tbo = _labelBuffers[frameId]._tBuf.deviceBuffer();
-        auto cbo = _labelBuffers[frameId]._cBuf.deviceBuffer();
-
-        const auto vertexBuffers = std::array<VkBuffer, 3>{ vbo, tbo, cbo };
+        const auto vertexBuffers = _labelBuffers[frameId].deviceBuffers();
         const auto offsets = std::array<VkDeviceSize, 3>{ 0, 0, 0 };
 
         vkCmdBindVertexBuffers( cb, 0, vertexBuffers.size(), vertexBuffers.data(), offsets.data() );
 
-        vkCmdDraw( cb, _labelBuffers[frameId]._primitievsCount, 3, 0, 0 );
+        vkCmdDraw( cb, _labelBuffers[frameId].verticesCount(), 3, 0, 0 );
     }
 }
 
 auto UiVK::flush( uint32_t frameId ) -> void {
     //
-    _labelBuffers[frameId]._primitievsCount = 0;
-    _billboardBuffers[frameId]._primitievsCount = 0;
+    _labelBuffers[frameId].reset();
+    _billboardBuffers[frameId].reset();
     _componentsList.clear();
 }
 
