@@ -67,6 +67,42 @@ export struct TextureImage final {
         }
     }
 
+    // Construct from raw RGBA pixel data (4 bytes per pixel, row-major
+    // top-down), e.g. an expanded Quake palette-indexed skin. Same upload
+    // pipeline as the filename constructor: staging buffer, device image,
+    // view, layout transfer and mipmap generation.
+    TextureImage( int32_t width, int32_t height, const void* rgbaData )
+        : _imageFormat{ VK_FORMAT_R8G8B8A8_SRGB } {
+        //
+        constexpr VkDeviceSize bytesPerPixel{ 4 };
+
+        const VkDeviceSize imageSize = static_cast<VkDeviceSize>( width ) * static_cast<VkDeviceSize>( height ) *
+                                       bytesPerPixel;
+
+        _imageExtent = VkExtent3D{
+            //
+            .width = static_cast<uint32_t>( width ),
+            .height = static_cast<uint32_t>( height ),
+            .depth = 1,
+        };
+
+        initBuffer( imageSize );
+        fillBuffer( rgbaData, imageSize );
+
+        initImage( imageSize );
+        initImageView();
+
+        {
+            auto command = Context::instance().blockingCommandScope();
+            command.begin();
+
+            transferLayoutCmd( command.buffer() );
+            generateMipmapsCmd( command.buffer() );
+
+            command.end();
+        }
+    }
+
     auto operator=( const TextureImage& other ) -> TextureImage& = delete;
 
     auto operator=( TextureImage&& other ) noexcept -> TextureImage& {

@@ -4,6 +4,12 @@ module;
 #include <string>
 #include <tuple>
 #include <vector>
+#include <array>
+#include <cstddef>
+#include <cstring>
+#include <fstream>
+#include <format>
+#include <stdexcept>
 
 export module barewindow : testscene;
 
@@ -14,6 +20,8 @@ import pipeline;
 import mesh;
 import algebra;
 import graph;
+import pak;
+import mdl;
 
 auto testScene() -> std::shared_ptr<tire::Scene> {
     auto scene = std::make_shared<tire::Scene>();
@@ -49,6 +57,134 @@ auto testScene() -> std::shared_ptr<tire::Scene> {
 
         tg->attach( drawable );
         sg->attach( tg );
+    }
+
+    auto locale = std::make_shared<tire::Locale>();
+    locale->attachStateGroup( sg );
+
+    scene->attachLocale( locale );
+
+    return scene;
+}
+
+// Reads a loose .mdl file fully into memory. All failure modes name the
+// path so a multi-file invocation reports which file is broken.
+auto readMdlFile( const std::string& path ) -> std::vector<std::byte> {
+    auto stream = std::ifstream{ path, std::ios::binary };
+
+    if ( !stream.is_open() ) {
+        throw std::runtime_error( std::format( "mdl: cannot open file: {}", path ) );
+    }
+
+    stream.seekg( 0, std::ios::end );
+
+    const auto size = static_cast<std::streamoff>( stream.tellg() );
+
+    if ( size < 0 ) {
+        throw std::runtime_error( std::format( "mdl: cannot determine size of file: {}", path ) );
+    }
+
+    if ( size == 0 ) {
+        throw std::runtime_error( std::format( "mdl: empty file: {}", path ) );
+    }
+
+    stream.seekg( 0, std::ios::beg );
+
+    auto data = std::vector<std::byte>( static_cast<size_t>( size ) );
+
+    stream.read( reinterpret_cast<char*>( data.data() ), static_cast<std::streamsize>( data.size() ) );
+
+    if ( !stream ) {
+        throw std::runtime_error( std::format( "mdl: short read on file: {}", path ) );
+    }
+
+    return data;
+}
+
+// Builds a test scene with all given loose .mdl files laid out in one row
+// along +X with gaps, each normalized to ~unit scale, all animated by the
+// mdl draw pass installed by BareWindow.
+auto mdlScene( const std::vector<std::string>& files ) -> std::shared_ptr<tire::Scene> {
+    auto scene = std::make_shared<tire::Scene>();
+
+    // Quake palette from the base game pak.
+    const auto pakPath = tire::Config::instance().basePath() / "id1/pak0.pak";
+    auto pak = tire::Pak{ pakPath };
+
+    const std::string_view palettePath{ "gfx/palette.lmp" };
+
+    const auto paletteEntry = pak.find( palettePath );
+
+    if ( !paletteEntry.has_value() ) {
+        throw std::runtime_error(
+            std::format( "mdl: palette entry {} not found in {}", palettePath, pakPath.string() ) );
+    }
+
+    auto paletteData = pak.read( *paletteEntry );
+
+    constexpr size_t paletteSize{ 768 };
+
+    if ( paletteData.size() != paletteSize ) {
+        throw std::runtime_error( std::format( "mdl: palette entry {} has size {} bytes, expected {}", palettePath,
+                                               paletteData.size(), paletteSize ) );
+    }
+
+    auto palette = std::array<std::byte, paletteSize>{};
+
+    std::memcpy( palette.data(), paletteData.data(), palette.size() );
+
+    auto program = tire::Program{ tire::TextProgramSource( "mdl" ) };
+
+    auto pipeline = std::make_unique<tire::PipelineMdl>();
+    pipeline->buildPipeline( program );
+
+    const auto skinLayout = pipeline->pipelineSescSetsLayout()[0];
+
+    auto sg = std::make_shared<tire::StateGroup>( std::move( pipeline ) );
+
+    constexpr float gap{ 0.5f };
+
+    float xCursor{};
+
+    std::vector<float> positions{};
+    std::vector<float> scales{};
+    std::vector<std::shared_ptr<tire::TransformGroup>> groups{};
+
+    for ( const auto& file : files ) {
+        auto data = readMdlFile( file );
+
+        auto mdl = std::make_shared<tire::Mdl>( std::move( data ) );
+
+        auto drawable = std::make_shared<tire::MdlDrawable>( mdl, palette, skinLayout );
+
+        const auto radius = mdl->header()._boundingRadius;
+
+        // Normalize to ~unit size so the default camera at (0, 0, 4) sees
+        // the whole row.
+        const auto scale = radius > 0.0f ? 1.0f / radius : 1.0f;
+
+        auto tg = std::make_shared<tire::TransformGroup>();
+        tg->attach( drawable );
+
+        positions.push_back( xCursor );
+        xCursor += 2.0f * radius * scale + gap;
+
+        scales.push_back( scale );
+        groups.push_back( std::move( tg ) );
+
+        tire::log::info()( "mdl: loaded {}, bounding radius {}", file, radius );
+    }
+
+    // Center the row on the origin.
+    const auto shift = -( positions.front() + positions.back() ) * 0.5f;
+
+    for ( size_t i{ 0 }; i < groups.size(); ++i ) {
+        const auto x = positions[i] + shift;
+
+        groups[i]->setMatrix( tire::algebra::translate( x, 0.0f, 0.0f ) *
+                              tire::algebra::scale( scales[i], scales[i], scales[i] ) );
+
+        sg->attach( groups[i] );
     }
 
     auto locale = std::make_shared<tire::Locale>();

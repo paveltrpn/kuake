@@ -3,6 +3,7 @@ module;
 #include <memory>
 #include <vector>
 #include <algorithm>
+#include <functional>
 
 #include <vulkan/vulkan.h>
 
@@ -12,6 +13,7 @@ import : locale;
 import : drawvisitor;
 import : flycamera;
 import : stategroup;
+import : visitor;
 
 import context;
 
@@ -52,6 +54,26 @@ public:
         for ( auto&& locale : _locales ) {
             locale->accept( dv );
         }
+
+        if ( _postDraw ) {
+            _postDraw( cb, dt );
+        }
+    }
+
+    // Applies an external visitor to every locale. Injects extra draw passes
+    // (e.g. the mdl pass) from outside the graph module without a graph ->
+    // mdl module dependency.
+    auto visit( Visitor& visitor ) -> void {
+        for ( auto&& locale : _locales ) {
+            locale->accept( visitor );
+        }
+    }
+
+    // Optional callback invoked at the end of walk() with the command buffer
+    // and frame dt, after the internal DrawVisitor pass.
+    auto setPostDrawCallback( std::function<void( const VkCommandBuffer, float )> callback ) -> void {
+        //
+        _postDraw = std::move( callback );
     }
 
     auto attachLocale( std::shared_ptr<Locale> child ) -> void {
@@ -72,6 +94,8 @@ private:
     std::vector<std::shared_ptr<Locale>> _locales{};
 
     std::shared_ptr<FlyCamera> _camera{ std::make_shared<FlyCamera>() };
+
+    std::function<void( const VkCommandBuffer, float )> _postDraw{};
 };
 
 }  // namespace tire

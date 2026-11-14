@@ -1,6 +1,8 @@
 module;
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #define SURFACE_X11
 // #define SURFACE_WAYLAND
@@ -25,13 +27,16 @@ export module barewindow : barewindow;
 import context;
 import config;
 import event;
+import graph;
 import log;
+import mdl;
 import program;
 import render;
 import : testscene;
 
 export struct BareWindow final {
-    BareWindow() {
+    BareWindow( std::vector<std::string> mdlFiles = {} )
+        : _mdlFiles{ std::move( mdlFiles ) } {
         // Initialize GlobalEventEmitter singleton.
         tire::GlobalEventEmitter::init();
 
@@ -170,9 +175,24 @@ export struct BareWindow final {
     }
 
     auto loop() -> void {
-        auto ts = testScene();
+        auto scene = testScene();
 
-        _render->attachScene( std::move( ts ) );
+        if ( !_mdlFiles.empty() ) {
+            scene = mdlScene( _mdlFiles );
+
+            // Inject the mdl draw pass from outside the graph module: the
+            // hook runs at the end of Scene::walk() with the command buffer
+            // and frame dt, and traverses the scene with an MdlDrawVisitor
+            // built from the public camera matrices.
+            scene->setPostDrawCallback( [scene]( const VkCommandBuffer cb, const float dt ) -> void {
+                auto visitor = tire::MdlDrawVisitor{ cb, dt, scene->camera()->projectionMatrix(),
+                                                     scene->camera()->viewMatrix() };
+
+                scene->visit( visitor );
+            } );
+        }
+
+        _render->attachScene( std::move( scene ) );
 
         _render->preLoop();
 
@@ -209,6 +229,9 @@ export struct BareWindow final {
 private:
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};
+
+    // Loose .mdl files for the mdl test scene, empty for the default scene.
+    std::vector<std::string> _mdlFiles{};
 
     // window properties
     int _posx{};

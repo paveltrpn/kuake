@@ -139,6 +139,8 @@ kuake_module(mdl          DEPS log
                                 graph
                                 pipeline
                                 algebra
+                                image
+                                vkresources
 )
 kuake_module(level)
 

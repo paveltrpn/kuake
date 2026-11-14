@@ -14,8 +14,13 @@ auto main( int argc, char** argv ) -> int {
             return pakTest.exitCode();
         }
 
-        auto foo = BareWindow{};
-        foo.loop();
+        if ( !pakTest.mdlFiles().empty() ) {
+            auto foo = BareWindow{ pakTest.mdlFiles() };
+            foo.loop();
+        } else {
+            auto foo = BareWindow{};
+            foo.loop();
+        }
     } catch ( const std::exception& e ) {
         std::println( "Caught exception: {}!", e.what() );
         return 1;

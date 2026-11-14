@@ -70,14 +70,14 @@ auto ContextPools::createDescriptorPool() -> void {
         { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 10 },
         { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 10 },
         { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 10 },
-        { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 10 },
+        { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 64 },
     };
 
     const auto poolInfo = VkDescriptorPoolCreateInfo{
         //
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
         .flags = 0,
-        .maxSets = 10,
+        .maxSets = 64,
         .poolSizeCount = static_cast<uint32_t>( sizes.size() ),
         .pPoolSizes = sizes.data(),
     };

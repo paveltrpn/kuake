@@ -24,10 +24,10 @@ namespace tire {
 // downcasts and dispatches to the MdlDrawable overload below.
 export struct MdlDrawVisitor final : public Visitor {
 public:
-    explicit MdlDrawVisitor( const VkCommandBuffer cb, const size_t frame, const algebra::matrix4f& projection,
+    explicit MdlDrawVisitor( const VkCommandBuffer cb, const float dt, const algebra::matrix4f& projection,
                              const algebra::matrix4f& view )
         : _cb{ cb }
-        , _frame{ frame }
+        , _dt{ dt }
         , _projection{ projection }
         , _view{ view } {
         //
@@ -73,9 +73,15 @@ public:
         apply( *mdlNode );
     }
 
-    // The actual draw command for this node type: push constants + draw.
+    // The actual draw command for this node type: descriptor set, push
+    // constants + dt-driven draw.
     auto apply( MdlDrawable& node ) -> void {
         const auto modelview = _view * _stack.top();
+
+        auto descriptorSet = node.descriptorSet();
+
+        vkCmdBindDescriptorSets( _cb, VK_PIPELINE_BIND_POINT_GRAPHICS, _pipeline->layout(), 0, 1, &descriptorSet, 0,
+                                 nullptr );
 
         vkCmdPushConstants( _cb, _pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof( algebra::matrix4f ),
                             &_projection );
@@ -83,13 +89,13 @@ public:
         vkCmdPushConstants( _cb, _pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT, sizeof( algebra::matrix4f ),
                             sizeof( algebra::matrix4f ), &modelview );
 
-        node.draw( _cb, _frame );
+        node.draw( _cb, _dt );
     }
 
 private:
     VkCommandBuffer _cb{};
 
-    size_t _frame{};
+    float _dt{};
 
     algebra::matrix4f _projection{};
     algebra::matrix4f _view{};

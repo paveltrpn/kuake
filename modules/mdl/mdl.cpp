@@ -56,7 +56,9 @@ public:
                                                    mdlData.size(), sizeof( MdlHeader ) ) );
         }
 
-        std::memcpy( &_mdlHeader, mdlData.data(), sizeof( MdlHeader ) );
+        _data = std::move( mdlData );
+
+        std::memcpy( &_mdlHeader, _data.data(), sizeof( MdlHeader ) );
 
         if ( _mdlHeader._ident != mdlMagic ) {
             throw std::runtime_error( std::format( "mdl: bad magic, not an MDL file: {}", _mdlHeader._ident ) );
@@ -94,9 +96,9 @@ public:
         _triangles = parseTriangles( _mdlHeader._numTris );
         _frames = parseFrames( _mdlHeader._numVerts, _mdlHeader._numFrames );
 
-        if ( _offset != mdlData.size() ) {
+        if ( _offset != _data.size() ) {
             throw std::runtime_error(
-                std::format( "mdl: trailing bytes after frames: {} extra", mdlData.size() - _offset ) );
+                std::format( "mdl: trailing bytes after frames: {} extra", _data.size() - _offset ) );
         }
     }
 
