@@ -28,7 +28,11 @@ namespace tire {
 // same as the reference LittleLong(x) TODO.
 struct MdlReader final {
 public:
-    MdlReader( std::vector<std::byte> data );
+    MdlReader( std::vector<std::byte> data )
+        : _data{ std::move( data ) }
+        , _offset{} {
+        //
+    }
 
     MdlReader( const MdlReader& other ) = delete;
     MdlReader( MdlReader&& other ) = delete;
@@ -82,40 +86,29 @@ public:
         return bytes;
     }
 
-    auto skip( size_t count, std::string_view section ) -> void;
+    auto skip( size_t count, std::string_view section ) -> void {
+        require( count, section );
+        _offset += count;
+    }
 
-    [[nodiscard]] auto offset() const -> size_t;
+    [[nodiscard]]
+    auto offset() const -> size_t {
+        //
+        return _offset;
+    }
 
 private:
-    auto require( size_t count, std::string_view section ) const -> void;
+    auto require( size_t count, std::string_view section ) const -> void {
+        if ( ( _offset + count ) > _data.size() ) {
+            throw std::runtime_error( std::format( "mdl: truncated {}: {} bytes needed at offset {}, {} available",
+                                                   section, count, _offset, _data.size() - _offset ) );
+        }
+    }
 
 private:
     std::vector<std::byte> _data;
     size_t _offset{};
 };
-
-MdlReader::MdlReader( std::vector<std::byte> data )
-    : _data{ std::move( data ) }
-    , _offset{} {
-}
-
-auto MdlReader::require( size_t count, std::string_view section ) const -> void {
-    if ( ( _offset + count ) > _data.size() ) {
-        throw std::runtime_error( std::format( "mdl: truncated {}: {} bytes needed at offset {}, {} available", section,
-                                               count, _offset, _data.size() - _offset ) );
-    }
-}
-
-auto MdlReader::skip( size_t count, std::string_view section ) -> void {
-    require( count, section );
-
-    _offset += count;
-}
-
-[[nodiscard]] auto MdlReader::offset() const -> size_t {
-    //
-    return _offset;
-}
 
 // Parses numSkins skin entries, each a single skinWidth * skinHeight
 // palette-index image or an animated group of images with cumulative end-time
