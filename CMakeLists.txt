@@ -136,6 +136,9 @@ kuake_module(render       DEPS log
 kuake_module(pak)
 kuake_module(mdl          DEPS log
                                 context
+                                graph
+                                pipeline
+                                algebra
 )
 kuake_module(level)
 

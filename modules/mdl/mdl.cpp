@@ -26,6 +26,9 @@ namespace tire {
 // throws std::runtime_error with needed bytes, offset and available count on
 // truncation. Reads use std::memcpy with a little-endian host assumption,
 // same as the reference LittleLong(x) TODO.
+//
+// DEAR AGENT: remove all throw from read and parse methods, this methods must return std::expected.
+// Intorduce a common data blob parse method, this method propagate a inner methos expected and throws in one single place.
 export struct Mdl final {
 public:
     Mdl() = delete;
