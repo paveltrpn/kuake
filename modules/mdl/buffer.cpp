@@ -29,6 +29,8 @@ namespace tire {
 // ============================== MdlBuffer ===================================
 // ============================================================================
 
+// DEAR AGENT: Deal something with memory layout of this buffer?
+
 // Vulkan vertex buffer for a parsed MDL model. All animation frames are
 // stored consecutively in ONE device-local buffer as an expanded
 // (non-indexed) triangle-list vertex stream, uploaded once at construction.
@@ -130,11 +132,15 @@ export struct MdlBuffer final {
         for ( size_t poseIndex{ 0 }; poseIndex < poseCount; ++poseIndex ) {
             const auto& pose = poses[poseIndex];
 
+            // DEAR AGENT: Why so complicated buffer memory layout? Maybe simplify somehow?
+            // Also - very strange code - it wierd pointer arothmetic with cast... arghhhh, very wierd,
+            // make it more human readble sometime later.
             auto* poseData = static_cast<char*>( stagingMapped ) + poseIndex * _frameBytes;
 
             for ( size_t triIndex{ 0 }; triIndex < numTris; ++triIndex ) {
                 const auto& triangle = triangles[triIndex];
 
+                // DEAR AGENT: Why so complicated buffer memory layout? May be simplify somehow?
                 auto* vertexData = reinterpret_cast<float*>( poseData + triIndex * 3 * 6 * sizeof( float ) );
 
                 // Unpack the three corners to plain floats.

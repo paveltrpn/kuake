@@ -7,3 +7,4 @@ export import : pipelinetestbox;
 export import : pipelinearraymesh;
 export import : pipelineinterleavedmesh;
 export import : pipelineindexedmesh;
+export import : pipelinemdl;

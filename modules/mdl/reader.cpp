@@ -37,7 +37,7 @@ public:
 
     ~MdlReader() = default;
 
-    // TODO: Why this funcs acceps a sting?
+    // DEAR AGENT: a Why this funcs acceps a sting?
     auto readInt32( std::string_view section ) -> int32_t;
     auto readFloat( std::string_view section ) -> float;
     auto readBytes( size_t count, std::string_view section ) -> std::vector<std::byte>;
