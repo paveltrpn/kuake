@@ -297,7 +297,8 @@ export struct MdlBuffer final {
 
     auto recordDrawCmd( const VkCommandBuffer cb, const size_t frameIndex ) -> void {
         if ( frameIndex >= _framesCount ) {
-            log::fatal()( "MdlBuffer frame index {} out of range, {} poses available", frameIndex, _framesCount );
+            log::warning()( "MdlBuffer frame index {} out of range, {} poses available", frameIndex, _framesCount );
+            return;
         }
 
         const auto buffers = std::array<VkBuffer, 2>{ _deviceBuffer, _deviceBuffer };
