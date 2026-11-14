@@ -18,6 +18,23 @@ import : structs;
 
 namespace tire {
 
+// NOTE: the ErrorCatalog.
+enum class MdlParseErrorCatalog {
+    Success = 0,
+    DataTooSmall,
+    BadMagic,
+    UnsupportedVersion,
+    NoSkins,
+    InvalidSkinDimensions,
+    NoVertices,
+    NoTriangles,
+    NoFrames,
+    TruncatedData,
+    InvalidSkinGroupCount,
+    InvalidFrameGroupCount,
+    TrailingBytes
+};
+
 // ============================================================================
 // ============== Mdl =========================================================
 // ============================================================================
@@ -337,6 +354,41 @@ private:
         }
 
         return frames;
+    }
+
+private:
+    static auto getErrorMessage( MdlParseErrorCatalog error, const MdlHeader& hdr, size_t dataSize, size_t offset )
+        -> std::string {
+        switch ( error ) {
+            case MdlParseErrorCatalog::DataTooSmall:
+                return std::format( "mdl: data too small: {} bytes, header requires {} bytes", dataSize,
+                                    sizeof( MdlHeader ) );
+            case MdlParseErrorCatalog::BadMagic:
+                return std::format( "mdl: bad magic, not an MDL file: {}", hdr._ident );
+            case MdlParseErrorCatalog::UnsupportedVersion:
+                return std::format( "mdl: unsupported version: {}", hdr._version );
+            case MdlParseErrorCatalog::NoSkins:
+                return "mdl: model has no skins";
+            case MdlParseErrorCatalog::InvalidSkinDimensions:
+                return std::format( "mdl: invalid skin dimensions {}x{}", hdr._skinWidth, hdr._skinHeight );
+            case MdlParseErrorCatalog::NoVertices:
+                return "mdl: model has no vertices";
+            case MdlParseErrorCatalog::NoTriangles:
+                return "mdl: model has no triangles";
+            case MdlParseErrorCatalog::NoFrames:
+                return "mdl: model has no frames";
+            case MdlParseErrorCatalog::TruncatedData:
+                return std::format( "mdl: truncated data: needed more bytes at offset {}, {} available", offset,
+                                    dataSize );
+            case MdlParseErrorCatalog::InvalidSkinGroupCount:
+                return "mdl: skin group has < 1 images, at least 1 required";
+            case MdlParseErrorCatalog::InvalidFrameGroupCount:
+                return "mdl: frame group has < 1 poses, at least 1 required";
+            case MdlParseErrorCatalog::TrailingBytes:
+                return std::format( "mdl: trailing bytes after frames: {} extra", dataSize - offset );
+            default:
+                return "mdl: unknown parsing error";
+        }
     }
 
 private:
