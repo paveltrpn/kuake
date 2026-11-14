@@ -23,7 +23,7 @@ namespace tire {
 // ============================================================================
 
 // Sequential blob reader over mdl byte data, every read is bounds-checked and
-// throws std::runtime_error naming the section, needed bytes and offset on
+// throws std::runtime_error with needed bytes, offset and available count on
 // truncation. Reads use std::memcpy with a little-endian host assumption,
 // same as the reference LittleLong(x) TODO.
 struct MdlReader final {
@@ -38,16 +38,11 @@ public:
 
     ~MdlReader() = default;
 
-    // DEAR AGENT: a Why this funcs acceps a sting?
-    auto readInt32( std::string_view section ) -> int32_t;
-    auto readFloat( std::string_view section ) -> float;
-    auto readBytes( size_t count, std::string_view section ) -> std::vector<std::byte>;
-    auto readVertex( std::string_view section ) -> MdlVertex;
-    auto readName( std::string_view section ) -> std::array<char, mdlNameSize>;
-
     // DEAR AGENT: introduce a concept for this.
     template <typename T>
     auto read() -> T {
+        require( sizeof( T ), "read" );
+
         if constexpr ( std::is_same_v<T, int32_t> ) {
             auto value{ int32_t{} };
             std::memcpy( &value, _data.data() + _offset, sizeof( value ) );
@@ -68,10 +63,14 @@ public:
             std::memcpy( name.data(), _data.data() + _offset, mdlNameSize );
             _offset += mdlNameSize;
             return name;
+        } else {
+            static_assert( false, "mdl read: unsupported type" );
         }
     }
 
     auto read( size_t count ) -> std::vector<std::byte> {
+        require( count, "read" );
+
         auto bytes{ std::vector<std::byte>( count ) };
 
         if ( count > 0 ) {
@@ -107,68 +106,6 @@ auto MdlReader::require( size_t count, std::string_view section ) const -> void 
     }
 }
 
-auto MdlReader::readInt32( std::string_view section ) -> int32_t {
-    require( sizeof( int32_t ), section );
-
-    auto value{ int32_t{} };
-
-    std::memcpy( &value, _data.data() + _offset, sizeof( value ) );
-
-    _offset += sizeof( value );
-
-    return value;
-}
-
-auto MdlReader::readFloat( std::string_view section ) -> float {
-    require( sizeof( float ), section );
-
-    auto value{ float{} };
-
-    std::memcpy( &value, _data.data() + _offset, sizeof( value ) );
-
-    _offset += sizeof( value );
-
-    return value;
-}
-
-auto MdlReader::readBytes( size_t count, std::string_view section ) -> std::vector<std::byte> {
-    require( count, section );
-
-    auto bytes{ std::vector<std::byte>( count ) };
-
-    if ( count > 0 ) {
-        std::memcpy( bytes.data(), _data.data() + _offset, count );
-    }
-
-    _offset += count;
-
-    return bytes;
-}
-
-auto MdlReader::readVertex( std::string_view section ) -> MdlVertex {
-    require( sizeof( MdlVertex ), section );
-
-    auto vertex{ MdlVertex{} };
-
-    std::memcpy( &vertex, _data.data() + _offset, sizeof( vertex ) );
-
-    _offset += sizeof( vertex );
-
-    return vertex;
-}
-
-auto MdlReader::readName( std::string_view section ) -> std::array<char, mdlNameSize> {
-    require( mdlNameSize, section );
-
-    auto name{ std::array<char, mdlNameSize>{} };
-
-    std::memcpy( name.data(), _data.data() + _offset, mdlNameSize );
-
-    _offset += mdlNameSize;
-
-    return name;
-}
-
 auto MdlReader::skip( size_t count, std::string_view section ) -> void {
     require( count, section );
 
@@ -189,18 +126,18 @@ auto parseSkins( MdlReader& reader, int32_t numSkins, int32_t skinWidth, int32_t
     const auto imageSize{ static_cast<size_t>( skinWidth ) * static_cast<size_t>( skinHeight ) };
 
     for ( size_t i{ 0 }; i < static_cast<size_t>( numSkins ); ++i ) {
-        const auto rawType{ reader.readInt32( "skins" ) };
+        const auto rawType{ reader.read<int32_t>() };
 
         auto skin{ MdlSkin{} };
 
         if ( rawType == 0 ) {
             skin._type = MdlSkinType::SINGLE;
 
-            skin._images.push_back( reader.readBytes( imageSize, "skins" ) );
+            skin._images.push_back( reader.read( imageSize ) );
         } else {
             skin._type = MdlSkinType::GROUP;
 
-            const auto count{ reader.readInt32( "skins" ) };
+            const auto count{ reader.read<int32_t>() };
 
             if ( count < 1 ) {
                 throw std::runtime_error(
@@ -210,11 +147,11 @@ auto parseSkins( MdlReader& reader, int32_t numSkins, int32_t skinWidth, int32_t
             const auto images{ static_cast<size_t>( count ) };
 
             for ( size_t j{ 0 }; j < images; ++j ) {
-                skin._intervals.push_back( reader.readFloat( "skins" ) );
+                skin._intervals.push_back( reader.read<float>() );
             }
 
             for ( size_t j{ 0 }; j < images; ++j ) {
-                skin._images.push_back( reader.readBytes( imageSize, "skins" ) );
+                skin._images.push_back( reader.read( imageSize ) );
             }
         }
 
@@ -231,9 +168,9 @@ auto parseTexCoords( MdlReader& reader, int32_t numVerts ) -> std::vector<MdlTex
     for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
         auto texCoord{ MdlTexCoord{} };
 
-        texCoord._onseam = reader.readInt32( "texcoords" );
-        texCoord._s = reader.readInt32( "texcoords" );
-        texCoord._t = reader.readInt32( "texcoords" );
+        texCoord._onseam = reader.read<int32_t>();
+        texCoord._s = reader.read<int32_t>();
+        texCoord._t = reader.read<int32_t>();
 
         texCoords.push_back( texCoord );
     }
@@ -248,10 +185,10 @@ auto parseTriangles( MdlReader& reader, int32_t numTris ) -> std::vector<MdlTria
     for ( size_t i{ 0 }; i < static_cast<size_t>( numTris ); ++i ) {
         auto triangle{ MdlTriangle{} };
 
-        triangle._facesFront = reader.readInt32( "triangles" );
-        triangle._vertex[0] = reader.readInt32( "triangles" );
-        triangle._vertex[1] = reader.readInt32( "triangles" );
-        triangle._vertex[2] = reader.readInt32( "triangles" );
+        triangle._facesFront = reader.read<int32_t>();
+        triangle._vertex[0] = reader.read<int32_t>();
+        triangle._vertex[1] = reader.read<int32_t>();
+        triangle._vertex[2] = reader.read<int32_t>();
 
         triangles.push_back( triangle );
     }
@@ -262,14 +199,14 @@ auto parseTriangles( MdlReader& reader, int32_t numTris ) -> std::vector<MdlTria
 // Reads one pose: bbox min and max, name and numVerts packed vertices,
 // 4 bytes each.
 auto readPose( MdlReader& reader, int32_t numVerts ) -> MdlSimpleFrame {
-    const auto bboxMin{ reader.readVertex( "frames" ) };
-    const auto bboxMax{ reader.readVertex( "frames" ) };
-    const auto name{ reader.readName( "frames" ) };
+    const auto bboxMin{ reader.read<MdlVertex>() };
+    const auto bboxMax{ reader.read<MdlVertex>() };
+    const auto name{ reader.read<std::array<char, mdlNameSize>>() };
 
     auto verts{ std::vector<MdlVertex>{} };
 
     for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
-        verts.push_back( reader.readVertex( "frames" ) );
+        verts.push_back( reader.read<MdlVertex>() );
     }
 
     return MdlSimpleFrame{ bboxMin, bboxMax, name, std::move( verts ) };
@@ -282,7 +219,7 @@ auto parseFrames( MdlReader& reader, int32_t numVerts, int32_t numFrames ) -> st
     auto frames{ std::vector<MdlFrame>{} };
 
     for ( size_t i{ 0 }; i < static_cast<size_t>( numFrames ); ++i ) {
-        const auto rawType{ reader.readInt32( "frames" ) };
+        const auto rawType{ reader.read<int32_t>() };
 
         auto frame{ MdlFrame{} };
 
@@ -293,7 +230,7 @@ auto parseFrames( MdlReader& reader, int32_t numVerts, int32_t numFrames ) -> st
         } else {
             frame._type = MdlFrameType::GROUP;
 
-            const auto count{ reader.readInt32( "frames" ) };
+            const auto count{ reader.read<int32_t>() };
 
             if ( count < 1 ) {
                 throw std::runtime_error(
@@ -302,11 +239,11 @@ auto parseFrames( MdlReader& reader, int32_t numVerts, int32_t numFrames ) -> st
 
             const auto poses{ static_cast<size_t>( count ) };
 
-            frame._min = reader.readVertex( "frames" );
-            frame._max = reader.readVertex( "frames" );
+            frame._min = reader.read<MdlVertex>();
+            frame._max = reader.read<MdlVertex>();
 
             for ( size_t j{ 0 }; j < poses; ++j ) {
-                frame._intervals.push_back( reader.readFloat( "frames" ) );
+                frame._intervals.push_back( reader.read<float>() );
             }
 
             for ( size_t j{ 0 }; j < poses; ++j ) {
