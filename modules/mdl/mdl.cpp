@@ -15,7 +15,6 @@ module;
 export module mdl : mdl;
 
 import : structs;
-import : reader;
 
 namespace tire {
 
@@ -23,6 +22,10 @@ namespace tire {
 // ============== Mdl =========================================================
 // ============================================================================
 
+// Sequential blob reader over mdl byte data, every read is bounds-checked and
+// throws std::runtime_error with needed bytes, offset and available count on
+// truncation. Reads use std::memcpy with a little-endian host assumption,
+// same as the reference LittleLong(x) TODO.
 export struct Mdl final {
 public:
     Mdl() = delete;
@@ -64,18 +67,16 @@ public:
             throw std::runtime_error( "mdl: model has no frames" );
         }
 
-        auto reader{ MdlReader{ std::move( mdlData ) } };
+        skip( sizeof( MdlHeader ), "header" );
 
-        reader.skip( sizeof( MdlHeader ), "header" );
+        _skins = parseSkins( _mdlHeader._numSkins, _mdlHeader._skinWidth, _mdlHeader._skinHeight );
+        _texCoords = parseTexCoords( _mdlHeader._numVerts );
+        _triangles = parseTriangles( _mdlHeader._numTris );
+        _frames = parseFrames( _mdlHeader._numVerts, _mdlHeader._numFrames );
 
-        _skins = parseSkins( reader, _mdlHeader._numSkins, _mdlHeader._skinWidth, _mdlHeader._skinHeight );
-        _texCoords = parseTexCoords( reader, _mdlHeader._numVerts );
-        _triangles = parseTriangles( reader, _mdlHeader._numTris );
-        _frames = parseFrames( reader, _mdlHeader._numVerts, _mdlHeader._numFrames );
-
-        if ( reader.offset() != mdlData.size() ) {
+        if ( _offset != mdlData.size() ) {
             throw std::runtime_error(
-                std::format( "mdl: trailing bytes after frames: {} extra", mdlData.size() - reader.offset() ) );
+                std::format( "mdl: trailing bytes after frames: {} extra", mdlData.size() - _offset ) );
         }
     }
 
@@ -133,6 +134,214 @@ public:
     }
 
 private:
+    // DEAR AGENT: introduce a concept for this.
+    template <typename T>
+    auto read() -> T {
+        require( sizeof( T ), "read" );
+
+        if constexpr ( std::is_same_v<T, int32_t> ) {
+            auto value{ int32_t{} };
+            std::memcpy( &value, _data.data() + _offset, sizeof( value ) );
+            _offset += sizeof( value );
+            return value;
+        } else if constexpr ( std::is_same_v<T, float> ) {
+            auto value{ float{} };
+            std::memcpy( &value, _data.data() + _offset, sizeof( value ) );
+            _offset += sizeof( value );
+            return value;
+        } else if constexpr ( std::is_same_v<T, MdlVertex> ) {
+            auto vertex{ MdlVertex{} };
+            std::memcpy( &vertex, _data.data() + _offset, sizeof( vertex ) );
+            _offset += sizeof( vertex );
+            return vertex;
+        } else if constexpr ( std::is_same_v<T, std::array<char, mdlNameSize>> ) {
+            auto name{ std::array<char, mdlNameSize>{} };
+            std::memcpy( name.data(), _data.data() + _offset, mdlNameSize );
+            _offset += mdlNameSize;
+            return name;
+        } else {
+            static_assert( false, "mdl read: unsupported type" );
+        }
+    }
+
+    auto read( size_t count ) -> std::vector<std::byte> {
+        require( count, "read" );
+
+        auto bytes{ std::vector<std::byte>( count ) };
+
+        if ( count > 0 ) {
+            std::memcpy( bytes.data(), _data.data() + _offset, count );
+        }
+
+        _offset += count;
+
+        return bytes;
+    }
+
+    auto skip( size_t count, std::string_view section ) -> void {
+        require( count, section );
+        _offset += count;
+    }
+
+    [[nodiscard]]
+    auto offset() const -> size_t {
+        //
+        return _offset;
+    }
+
+    auto require( size_t count, std::string_view section ) const -> void {
+        if ( ( _offset + count ) > _data.size() ) {
+            throw std::runtime_error( std::format( "mdl: truncated {}: {} bytes needed at offset {}, {} available",
+                                                   section, count, _offset, _data.size() - _offset ) );
+        }
+    }
+
+    // Parses numSkins skin entries, each a single skinWidth * skinHeight
+    // palette-index image or an animated group of images with cumulative end-time
+    // intervals.
+    auto parseSkins( int32_t numSkins, int32_t skinWidth, int32_t skinHeight ) -> std::vector<MdlSkin> {
+        auto skins{ std::vector<MdlSkin>{} };
+
+        const auto imageSize{ static_cast<size_t>( skinWidth ) * static_cast<size_t>( skinHeight ) };
+
+        for ( size_t i{ 0 }; i < static_cast<size_t>( numSkins ); ++i ) {
+            const auto rawType{ read<int32_t>() };
+
+            auto skin{ MdlSkin{} };
+
+            if ( rawType == 0 ) {
+                skin._type = MdlSkinType::SINGLE;
+
+                skin._images.push_back( read( imageSize ) );
+            } else {
+                skin._type = MdlSkinType::GROUP;
+
+                const auto count{ read<int32_t>() };
+
+                if ( count < 1 ) {
+                    throw std::runtime_error(
+                        std::format( "mdl: skin group {} has {} images, at least 1 required", i, count ) );
+                }
+
+                const auto images{ static_cast<size_t>( count ) };
+
+                for ( size_t j{ 0 }; j < images; ++j ) {
+                    skin._intervals.push_back( read<float>() );
+                }
+
+                for ( size_t j{ 0 }; j < images; ++j ) {
+                    skin._images.push_back( read( imageSize ) );
+                }
+            }
+
+            skins.push_back( std::move( skin ) );
+        }
+
+        return skins;
+    }
+
+    // Parses numVerts texture coordinates, 12 bytes each.
+    auto parseTexCoords( int32_t numVerts ) -> std::vector<MdlTexCoord> {
+        auto texCoords{ std::vector<MdlTexCoord>{} };
+
+        for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
+            auto texCoord{ MdlTexCoord{} };
+
+            texCoord._onseam = read<int32_t>();
+            texCoord._s = read<int32_t>();
+            texCoord._t = read<int32_t>();
+
+            texCoords.push_back( texCoord );
+        }
+
+        return texCoords;
+    }
+
+    // Parses numTris triangles, 16 bytes each.
+    auto parseTriangles( int32_t numTris ) -> std::vector<MdlTriangle> {
+        auto triangles{ std::vector<MdlTriangle>{} };
+
+        for ( size_t i{ 0 }; i < static_cast<size_t>( numTris ); ++i ) {
+            auto triangle{ MdlTriangle{} };
+
+            triangle._facesFront = read<int32_t>();
+            triangle._vertex[0] = read<int32_t>();
+            triangle._vertex[1] = read<int32_t>();
+            triangle._vertex[2] = read<int32_t>();
+
+            triangles.push_back( triangle );
+        }
+
+        return triangles;
+    }
+
+    // Reads one pose: bbox min and max, name and numVerts packed vertices,
+    // 4 bytes each.
+    auto readPose( int32_t numVerts ) -> MdlSimpleFrame {
+        const auto bboxMin{ read<MdlVertex>() };
+        const auto bboxMax{ read<MdlVertex>() };
+        const auto name{ read<std::array<char, mdlNameSize>>() };
+
+        auto verts{ std::vector<MdlVertex>{} };
+
+        for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
+            verts.push_back( read<MdlVertex>() );
+        }
+
+        return MdlSimpleFrame{ bboxMin, bboxMax, name, std::move( verts ) };
+    }
+
+    // Parses numFrames frame entries, each a single pose or an animated group of
+    // poses with cumulative end-time intervals, group subframes carry no type
+    // field of their own.
+    auto parseFrames( int32_t numVerts, int32_t numFrames ) -> std::vector<MdlFrame> {
+        auto frames{ std::vector<MdlFrame>{} };
+
+        for ( size_t i{ 0 }; i < static_cast<size_t>( numFrames ); ++i ) {
+            const auto rawType{ read<int32_t>() };
+
+            auto frame{ MdlFrame{} };
+
+            if ( rawType == 0 ) {
+                frame._type = MdlFrameType::SIMPLE;
+
+                frame._frames.push_back( readPose( numVerts ) );
+            } else {
+                frame._type = MdlFrameType::GROUP;
+
+                const auto count{ read<int32_t>() };
+
+                if ( count < 1 ) {
+                    throw std::runtime_error(
+                        std::format( "mdl: frame group {} has {} poses, at least 1 required", i, count ) );
+                }
+
+                const auto poses{ static_cast<size_t>( count ) };
+
+                frame._min = read<MdlVertex>();
+                frame._max = read<MdlVertex>();
+
+                for ( size_t j{ 0 }; j < poses; ++j ) {
+                    frame._intervals.push_back( read<float>() );
+                }
+
+                for ( size_t j{ 0 }; j < poses; ++j ) {
+                    frame._frames.push_back( readPose( numVerts ) );
+                }
+            }
+
+            frames.push_back( std::move( frame ) );
+        }
+
+        return frames;
+    }
+
+private:
+    // NOTE: read related data.
+    std::vector<std::byte> _data;
+    size_t _offset{};
+
+    // NOTE: model related data.
     MdlHeader _mdlHeader{};
 
     std::vector<MdlSkin> _skins{};
