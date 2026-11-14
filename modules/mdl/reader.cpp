@@ -1,6 +1,7 @@
 
 module;
 
+#include <type_traits>
 #include <vector>
 #include <array>
 #include <cstddef>
@@ -43,6 +44,45 @@ public:
     auto readBytes( size_t count, std::string_view section ) -> std::vector<std::byte>;
     auto readVertex( std::string_view section ) -> MdlVertex;
     auto readName( std::string_view section ) -> std::array<char, mdlNameSize>;
+
+    // DEAR AGENT: introduce a concept for this.
+    template <typename T>
+    auto read() -> T {
+        if constexpr ( std::is_same_v<T, int32_t> ) {
+            auto value{ int32_t{} };
+            std::memcpy( &value, _data.data() + _offset, sizeof( value ) );
+            _offset += sizeof( value );
+            return value;
+        } else if constexpr ( std::is_same_v<T, float> ) {
+            auto value{ float{} };
+            std::memcpy( &value, _data.data() + _offset, sizeof( value ) );
+            _offset += sizeof( value );
+            return value;
+        } else if constexpr ( std::is_same_v<T, MdlVertex> ) {
+            auto vertex{ MdlVertex{} };
+            std::memcpy( &vertex, _data.data() + _offset, sizeof( vertex ) );
+            _offset += sizeof( vertex );
+            return vertex;
+        } else if constexpr ( std::is_same_v<T, std::array<char, mdlNameSize>> ) {
+            auto name{ std::array<char, mdlNameSize>{} };
+            std::memcpy( name.data(), _data.data() + _offset, mdlNameSize );
+            _offset += mdlNameSize;
+            return name;
+        }
+    }
+
+    auto read( size_t count ) -> std::vector<std::byte> {
+        auto bytes{ std::vector<std::byte>( count ) };
+
+        if ( count > 0 ) {
+            std::memcpy( bytes.data(), _data.data() + _offset, count );
+        }
+
+        _offset += count;
+
+        return bytes;
+    }
+
     auto skip( size_t count, std::string_view section ) -> void;
 
     [[nodiscard]] auto offset() const -> size_t;
