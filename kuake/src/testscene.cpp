@@ -214,6 +214,28 @@ auto mdlScene( const std::vector<std::string>& files ) -> std::shared_ptr<tire::
         sg->attach( groups[i] );
     }
 
+    // Omni lights above and around the model row so the per-pixel forward
+    // lighting in the mdl shaders has something to work with.
+    const auto lights =
+        std::vector<std::tuple<tire::algebra::vector3f, tire::algebra::vector3f, float, float>>{
+            { tire::algebra::vector3f{ -1.5f, 2.0f, 1.0f }, tire::algebra::vector3f{ 1.0f, 0.95f, 0.85f }, 2.0f, 6.0f },
+            { tire::algebra::vector3f{ 1.5f, 2.0f, -1.0f }, tire::algebra::vector3f{ 0.3f, 0.5f, 1.0f }, 2.0f, 6.0f },
+            { tire::algebra::vector3f{ 0.0f, 1.0f, 2.5f }, tire::algebra::vector3f{ 0.25f, 1.0f, 0.4f }, 1.0f, 4.0f },
+        };
+
+    for ( auto [offset, color, intensity, radius] : lights ) {
+        auto light = std::make_shared<tire::OmniLight>();
+        light->setColor( color );
+        light->setIntensity( intensity );
+        light->setRadius( radius );
+
+        auto tg = std::make_shared<tire::TransformGroup>();
+        tg->setMatrix( tire::algebra::translate( offset ) );
+
+        tg->attach( light );
+        sg->attach( tg );
+    }
+
     auto locale = std::make_shared<tire::Locale>();
     locale->attachStateGroup( sg );
 

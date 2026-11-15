@@ -22,11 +22,8 @@ import : pipeline;
 namespace tire {
 
 // Lights UBO byte layout (std140): vec4 posRadius[maxOmniLights] @ 0, vec4
-// colorIntensity[maxOmniLights] @ 256, int lightsCount @ 512, padded to 528
-// bytes (block alignment 16). Must match the packing in DrawVisitor.
-constexpr size_t lightsPosRadiusBytes{ maxOmniLights * sizeof( float ) * 4 };
-
-constexpr size_t lightsUboBytes{ lightsPosRadiusBytes * 2 + sizeof( float ) * 4 };
+// colorIntensity[maxOmniLights] @ 256, int lightsCount @ 512, padded to
+// lightsUboBytes (block alignment 16). Must match the packing in DrawVisitor.
 
 // ============================================================================
 // ====================== PipelineForwardLight ================================

@@ -17,6 +17,11 @@ namespace tire {
 // GLSL side hardcodes the same value since GLSL cannot import C++ constants.
 export constexpr size_t maxOmniLights{ 16 };
 
+// Lights UBO byte size (std140): two vec4[maxOmniLights] arrays plus the
+// lightsCount int slot padded to the 16-byte block alignment - 528 bytes for
+// 16 lights.
+export constexpr size_t lightsUboBytes{ maxOmniLights * sizeof( float ) * 8 + sizeof( float ) * 4 };
+
 export struct Pipeline {
     Pipeline() = default;
 

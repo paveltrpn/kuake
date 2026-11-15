@@ -1,5 +1,10 @@
 module;
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <print>
 #include <vector>
 
 export module graph : lightvisitor;
@@ -12,8 +17,17 @@ import : stategroup;
 import : transformgroup;
 
 import algebra;
+import pipeline;
 
 namespace tire {
+
+// Lights UBO byte layout (std140): vec4 posRadius[maxOmniLights] @ 0, vec4
+// colorIntensity[maxOmniLights] @ 256, int lightsCount @ 512, padded to
+// lightsUboBytes (block alignment 16). Shared by every draw visitor that
+// uploads lights through the Pipeline lights virtuals.
+constexpr size_t lightsPosRadiusBytes{ maxOmniLights * sizeof( float ) * 4 };
+
+constexpr size_t lightsCountOffset{ lightsPosRadiusBytes * 2 };
 
 // ============================================================================
 // ===================== LightCollectorVisitor ================================
@@ -78,5 +92,43 @@ private:
 
     std::vector<OmniLightData> _omniLights{};
 };
+
+// Packs the collected omni lights into the lights UBO byte layout shared by
+// every lights-consuming pipeline (per light: vec4 pos.xyz + radius, vec4
+// color.xyz + intensity; int lightsCount after the 32 slots; unused slots
+// zero-filled). Clamps to maxOmniLights with a warning on overflow.
+export [[nodiscard]] auto packOmniLights( const std::vector<OmniLightData>& lights )
+    -> std::array<std::byte, lightsUboBytes> {
+    auto packed = std::array<std::byte, lightsUboBytes>{};
+
+    auto count = lights.size();
+
+    if ( count > maxOmniLights ) {
+        std::println( "[warning] packOmniLights: {} omni lights collected, clamped to {}", count, maxOmniLights );
+
+        count = maxOmniLights;
+    }
+
+    for ( size_t i{ 0 }; i < count; ++i ) {
+        const auto& light = lights[i];
+
+        const auto posRadius = std::array<float, 4>{ light._position.x(), light._position.y(), light._position.z(),
+                                                     light._radius };
+
+        const auto colorIntensity = std::array<float, 4>{ light._color.x(), light._color.y(), light._color.z(),
+                                                          light._intensity };
+
+        std::memcpy( packed.data() + i * sizeof( float ) * 4, posRadius.data(), sizeof( float ) * 4 );
+
+        std::memcpy( packed.data() + lightsPosRadiusBytes + i * sizeof( float ) * 4, colorIntensity.data(),
+                     sizeof( float ) * 4 );
+    }
+
+    const auto lightsCount = static_cast<int32_t>( count );
+
+    std::memcpy( packed.data() + lightsCountOffset, &lightsCount, sizeof( int32_t ) );
+
+    return packed;
+}
 
 }  // namespace tire

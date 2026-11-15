@@ -1,10 +1,5 @@
 module;
 
-#include <array>
-#include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <print>
 #include <vector>
 
 #include <vulkan/vulkan.h>
@@ -18,6 +13,7 @@ import : visitor;
 import : matrixstack;
 import : drawable;
 import : light;
+import : lightvisitor;
 import : transformgroup;
 import : stategroup;
 
@@ -30,15 +26,6 @@ export struct TransformGroup;
 export struct Switch;
 export struct Leaf;
 export struct Drawable;
-
-// Lights UBO byte layout (std140): vec4 posRadius[maxOmniLights] @ 0, vec4
-// colorIntensity[maxOmniLights] @ 256, int lightsCount @ 512, padded to 528
-// bytes (block alignment 16). Must match the PipelineForwardLight buffer.
-constexpr size_t lightsPosRadiusBytes{ maxOmniLights * sizeof( float ) * 4 };
-
-constexpr size_t lightsCountOffset{ lightsPosRadiusBytes * 2 };
-
-constexpr size_t lightsUboBytes{ lightsCountOffset + sizeof( float ) * 4 };
 
 // ============================================================================
 // =================== DrawVisitor ============================================
@@ -102,12 +89,11 @@ public:
     }
 
 private:
-    // Packs the collected omni lights into the pipeline-owned lights UBO byte
-    // layout (per light: vec4 pos.xyz + radius, vec4 color.xyz + intensity;
-    // int lightsCount after the 32 slots; unused slots zero-filled) and binds
-    // the lights descriptor set when the active pipeline owns one. Lights are
-    // static per run, so the memcmp guard in updateLights writes exactly once
-    // on the first frame before the first submit - safe with frames in flight.
+    // Uploads the collected omni lights into the pipeline-owned lights UBO and
+    // binds the lights descriptor set when the active pipeline owns one. Lights
+    // are static per run, so the memcmp guard in updateLights writes exactly
+    // once on the first frame before the first submit - safe with frames in
+    // flight.
     auto bindLightsUniforms() -> void {
         const auto descSet = _pipeline->lightsDescriptorSet();
 
@@ -115,34 +101,7 @@ private:
             return;
         }
 
-        auto count = _lights.size();
-
-        if ( count > maxOmniLights ) {
-            std::println( "[warning] DrawVisitor: {} omni lights collected, clamped to {}", count, maxOmniLights );
-
-            count = maxOmniLights;
-        }
-
-        auto packed = std::array<std::byte, lightsUboBytes>{};
-
-        for ( size_t i{ 0 }; i < count; ++i ) {
-            const auto& light = _lights[i];
-
-            const auto posRadius = std::array<float, 4>{ light._position.x(), light._position.y(),
-                                                         light._position.z(), light._radius };
-
-            const auto colorIntensity = std::array<float, 4>{ light._color.x(), light._color.y(), light._color.z(),
-                                                              light._intensity };
-
-            std::memcpy( packed.data() + i * sizeof( float ) * 4, posRadius.data(), sizeof( float ) * 4 );
-
-            std::memcpy( packed.data() + lightsPosRadiusBytes + i * sizeof( float ) * 4, colorIntensity.data(),
-                         sizeof( float ) * 4 );
-        }
-
-        const auto lightsCount = static_cast<int32_t>( count );
-
-        std::memcpy( packed.data() + lightsCountOffset, &lightsCount, sizeof( int32_t ) );
+        const auto packed = packOmniLights( _lights );
 
         _pipeline->updateLights( packed.data(), packed.size() );
 

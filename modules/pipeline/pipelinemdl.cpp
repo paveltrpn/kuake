@@ -1,11 +1,15 @@
 module;
 
 #include <array>
+#include <cstddef>
+#include <cstring>
 #include <vector>
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vk_enum_string_helper.h>
+
+#include "vma/vk_mem_alloc.h"
 
 export module pipeline : pipelinemdl;
 
@@ -29,6 +33,10 @@ export struct PipelineMdl final : Pipeline {
     auto operator=( const PipelineMdl& other ) -> PipelineMdl& = delete;
 
     ~PipelineMdl() override {
+        vmaDestroyBuffer( Context::instance().allocator(), _lightsBuffer, _lightsAllocation );
+
+        vkDestroyDescriptorSetLayout( Context::instance().device(), _lightsDescSetLayout, nullptr );
+
         vkDestroyDescriptorSetLayout( Context::instance().device(), _textureDescSetLayout, nullptr );
     }
 
@@ -268,8 +276,10 @@ export struct PipelineMdl final : Pipeline {
         };
 
         // ===========================================================================
-        // Pipeline layout - one texture sampler descriptor set plus push constants
-        // holding projection + modelview matrices.
+        // Pipeline layout - one texture sampler descriptor set (set 0, owned per
+        // MdlDrawable) plus the pipeline-owned lights UBO set (set 1), and push
+        // constants holding projection + view + model matrices (three mat4 = 192
+        // bytes, vertex stage) for world-space per-pixel lighting in the shader.
         // ===========================================================================
 
         const auto textureBind = VkDescriptorSetLayoutBinding{
@@ -292,16 +302,39 @@ export struct PipelineMdl final : Pipeline {
         vkCreateDescriptorSetLayout( Context::instance().device(), &textureDescSetCreateInfo, nullptr,
                                      &_textureDescSetLayout );
 
-        std::array<VkDescriptorSetLayout, 1> descSetLayouts{ _textureDescSetLayout };
+        const auto lightsBind = VkDescriptorSetLayoutBinding{
+            //
+            .binding = 0,
+            .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+            .descriptorCount = 1,
+            .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
+        };
 
-        const auto projectionModelviewPc = VkPushConstantRange{
+        const auto lightsDescSetCreateInfo = VkDescriptorSetLayoutCreateInfo{
+            //
+            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+            .pNext = nullptr,
+            .flags = 0,
+            .bindingCount = 1,
+            .pBindings = &lightsBind,
+        };
+
+        if ( const auto err = vkCreateDescriptorSetLayout( Context::instance().device(), &lightsDescSetCreateInfo,
+                                                           nullptr, &_lightsDescSetLayout );
+             err != VK_SUCCESS ) {
+            log::fatal()( "failed to create lights descriptor set layout with code {}!", string_VkResult( err ) );
+        }
+
+        std::array<VkDescriptorSetLayout, 2> descSetLayouts{ _textureDescSetLayout, _lightsDescSetLayout };
+
+        const auto projectionViewModelPc = VkPushConstantRange{
             //
             .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
             .offset = 0,
-            .size = sizeof( float ) * 16 * 2,
+            .size = sizeof( float ) * 16 * 3,
         };
 
-        const auto pushConstantRanges = std::array<VkPushConstantRange, 1>{ projectionModelviewPc };
+        const auto pushConstantRanges = std::array<VkPushConstantRange, 1>{ projectionViewModelPc };
 
         const auto pipelineLayoutInfo = VkPipelineLayoutCreateInfo{
             //
@@ -353,6 +386,10 @@ export struct PipelineMdl final : Pipeline {
              err != VK_SUCCESS ) {
             log::fatal()( "failed to create graphics pipeline with code {}!", string_VkResult( err ) );
         }
+
+        initLightsUbo();
+
+        initLightsDescriptorSet();
     }
 
     [[nodiscard]] auto pipelineSescSetsLayout() const -> std::array<VkDescriptorSetLayout, 1> {
@@ -360,8 +397,111 @@ export struct PipelineMdl final : Pipeline {
         return { _textureDescSetLayout };
     }
 
+    [[nodiscard]] auto lightsDescriptorSet() const -> VkDescriptorSet override {
+        //
+        return _lightsDescSet;
+    }
+
+    // Copies the packed lights block into the persistently mapped UBO only when
+    // its content changed (memcmp guard). Lights are static per run, so this
+    // writes exactly once on the first frame before the first submit - safe
+    // with any number of frames in flight.
+    auto updateLights( const void* data, const size_t size ) -> void override {
+        if ( size > lightsUboBytes ) {
+            log::fatal()( "lights data block of {} bytes exceeds the lights UBO size {}", size, lightsUboBytes );
+        }
+
+        if ( std::memcmp( _lightsMapped, data, size ) == 0 ) {
+            return;
+        }
+
+        std::memcpy( _lightsMapped, data, size );
+    }
+
+private:
+    // Host-visible persistently mapped buffer backing the lights UBO, matching
+    // the PipelineForwardLight allocation pattern.
+    auto initLightsUbo() -> void {
+        const auto bufferInfo = VkBufferCreateInfo{
+            //
+            .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+            .pNext = nullptr,
+            .size = lightsUboBytes,
+            .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+            .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        };
+
+        const auto allocInfo = VmaAllocationCreateInfo{
+            //
+            .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
+            .usage = VMA_MEMORY_USAGE_CPU_TO_GPU,
+        };
+
+        if ( const auto err = vmaCreateBuffer( Context::instance().allocator(), &bufferInfo, &allocInfo, &_lightsBuffer,
+                                               &_lightsAllocation, nullptr );
+             err != VK_SUCCESS ) {
+            log::fatal()( "failed to create lights UBO buffer with code {}!", string_VkResult( err ) );
+        }
+
+        auto allocationInfo = VmaAllocationInfo{};
+
+        vmaGetAllocationInfo( Context::instance().allocator(), _lightsAllocation, &allocationInfo );
+
+        _lightsMapped = allocationInfo.pMappedData;
+    }
+
+    // One uniform buffer set from the shared descriptor pool. The set itself
+    // dies with the pool (same lifetime as the MdlDrawable skin set).
+    auto initLightsDescriptorSet() -> void {
+        const auto allocInfo = VkDescriptorSetAllocateInfo{
+            //
+            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+            .pNext = nullptr,
+            .descriptorPool = Context::instance().descriptorPool(),
+            .descriptorSetCount = 1,
+            .pSetLayouts = &_lightsDescSetLayout,
+        };
+
+        if ( const auto err = vkAllocateDescriptorSets( Context::instance().device(), &allocInfo, &_lightsDescSet );
+             err != VK_SUCCESS ) {
+            log::fatal()( "PipelineMdl descriptor set allocation failed: {}", string_VkResult( err ) );
+        }
+
+        const auto bufferInfo = VkDescriptorBufferInfo{
+            //
+            .buffer = _lightsBuffer,
+            .offset = 0,
+            .range = lightsUboBytes,
+        };
+
+        const auto write = VkWriteDescriptorSet{
+            //
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .pNext = nullptr,
+            .dstSet = _lightsDescSet,
+            .dstBinding = 0,
+            .dstArrayElement = 0,
+            .descriptorCount = 1,
+            .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+            .pImageInfo = nullptr,
+            .pBufferInfo = &bufferInfo,
+            .pTexelBufferView = nullptr,
+        };
+
+        vkUpdateDescriptorSets( Context::instance().device(), 1, &write, 0, nullptr );
+    }
+
 private:
     VkDescriptorSetLayout _textureDescSetLayout{};
+
+    VkDescriptorSetLayout _lightsDescSetLayout{ VK_NULL_HANDLE };
+
+    VkDescriptorSet _lightsDescSet{ VK_NULL_HANDLE };
+
+    VkBuffer _lightsBuffer{ VK_NULL_HANDLE };
+    VmaAllocation _lightsAllocation{ VK_NULL_HANDLE };
+
+    void* _lightsMapped{};
 };
 
 }  // namespace tire

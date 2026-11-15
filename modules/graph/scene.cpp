@@ -14,6 +14,7 @@ import : drawvisitor;
 import : flycamera;
 import : stategroup;
 import : visitor;
+import : light;
 import : lightvisitor;
 
 import context;
@@ -57,6 +58,8 @@ public:
             locale->accept( collector );
         }
 
+        _omniLights = collector.omniLights();
+
         auto dv = DrawVisitor{ cb, _camera->projectionMatrix(), _camera->viewMatrix(), collector.omniLights() };
 
         for ( auto&& locale : _locales ) {
@@ -66,6 +69,14 @@ public:
         if ( _postDraw ) {
             _postDraw( cb, dt );
         }
+    }
+
+    // Omni lights collected by the most recent walk() - consumed by external
+    // draw passes (e.g. the mdl pass) that need the same lights as the
+    // internal DrawVisitor pass.
+    [[nodiscard]] auto omniLights() const -> std::vector<OmniLightData> {
+        //
+        return _omniLights;
     }
 
     // Applies an external visitor to every locale. Injects extra draw passes
@@ -100,6 +111,8 @@ public:
 
 private:
     std::vector<std::shared_ptr<Locale>> _locales{};
+
+    std::vector<OmniLightData> _omniLights{};
 
     std::shared_ptr<FlyCamera> _camera{ std::make_shared<FlyCamera>() };
 
