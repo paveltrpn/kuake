@@ -165,7 +165,7 @@ auto Context::renderCommandScope( uint32_t frameId, VkSemaphore uploadFinishedSe
 
     const auto [viewportWidth, viewportHeight] = viewportSize();
 
-    VkClearValue clearColor = { .color = { 0.0f, 0.0f, 0.0f, 1.0f } };
+    VkClearValue clearColor = { .color = { 0.2f, 0.3f, 0.4f, 1.0f } };
 
     // Dynamic render.
     VkRenderingAttachmentInfoKHR colorAttachmentInfo{ .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR,
