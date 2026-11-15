@@ -36,7 +36,9 @@ import render;
 import : testscene;
 
 export struct BareWindow final {
-    BareWindow() {
+    BareWindow( int argc, char** argv ) {
+        parseCmdLineArgs( argc, argv );
+
         // Initialize GlobalEventEmitter singleton.
         tire::GlobalEventEmitter::init();
 
@@ -220,6 +222,11 @@ export struct BareWindow final {
     }
 
 private:
+    auto parseCmdLineArgs( int argc, char** argv ) -> void {
+        //
+    }
+
+private:
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};
 
@@ -232,4 +239,7 @@ private:
     std::shared_ptr<tire::RenderVK> _render;
 
     bool _cursorCaptured{ false };
+
+    std::optional<std::string> _id1Path{ std::nullopt };
+    bool _listPakEntries{ false };
 };
