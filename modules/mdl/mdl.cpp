@@ -6,6 +6,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <expected>
 #include <format>
 #include <print>
 #include <stdexcept>
@@ -18,8 +19,7 @@ import : structs;
 
 namespace tire {
 
-// NOTE: the ErrorCatalog.
-enum class MdlParseErrorCatalog {
+enum class MdlParseError {
     Success = 0,
     DataTooSmall,
     BadMagic,
@@ -40,65 +40,20 @@ enum class MdlParseErrorCatalog {
 // ============================================================================
 
 // Sequential blob reader over mdl byte data, every read is bounds-checked and
-// throws std::runtime_error with needed bytes, offset and available count on
-// truncation. Reads use std::memcpy with a little-endian host assumption,
-// same as the reference LittleLong(x) TODO.
-//
-// DEAR AGENT: remove all throw from read and parse methods, this methods must return std::expected.
-// Intorduce a common data blob parse method, this method propagate a inner methos expected and throws in one single place.
+// returns std::expected with an MdlParseErrorCatalog code on truncation. Reads
+// use std::memcpy with a little-endian host assumption, same as the reference
+// LittleLong(x) TODO.
 export struct Mdl final {
 public:
     Mdl() = delete;
 
-    Mdl( std::vector<std::byte> mdlData ) {
-        if ( mdlData.size() < sizeof( MdlHeader ) ) {
-            throw std::runtime_error( std::format( "mdl: data too small: {} bytes, header requires {} bytes",
-                                                   mdlData.size(), sizeof( MdlHeader ) ) );
-        }
+    Mdl( std::vector<std::byte> mdlData )
+        : _data{ std::move( mdlData ) } {
+        //
+        const auto parsed = parse();
 
-        _data = std::move( mdlData );
-
-        std::memcpy( &_mdlHeader, _data.data(), sizeof( MdlHeader ) );
-
-        if ( _mdlHeader._ident != mdlMagic ) {
-            throw std::runtime_error( std::format( "mdl: bad magic, not an MDL file: {}", _mdlHeader._ident ) );
-        }
-
-        if ( _mdlHeader._version != 6 ) {
-            throw std::runtime_error( std::format( "mdl: unsupported version: {}", _mdlHeader._version ) );
-        }
-
-        if ( _mdlHeader._numSkins < 1 ) {
-            throw std::runtime_error( "mdl: model has no skins" );
-        }
-
-        if ( ( _mdlHeader._skinWidth < 1 ) || ( _mdlHeader._skinHeight < 1 ) ) {
-            throw std::runtime_error(
-                std::format( "mdl: invalid skin dimensions {}x{}", _mdlHeader._skinWidth, _mdlHeader._skinHeight ) );
-        }
-
-        if ( _mdlHeader._numVerts < 1 ) {
-            throw std::runtime_error( "mdl: model has no vertices" );
-        }
-
-        if ( _mdlHeader._numTris < 1 ) {
-            throw std::runtime_error( "mdl: model has no triangles" );
-        }
-
-        if ( _mdlHeader._numFrames < 1 ) {
-            throw std::runtime_error( "mdl: model has no frames" );
-        }
-
-        skip( sizeof( MdlHeader ), "header" );
-
-        _skins = parseSkins( _mdlHeader._numSkins, _mdlHeader._skinWidth, _mdlHeader._skinHeight );
-        _texCoords = parseTexCoords( _mdlHeader._numVerts );
-        _triangles = parseTriangles( _mdlHeader._numTris );
-        _frames = parseFrames( _mdlHeader._numVerts, _mdlHeader._numFrames );
-
-        if ( _offset != _data.size() ) {
-            throw std::runtime_error(
-                std::format( "mdl: trailing bytes after frames: {} extra", _data.size() - _offset ) );
+        if ( !parsed.has_value() ) {
+            throw std::runtime_error( getErrorMessage( parsed.error(), _mdlHeader, _data.size(), _offset ) );
         }
     }
 
@@ -158,8 +113,12 @@ public:
 private:
     // DEAR AGENT: introduce a concept for this.
     template <typename T>
-    auto read() -> T {
-        require( sizeof( T ), "read" );
+    auto read() -> std::expected<T, MdlParseError> {
+        const auto required = require( sizeof( T ) );
+
+        if ( !required.has_value() ) {
+            return std::unexpected( required.error() );
+        }
 
         if constexpr ( std::is_same_v<T, int32_t> ) {
             auto value{ int32_t{} };
@@ -186,8 +145,12 @@ private:
         }
     }
 
-    auto read( size_t count ) -> std::vector<std::byte> {
-        require( count, "read" );
+    auto read( size_t count ) -> std::expected<std::vector<std::byte>, MdlParseError> {
+        const auto required{ require( count ) };
+
+        if ( !required.has_value() ) {
+            return std::unexpected( required.error() );
+        }
 
         auto bytes{ std::vector<std::byte>( count ) };
 
@@ -200,9 +163,16 @@ private:
         return bytes;
     }
 
-    auto skip( size_t count, std::string_view section ) -> void {
-        require( count, section );
+    auto skip( size_t count ) -> std::expected<void, MdlParseError> {
+        const auto required{ require( count ) };
+
+        if ( !required.has_value() ) {
+            return std::unexpected( required.error() );
+        }
+
         _offset += count;
+
+        return {};
     }
 
     [[nodiscard]]
@@ -211,48 +181,75 @@ private:
         return _offset;
     }
 
-    auto require( size_t count, std::string_view section ) const -> void {
+    auto require( size_t count ) const -> std::expected<void, MdlParseError> {
         if ( ( _offset + count ) > _data.size() ) {
-            throw std::runtime_error( std::format( "mdl: truncated {}: {} bytes needed at offset {}, {} available",
-                                                   section, count, _offset, _data.size() - _offset ) );
+            return std::unexpected( MdlParseError::TruncatedData );
         }
+
+        return {};
     }
 
     // Parses numSkins skin entries, each a single skinWidth * skinHeight
     // palette-index image or an animated group of images with cumulative end-time
     // intervals.
-    auto parseSkins( int32_t numSkins, int32_t skinWidth, int32_t skinHeight ) -> std::vector<MdlSkin> {
-        auto skins{ std::vector<MdlSkin>{} };
+    auto parseSkins( int32_t numSkins, int32_t skinWidth, int32_t skinHeight )
+        -> std::expected<std::vector<MdlSkin>, MdlParseError> {
+        auto skins = std::vector<MdlSkin>{};
 
-        const auto imageSize{ static_cast<size_t>( skinWidth ) * static_cast<size_t>( skinHeight ) };
+        const auto imageSize = static_cast<size_t>( skinWidth ) * static_cast<size_t>( skinHeight );
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numSkins ); ++i ) {
-            const auto rawType{ read<int32_t>() };
+            const auto rawType = read<int32_t>();
+
+            if ( !rawType.has_value() ) {
+                return std::unexpected( rawType.error() );
+            }
 
             auto skin{ MdlSkin{} };
 
-            if ( rawType == 0 ) {
+            if ( rawType.value() == 0 ) {
                 skin._type = MdlSkinType::SINGLE;
 
-                skin._images.push_back( read( imageSize ) );
+                const auto image = read( imageSize );
+
+                if ( !image.has_value() ) {
+                    return std::unexpected( image.error() );
+                }
+
+                skin._images.push_back( std::move( image.value() ) );
             } else {
                 skin._type = MdlSkinType::GROUP;
 
-                const auto count{ read<int32_t>() };
+                const auto count = read<int32_t>();
 
-                if ( count < 1 ) {
-                    throw std::runtime_error(
-                        std::format( "mdl: skin group {} has {} images, at least 1 required", i, count ) );
+                if ( !count.has_value() ) {
+                    return std::unexpected( count.error() );
                 }
 
-                const auto images{ static_cast<size_t>( count ) };
+                if ( count.value() < 1 ) {
+                    return std::unexpected( MdlParseError::InvalidSkinGroupCount );
+                }
+
+                const auto images{ static_cast<size_t>( count.value() ) };
 
                 for ( size_t j{ 0 }; j < images; ++j ) {
-                    skin._intervals.push_back( read<float>() );
+                    const auto interval{ read<float>() };
+
+                    if ( !interval.has_value() ) {
+                        return std::unexpected( interval.error() );
+                    }
+
+                    skin._intervals.push_back( interval.value() );
                 }
 
                 for ( size_t j{ 0 }; j < images; ++j ) {
-                    skin._images.push_back( read( imageSize ) );
+                    const auto image = read( imageSize );
+
+                    if ( !image.has_value() ) {
+                        return std::unexpected( image.error() );
+                    }
+
+                    skin._images.push_back( std::move( image.value() ) );
                 }
             }
 
@@ -263,15 +260,33 @@ private:
     }
 
     // Parses numVerts texture coordinates, 12 bytes each.
-    auto parseTexCoords( int32_t numVerts ) -> std::vector<MdlTexCoord> {
+    auto parseTexCoords( int32_t numVerts ) -> std::expected<std::vector<MdlTexCoord>, MdlParseError> {
         auto texCoords{ std::vector<MdlTexCoord>{} };
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
+            const auto onseam{ read<int32_t>() };
+
+            if ( !onseam.has_value() ) {
+                return std::unexpected( onseam.error() );
+            }
+
+            const auto s{ read<int32_t>() };
+
+            if ( !s.has_value() ) {
+                return std::unexpected( s.error() );
+            }
+
+            const auto t{ read<int32_t>() };
+
+            if ( !t.has_value() ) {
+                return std::unexpected( t.error() );
+            }
+
             auto texCoord{ MdlTexCoord{} };
 
-            texCoord._onseam = read<int32_t>();
-            texCoord._s = read<int32_t>();
-            texCoord._t = read<int32_t>();
+            texCoord._onseam = onseam.value();
+            texCoord._s = s.value();
+            texCoord._t = t.value();
 
             texCoords.push_back( texCoord );
         }
@@ -280,16 +295,40 @@ private:
     }
 
     // Parses numTris triangles, 16 bytes each.
-    auto parseTriangles( int32_t numTris ) -> std::vector<MdlTriangle> {
+    auto parseTriangles( int32_t numTris ) -> std::expected<std::vector<MdlTriangle>, MdlParseError> {
         auto triangles{ std::vector<MdlTriangle>{} };
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numTris ); ++i ) {
+            const auto facesFront = read<int32_t>();
+
+            if ( !facesFront.has_value() ) {
+                return std::unexpected( facesFront.error() );
+            }
+
+            const auto vertex0 = read<int32_t>();
+
+            if ( !vertex0.has_value() ) {
+                return std::unexpected( vertex0.error() );
+            }
+
+            const auto vertex1 = read<int32_t>();
+
+            if ( !vertex1.has_value() ) {
+                return std::unexpected( vertex1.error() );
+            }
+
+            const auto vertex2 = read<int32_t>();
+
+            if ( !vertex2.has_value() ) {
+                return std::unexpected( vertex2.error() );
+            }
+
             auto triangle{ MdlTriangle{} };
 
-            triangle._facesFront = read<int32_t>();
-            triangle._vertex[0] = read<int32_t>();
-            triangle._vertex[1] = read<int32_t>();
-            triangle._vertex[2] = read<int32_t>();
+            triangle._facesFront = facesFront.value();
+            triangle._vertex[0] = vertex0.value();
+            triangle._vertex[1] = vertex1.value();
+            triangle._vertex[2] = vertex2.value();
 
             triangles.push_back( triangle );
         }
@@ -299,56 +338,113 @@ private:
 
     // Reads one pose: bbox min and max, name and numVerts packed vertices,
     // 4 bytes each.
-    auto readPose( int32_t numVerts ) -> MdlSimpleFrame {
+    auto readPose( int32_t numVerts ) -> std::expected<MdlSimpleFrame, MdlParseError> {
         const auto bboxMin{ read<MdlVertex>() };
+
+        if ( !bboxMin.has_value() ) {
+            return std::unexpected( bboxMin.error() );
+        }
+
         const auto bboxMax{ read<MdlVertex>() };
+
+        if ( !bboxMax.has_value() ) {
+            return std::unexpected( bboxMax.error() );
+        }
+
         const auto name{ read<std::array<char, mdlNameSize>>() };
+
+        if ( !name.has_value() ) {
+            return std::unexpected( name.error() );
+        }
 
         auto verts{ std::vector<MdlVertex>{} };
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
-            verts.push_back( read<MdlVertex>() );
+            const auto vertex{ read<MdlVertex>() };
+
+            if ( !vertex.has_value() ) {
+                return std::unexpected( vertex.error() );
+            }
+
+            verts.push_back( vertex.value() );
         }
 
-        return MdlSimpleFrame{ bboxMin, bboxMax, name, std::move( verts ) };
+        return MdlSimpleFrame{ bboxMin.value(), bboxMax.value(), name.value(), std::move( verts ) };
     }
 
     // Parses numFrames frame entries, each a single pose or an animated group of
     // poses with cumulative end-time intervals, group subframes carry no type
     // field of their own.
-    auto parseFrames( int32_t numVerts, int32_t numFrames ) -> std::vector<MdlFrame> {
+    auto parseFrames( int32_t numVerts, int32_t numFrames ) -> std::expected<std::vector<MdlFrame>, MdlParseError> {
         auto frames{ std::vector<MdlFrame>{} };
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numFrames ); ++i ) {
             const auto rawType{ read<int32_t>() };
 
+            if ( !rawType.has_value() ) {
+                return std::unexpected( rawType.error() );
+            }
+
             auto frame{ MdlFrame{} };
 
-            if ( rawType == 0 ) {
+            if ( rawType.value() == 0 ) {
                 frame._type = MdlFrameType::SIMPLE;
 
-                frame._frames.push_back( readPose( numVerts ) );
+                const auto pose{ readPose( numVerts ) };
+
+                if ( !pose.has_value() ) {
+                    return std::unexpected( pose.error() );
+                }
+
+                frame._frames.push_back( std::move( pose.value() ) );
             } else {
                 frame._type = MdlFrameType::GROUP;
 
                 const auto count{ read<int32_t>() };
 
-                if ( count < 1 ) {
-                    throw std::runtime_error(
-                        std::format( "mdl: frame group {} has {} poses, at least 1 required", i, count ) );
+                if ( !count.has_value() ) {
+                    return std::unexpected( count.error() );
                 }
 
-                const auto poses{ static_cast<size_t>( count ) };
+                if ( count.value() < 1 ) {
+                    return std::unexpected( MdlParseError::InvalidFrameGroupCount );
+                }
 
-                frame._min = read<MdlVertex>();
-                frame._max = read<MdlVertex>();
+                const auto poses{ static_cast<size_t>( count.value() ) };
+
+                const auto frameMin{ read<MdlVertex>() };
+
+                if ( !frameMin.has_value() ) {
+                    return std::unexpected( frameMin.error() );
+                }
+
+                const auto frameMax{ read<MdlVertex>() };
+
+                if ( !frameMax.has_value() ) {
+                    return std::unexpected( frameMax.error() );
+                }
+
+                frame._min = frameMin.value();
+                frame._max = frameMax.value();
 
                 for ( size_t j{ 0 }; j < poses; ++j ) {
-                    frame._intervals.push_back( read<float>() );
+                    const auto interval{ read<float>() };
+
+                    if ( !interval.has_value() ) {
+                        return std::unexpected( interval.error() );
+                    }
+
+                    frame._intervals.push_back( interval.value() );
                 }
 
                 for ( size_t j{ 0 }; j < poses; ++j ) {
-                    frame._frames.push_back( readPose( numVerts ) );
+                    const auto pose{ readPose( numVerts ) };
+
+                    if ( !pose.has_value() ) {
+                        return std::unexpected( pose.error() );
+                    }
+
+                    frame._frames.push_back( std::move( pose.value() ) );
                 }
             }
 
@@ -358,35 +454,114 @@ private:
         return frames;
     }
 
+    // Common data blob parse entry: validates the header, runs all sub-parsers
+    // and checks for trailing bytes, propagating the first inner error.
+    auto parse() -> std::expected<void, MdlParseError> {
+        if ( _data.size() < sizeof( MdlHeader ) ) {
+            return std::unexpected( MdlParseError::DataTooSmall );
+        }
+
+        std::memcpy( &_mdlHeader, _data.data(), sizeof( MdlHeader ) );
+
+        if ( _mdlHeader._ident != mdlMagic ) {
+            return std::unexpected( MdlParseError::BadMagic );
+        }
+
+        if ( _mdlHeader._version != 6 ) {
+            return std::unexpected( MdlParseError::UnsupportedVersion );
+        }
+
+        if ( _mdlHeader._numSkins < 1 ) {
+            return std::unexpected( MdlParseError::NoSkins );
+        }
+
+        if ( ( _mdlHeader._skinWidth < 1 ) || ( _mdlHeader._skinHeight < 1 ) ) {
+            return std::unexpected( MdlParseError::InvalidSkinDimensions );
+        }
+
+        if ( _mdlHeader._numVerts < 1 ) {
+            return std::unexpected( MdlParseError::NoVertices );
+        }
+
+        if ( _mdlHeader._numTris < 1 ) {
+            return std::unexpected( MdlParseError::NoTriangles );
+        }
+
+        if ( _mdlHeader._numFrames < 1 ) {
+            return std::unexpected( MdlParseError::NoFrames );
+        }
+
+        const auto headerSkipped{ skip( sizeof( MdlHeader ) ) };
+
+        if ( !headerSkipped.has_value() ) {
+            return std::unexpected( headerSkipped.error() );
+        }
+
+        const auto skins{ parseSkins( _mdlHeader._numSkins, _mdlHeader._skinWidth, _mdlHeader._skinHeight ) };
+
+        if ( !skins.has_value() ) {
+            return std::unexpected( skins.error() );
+        }
+
+        const auto texCoords{ parseTexCoords( _mdlHeader._numVerts ) };
+
+        if ( !texCoords.has_value() ) {
+            return std::unexpected( texCoords.error() );
+        }
+
+        const auto triangles{ parseTriangles( _mdlHeader._numTris ) };
+
+        if ( !triangles.has_value() ) {
+            return std::unexpected( triangles.error() );
+        }
+
+        const auto frames{ parseFrames( _mdlHeader._numVerts, _mdlHeader._numFrames ) };
+
+        if ( !frames.has_value() ) {
+            return std::unexpected( frames.error() );
+        }
+
+        _skins = std::move( skins.value() );
+        _texCoords = std::move( texCoords.value() );
+        _triangles = std::move( triangles.value() );
+        _frames = std::move( frames.value() );
+
+        if ( _offset != _data.size() ) {
+            return std::unexpected( MdlParseError::TrailingBytes );
+        }
+
+        return {};
+    }
+
 private:
-    static auto getErrorMessage( MdlParseErrorCatalog error, const MdlHeader& hdr, size_t dataSize, size_t offset )
+    static auto getErrorMessage( MdlParseError error, const MdlHeader& hdr, size_t dataSize, size_t offset )
         -> std::string {
         switch ( error ) {
-            case MdlParseErrorCatalog::DataTooSmall:
+            case MdlParseError::DataTooSmall:
                 return std::format( "mdl: data too small: {} bytes, header requires {} bytes", dataSize,
                                     sizeof( MdlHeader ) );
-            case MdlParseErrorCatalog::BadMagic:
+            case MdlParseError::BadMagic:
                 return std::format( "mdl: bad magic, not an MDL file: {}", hdr._ident );
-            case MdlParseErrorCatalog::UnsupportedVersion:
+            case MdlParseError::UnsupportedVersion:
                 return std::format( "mdl: unsupported version: {}", hdr._version );
-            case MdlParseErrorCatalog::NoSkins:
+            case MdlParseError::NoSkins:
                 return "mdl: model has no skins";
-            case MdlParseErrorCatalog::InvalidSkinDimensions:
+            case MdlParseError::InvalidSkinDimensions:
                 return std::format( "mdl: invalid skin dimensions {}x{}", hdr._skinWidth, hdr._skinHeight );
-            case MdlParseErrorCatalog::NoVertices:
+            case MdlParseError::NoVertices:
                 return "mdl: model has no vertices";
-            case MdlParseErrorCatalog::NoTriangles:
+            case MdlParseError::NoTriangles:
                 return "mdl: model has no triangles";
-            case MdlParseErrorCatalog::NoFrames:
+            case MdlParseError::NoFrames:
                 return "mdl: model has no frames";
-            case MdlParseErrorCatalog::TruncatedData:
+            case MdlParseError::TruncatedData:
                 return std::format( "mdl: truncated data: needed more bytes at offset {}, {} available", offset,
                                     dataSize );
-            case MdlParseErrorCatalog::InvalidSkinGroupCount:
+            case MdlParseError::InvalidSkinGroupCount:
                 return "mdl: skin group has < 1 images, at least 1 required";
-            case MdlParseErrorCatalog::InvalidFrameGroupCount:
+            case MdlParseError::InvalidFrameGroupCount:
                 return "mdl: frame group has < 1 poses, at least 1 required";
-            case MdlParseErrorCatalog::TrailingBytes:
+            case MdlParseError::TrailingBytes:
                 return std::format( "mdl: trailing bytes after frames: {} extra", dataSize - offset );
             default:
                 return "mdl: unknown parsing error";
