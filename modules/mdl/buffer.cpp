@@ -2,11 +2,9 @@ module;
 
 #include <memory>
 #include <array>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <limits>
 #include <utility>
 #include <vector>
 
@@ -18,6 +16,7 @@ module;
 export module mdl : buffer;
 
 import : structs;
+import : anorms;
 import : mdl;
 
 import context;
@@ -37,8 +36,8 @@ namespace tire {
 // Frame index == pose index (GROUP frame entries contribute every pose of
 // their _frames list). Buffer layout mirrors UiGeometryBuffer sectioning:
 //   section A (per-pose): pos3 + normal3 interleaved, frameVertexCount
-//                         vertices per pose, computed from triangle geometry,
-//                         backfaces carry a negated normal;
+//                         vertices per pose, normals taken from the anorms
+//                         table via the pose vertex normal index;
 //   section B (constant): uv per triangle corner, frame-invariant.
 export struct MdlBuffer final {
     explicit MdlBuffer( std::shared_ptr<Mdl> mdl ) {
@@ -127,8 +126,8 @@ export struct MdlBuffer final {
         }
 
         // Section A: per-pose expanded triangle list, pos3 + normal3 per
-        // vertex. Normals come from the pose geometry itself, not from the
-        // anorms table; backfaces are stored with reversed winding.
+        // vertex. Normals come from the anorms table, indexed by each pose
+        // vertex normal index (see the alias mdl spec).
         for ( size_t poseIndex{ 0 }; poseIndex < poseCount; ++poseIndex ) {
             const auto& pose = poses[poseIndex];
 
@@ -160,46 +159,30 @@ export struct MdlBuffer final {
                         header._scale[1] * static_cast<float>( packed._v[1] ) + header._translate[1];
                     vertexData[corner * 6 + 2] =
                         header._scale[2] * static_cast<float>( packed._v[2] ) + header._translate[2];
+
+                    // Per-vertex normal from the anorms table, selected by the
+                    // pose vertex normal index (alias mdl spec). Indices past
+                    // the table are out of range - a bug in old modelers that
+                    // wrote 255 here - so warn and fall back to a unit z
+                    // normal; the fragment shader clamps with max(dot(n, L), 0)
+                    // so any fallback direction is safe.
+                    const auto normalIndex = static_cast<size_t>( packed._normalIndex );
+
+                    if ( normalIndex >= mdlAnorms.size() ) {
+                        log::warning()( "MdlBuffer triangle {} corner {} normal index {} out of range, anorms table size is {}",
+                                        triIndex, corner, normalIndex, mdlAnorms.size() );
+
+                        vertexData[corner * 6 + 3] = 0.0f;
+                        vertexData[corner * 6 + 4] = 0.0f;
+                        vertexData[corner * 6 + 5] = 1.0f;
+                    } else {
+                        const auto& normal = mdlAnorms[normalIndex];
+
+                        vertexData[corner * 6 + 3] = normal[0];
+                        vertexData[corner * 6 + 4] = normal[1];
+                        vertexData[corner * 6 + 5] = normal[2];
+                    }
                 }
-
-                // Geometric normal of this triangle in this pose:
-                // n = normalize(cross(v1 - v0, v2 - v0)), negated for
-                // backfaces. Degenerate triangles keep a zero normal.
-                const auto edge1X = vertexData[6] - vertexData[0];
-                const auto edge1Y = vertexData[7] - vertexData[1];
-                const auto edge1Z = vertexData[8] - vertexData[2];
-
-                const auto edge2X = vertexData[12] - vertexData[0];
-                const auto edge2Y = vertexData[13] - vertexData[1];
-                const auto edge2Z = vertexData[14] - vertexData[2];
-
-                auto normalX = edge1Y * edge2Z - edge1Z * edge2Y;
-                auto normalY = edge1Z * edge2X - edge1X * edge2Z;
-                auto normalZ = edge1X * edge2Y - edge1Y * edge2X;
-
-                if ( triangle._facesFront == 0 ) {
-                    normalX = -normalX;
-                    normalY = -normalY;
-                    normalZ = -normalZ;
-                }
-
-                const auto normalLength = std::sqrt( normalX * normalX + normalY * normalY + normalZ * normalZ );
-
-                if ( normalLength > std::numeric_limits<float>::epsilon() ) {
-                    normalX /= normalLength;
-                    normalY /= normalLength;
-                    normalZ /= normalLength;
-                }
-
-                vertexData[3] = normalX;
-                vertexData[4] = normalY;
-                vertexData[5] = normalZ;
-                vertexData[9] = normalX;
-                vertexData[10] = normalY;
-                vertexData[11] = normalZ;
-                vertexData[15] = normalX;
-                vertexData[16] = normalY;
-                vertexData[17] = normalZ;
             }
         }
 

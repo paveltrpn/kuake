@@ -44,8 +44,9 @@ export struct PipelineMdl final : Pipeline {
     // contract of MdlBuffer::recordDrawCmd - two vertex bindings from the same
     // device buffer, binding 0 for the per-pose pos3+normal3 interleaved
     // triangle list and binding 1 for the frame-invariant uv2 section whose
-    // offset is supplied at draw time. No culling since the buffer stores
-    // backfaces with reversed winding.
+    // offset is supplied at draw time. No culling: per the alias mdl spec
+    // facesFront is a uv seam flag, not a winding or culling flag, so all
+    // triangles stay drawable.
     auto buildPipeline( const Program& program ) -> void override {
         const auto shaderStages = createShaderStages( program );
 

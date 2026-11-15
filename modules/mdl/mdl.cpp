@@ -40,7 +40,7 @@ enum class MdlParseError {
 // ============================================================================
 
 // Sequential blob reader over mdl byte data, every read is bounds-checked and
-// returns std::expected with an MdlParseErrorCatalog code on truncation. Reads
+// returns std::expected with an MdlParseError code on truncation. Reads
 // use std::memcpy with a little-endian host assumption, same as the reference
 // LittleLong(x) TODO.
 export struct Mdl final {
@@ -57,11 +57,11 @@ public:
         }
     }
 
-    Mdl( const Mdl& other ) = delete;
-    Mdl( Mdl&& other ) = delete;
+    Mdl( const Mdl& other ) = default;
+    Mdl( Mdl&& other ) = default;
 
-    auto operator=( const Mdl& other ) -> Mdl& = delete;
-    auto operator=( Mdl&& other ) -> Mdl& = delete;
+    auto operator=( const Mdl& other ) -> Mdl& = default;
+    auto operator=( Mdl&& other ) -> Mdl& = default;
 
     ~Mdl() = default;
 
