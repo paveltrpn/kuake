@@ -4,13 +4,19 @@ module;
 
 #include <vulkan/vulkan.h>
 
-export module mdl : mdldrawvisitor;
+export module graph : mdldrawvisitor;
 
-import graph;
 import algebra;
 import pipeline;
 
 import : mdldrawable;
+import : visitor;
+import : lightvisitor;
+import : light;
+import : matrixstack;
+import : group;
+import : stategroup;
+import : transformgroup;
 
 namespace tire {
 

@@ -8,17 +8,15 @@ module;
 #include <vulkan/vulkan.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-export module mdl : mdldrawable;
-
-import graph;
+export module graph : mdldrawable;
 
 import context;
 import image;
 import log;
 import vkresources;
+import mdl;
 
-import : mdl;
-import : buffer;
+import : leaf;
 
 namespace tire {
 
@@ -38,8 +36,7 @@ namespace tire {
 // NOLINTNEXTLINE(cppcoreguidelines-virtual-class-destructor)
 export struct MdlDrawable final : public Leaf {
 public:
-    MdlDrawable( std::shared_ptr<Mdl> mdl, const std::array<std::byte, 768>& palette,
-                 VkDescriptorSetLayout skinLayout )
+    MdlDrawable( std::shared_ptr<Mdl> mdl, const std::array<std::byte, 768>& palette, VkDescriptorSetLayout skinLayout )
         : _buffer{ std::make_unique<MdlBuffer>( mdl ) } {
         const auto header = mdl->header();
         const auto skins = mdl->skins();
@@ -59,9 +56,7 @@ public:
     auto operator=( const MdlDrawable& other ) -> MdlDrawable& = delete;
     auto operator=( MdlDrawable&& other ) -> MdlDrawable& = delete;
 
-    ~MdlDrawable() override {
-        vkDestroySampler( Context::instance().device(), _sampler, nullptr );
-    }
+    ~MdlDrawable() override { vkDestroySampler( Context::instance().device(), _sampler, nullptr ); }
 
     auto accept( Visitor& visitor ) -> void override {
         //

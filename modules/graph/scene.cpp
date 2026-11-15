@@ -16,6 +16,8 @@ import : stategroup;
 import : visitor;
 import : light;
 import : lightvisitor;
+import : mdldrawable;
+import : mdldrawvisitor;
 
 import context;
 
@@ -58,41 +60,15 @@ public:
             locale->accept( collector );
         }
 
-        _omniLights = collector.omniLights();
+        auto omniLights = collector.omniLights();
 
-        auto dv = DrawVisitor{ cb, _camera->projectionMatrix(), _camera->viewMatrix(), collector.omniLights() };
+        // auto dv = DrawVisitor{ cb, _camera->projectionMatrix(), _camera->viewMatrix(), collector.omniLights() };
+
+        auto dv = MdlDrawVisitor{ cb, dt, _camera->projectionMatrix(), _camera->viewMatrix(), omniLights };
 
         for ( auto&& locale : _locales ) {
             locale->accept( dv );
         }
-
-        if ( _postDraw ) {
-            _postDraw( cb, dt );
-        }
-    }
-
-    // Omni lights collected by the most recent walk() - consumed by external
-    // draw passes (e.g. the mdl pass) that need the same lights as the
-    // internal DrawVisitor pass.
-    [[nodiscard]] auto omniLights() const -> std::vector<OmniLightData> {
-        //
-        return _omniLights;
-    }
-
-    // Applies an external visitor to every locale. Injects extra draw passes
-    // (e.g. the mdl pass) from outside the graph module without a graph ->
-    // mdl module dependency.
-    auto visit( Visitor& visitor ) -> void {
-        for ( auto&& locale : _locales ) {
-            locale->accept( visitor );
-        }
-    }
-
-    // Optional callback invoked at the end of walk() with the command buffer
-    // and frame dt, after the internal DrawVisitor pass.
-    auto setPostDrawCallback( std::function<void( const VkCommandBuffer, float )> callback ) -> void {
-        //
-        _postDraw = std::move( callback );
     }
 
     auto attachLocale( std::shared_ptr<Locale> child ) -> void {
@@ -111,12 +87,7 @@ public:
 
 private:
     std::vector<std::shared_ptr<Locale>> _locales{};
-
-    std::vector<OmniLightData> _omniLights{};
-
     std::shared_ptr<FlyCamera> _camera{ std::make_shared<FlyCamera>() };
-
-    std::function<void( const VkCommandBuffer, float )> _postDraw{};
 };
 
 }  // namespace tire

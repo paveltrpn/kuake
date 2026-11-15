@@ -185,17 +185,6 @@ export struct BareWindow final {
 
         auto scene = mdlScene( paks );
 
-        // Inject the mdl draw pass from outside the graph module: the
-        // hook runs at the end of Scene::walk() with the command buffer
-        // and frame dt, and traverses the scene with an MdlDrawVisitor
-        // built from the public camera matrices.
-        scene->setPostDrawCallback( [scene]( const VkCommandBuffer cb, const float dt ) -> void {
-            auto visitor = tire::MdlDrawVisitor{ cb, dt, scene->camera()->projectionMatrix(),
-                                                 scene->camera()->viewMatrix(), scene->omniLights() };
-
-            scene->visit( visitor );
-        } );
-
         _render->attachScene( std::move( scene ) );
 
         _render->preLoop();

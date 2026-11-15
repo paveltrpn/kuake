@@ -69,8 +69,6 @@ auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared
     std::vector<std::shared_ptr<tire::TransformGroup>> groups{};
 
     for ( const auto& entry : mdlEntries ) {
-        std::println( " ============== {}", entry );
-
         auto data = paks->get( entry );
 
         if ( !data.has_value() ) {
@@ -118,9 +116,9 @@ auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared
     // Omni lights above and around the model row so the per-pixel forward
     // lighting in the mdl shaders has something to work with.
     const auto lights = std::vector<std::tuple<tire::algebra::vector3f, tire::algebra::vector3f, float, float>>{
-        { tire::algebra::vector3f{ -1.5f, 2.0f, 1.0f }, tire::algebra::vector3f{ 1.0f, 0.95f, 0.85f }, 2.0f, 6.0f },
-        { tire::algebra::vector3f{ 3.0f, 2.0f, 0.0f }, tire::algebra::vector3f{ 0.3f, 0.5f, 1.0f }, 2.0f, 6.0f },
-        { tire::algebra::vector3f{ 0.0f, 1.0f, 2.5f }, tire::algebra::vector3f{ 0.25f, 1.0f, 0.4f }, 1.0f, 4.0f },
+        { tire::algebra::vector3f{ -1.5f, 2.0f, 1.0f }, tire::algebra::vector3f{ 1.0f, 1.0f, 1.0f }, 3.0f, 16.0f },
+        { tire::algebra::vector3f{ 3.0f, 2.0f, 0.0f }, tire::algebra::vector3f{ 1.0f, 1.0f, 1.0f }, 3.0f, 16.0f },
+        { tire::algebra::vector3f{ 0.0f, 1.0f, 2.5f }, tire::algebra::vector3f{ 1.0f, 1.0f, 1.0f }, 3.0f, 16.0f },
     };
 
     for ( auto [offset, color, intensity, radius] : lights ) {

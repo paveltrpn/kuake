@@ -118,6 +118,7 @@ kuake_module(graph        DEPS vkresources
                                 algebra
                                 mesh
                                 context
+                                mdl
 )
 
 kuake_module(render       DEPS log 
@@ -136,7 +137,6 @@ kuake_module(render       DEPS log
 kuake_module(pak)
 kuake_module(mdl          DEPS log
                                 context
-                                graph
                                 pipeline
                                 algebra
                                 image
