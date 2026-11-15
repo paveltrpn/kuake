@@ -32,6 +32,7 @@ import log;
 import mdl;
 import program;
 import render;
+
 import : testscene;
 
 export struct BareWindow final {
@@ -185,8 +186,7 @@ export struct BareWindow final {
             // and frame dt, and traverses the scene with an MdlDrawVisitor
             // built from the public camera matrices.
             scene->setPostDrawCallback( [scene]( const VkCommandBuffer cb, const float dt ) -> void {
-                auto visitor = tire::MdlDrawVisitor{ cb,      dt,
-                                                     scene->camera()->projectionMatrix(),
+                auto visitor = tire::MdlDrawVisitor{ cb, dt, scene->camera()->projectionMatrix(),
                                                      scene->camera()->viewMatrix(), scene->omniLights() };
 
                 scene->visit( visitor );

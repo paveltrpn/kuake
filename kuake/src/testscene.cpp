@@ -1,5 +1,6 @@
 module;
 
+#include <print>
 #include <memory>
 #include <string>
 #include <tuple>
@@ -177,6 +178,7 @@ auto mdlScene( const std::vector<std::string>& files ) -> std::shared_ptr<tire::
     std::vector<std::shared_ptr<tire::TransformGroup>> groups{};
 
     for ( const auto& file : files ) {
+        std::println( " ============== {}", file );
         auto data = readMdlFile( file );
 
         auto mdl = std::make_shared<tire::Mdl>( std::move( data ) );
