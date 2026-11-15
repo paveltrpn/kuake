@@ -31,7 +31,7 @@ public:
                                                    _bspData.size(), sizeof( DHeader ) ) );
         }
 
-        // Little-endian host assumption, same as Pak's LittleLong(x) TODO.
+        // Little-endian host assumption.
         std::memcpy( &_bspHeader, _bspData.data(), sizeof( DHeader ) );
     }
 
