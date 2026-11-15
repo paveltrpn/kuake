@@ -68,6 +68,81 @@ export struct Pipeline {
     virtual auto buildPipeline( const Program& program ) -> void = 0;
 
 protected:
+    // Builds the pipeline shader stage create infos for every stage present
+    // in the program - stages without a module are skipped.
+    [[nodiscard]] auto createShaderStages( const Program& program ) -> std::vector<VkPipelineShaderStageCreateInfo> {
+        std::vector<VkPipelineShaderStageCreateInfo> stages{};
+
+        // Add VERTEX stage
+        if ( const auto module = program.get<ShaderStageType::VERTEX>(); module != VK_NULL_HANDLE ) {
+            const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+                                                         .pNext = nullptr,
+                                                         .flags = 0,
+                                                         .stage = VK_SHADER_STAGE_VERTEX_BIT,
+                                                         .module = module,
+                                                         .pName = "main" };
+            stages.push_back( stage );
+        }
+
+        // Add FRAGMENT stage
+        if ( const auto module = program.get<ShaderStageType::FRAGMENT>(); module != VK_NULL_HANDLE ) {
+            const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+                                                         .pNext = nullptr,
+                                                         .flags = 0,
+                                                         .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
+                                                         .module = module,
+                                                         .pName = "main" };
+            stages.push_back( stage );
+        }
+
+        // Add TESSELLATION_EVALUATION stage
+        if ( const auto module = program.get<ShaderStageType::TESSELATION_EVAL>(); module != VK_NULL_HANDLE ) {
+            const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+                                                         .pNext = nullptr,
+                                                         .flags = 0,
+                                                         .stage = VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT,
+                                                         .module = module,
+                                                         .pName = "main" };
+            stages.push_back( stage );
+        }
+
+        // Add TESSELLATION CONTROL stage
+        if ( const auto module = program.get<ShaderStageType::TESSELATION_CTRL>(); module != VK_NULL_HANDLE ) {
+            const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+                                                         .pNext = nullptr,
+                                                         .flags = 0,
+                                                         .stage = VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT,
+                                                         .module = module,
+                                                         .pName = "main" };
+            stages.push_back( stage );
+        }
+
+        // Add GEOMETRY stage
+        if ( const auto module = program.get<ShaderStageType::GEOMETRY>(); module != VK_NULL_HANDLE ) {
+            const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+                                                         .pNext = nullptr,
+                                                         .flags = 0,
+                                                         .stage = VK_SHADER_STAGE_GEOMETRY_BIT,
+                                                         .module = module,
+                                                         .pName = "main" };
+            stages.push_back( stage );
+        }
+
+        // Add MESH stage
+        if ( const auto module = program.get<ShaderStageType::MESH>(); module != VK_NULL_HANDLE ) {
+            const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+                                                         .pNext = nullptr,
+                                                         .flags = 0,
+                                                         .stage = VK_SHADER_STAGE_MESH_BIT_EXT,
+                                                         .module = module,
+                                                         .pName = "main" };
+            stages.push_back( stage );
+        }
+
+        return stages;
+    }
+
+protected:
     VkPipeline _pipeline{ VK_NULL_HANDLE };
     VkPipelineLayout _layout{ VK_NULL_HANDLE };
     VkRenderPass _renderPass{ VK_NULL_HANDLE };

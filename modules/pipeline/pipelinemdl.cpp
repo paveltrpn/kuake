@@ -47,73 +47,7 @@ export struct PipelineMdl final : Pipeline {
     // offset is supplied at draw time. No culling since the buffer stores
     // backfaces with reversed winding.
     auto buildPipeline( const Program& program ) -> void override {
-        std::vector<VkPipelineShaderStageCreateInfo> shaderStages{};
-
-        // Add VERTEX stage
-        if ( const auto module = program.get( ShaderStageType::VERTEX ); module != VK_NULL_HANDLE ) {
-            const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                         .pNext = nullptr,
-                                                         .flags = 0,
-                                                         .stage = VK_SHADER_STAGE_VERTEX_BIT,
-                                                         .module = module,
-                                                         .pName = "main" };
-            shaderStages.push_back( stage );
-        }
-
-        // Add FRAGMENT stage
-        if ( const auto module = program.get( ShaderStageType::FRAGMENT ); module != VK_NULL_HANDLE ) {
-            const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                         .pNext = nullptr,
-                                                         .flags = 0,
-                                                         .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
-                                                         .module = module,
-                                                         .pName = "main" };
-            shaderStages.push_back( stage );
-        }
-
-        // Add TESSELATION_EVALUATION stage
-        if ( const auto module = program.get( ShaderStageType::TESSELATION_EVAL ); module != VK_NULL_HANDLE ) {
-            const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                         .pNext = nullptr,
-                                                         .flags = 0,
-                                                         .stage = VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT,
-                                                         .module = module,
-                                                         .pName = "main" };
-            shaderStages.push_back( stage );
-        }
-
-        // Add TESSELATION CONTROL stage
-        if ( const auto module = program.get<ShaderStageType::TESSELATION_CTRL>(); module != VK_NULL_HANDLE ) {
-            const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                         .pNext = nullptr,
-                                                         .flags = 0,
-                                                         .stage = VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT,
-                                                         .module = module,
-                                                         .pName = "main" };
-            shaderStages.push_back( stage );
-        }
-
-        // Add GEOMETRY stage
-        if ( const auto module = program.get<ShaderStageType::GEOMETRY>(); module != VK_NULL_HANDLE ) {
-            const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                         .pNext = nullptr,
-                                                         .flags = 0,
-                                                         .stage = VK_SHADER_STAGE_GEOMETRY_BIT,
-                                                         .module = module,
-                                                         .pName = "main" };
-            shaderStages.push_back( stage );
-        }
-
-        // Add MESH stage
-        if ( const auto module = program.get<ShaderStageType::MESH>(); module != VK_NULL_HANDLE ) {
-            const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-                                                         .pNext = nullptr,
-                                                         .flags = 0,
-                                                         .stage = VK_SHADER_STAGE_MESH_BIT_EXT,
-                                                         .module = module,
-                                                         .pName = "main" };
-            shaderStages.push_back( stage );
-        }
+        const auto shaderStages = createShaderStages( program );
 
         // ===========================================================================
         // Vertex input state - matches MdlBuffer::recordDrawCmd: binding 0 is the
