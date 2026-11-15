@@ -40,8 +40,9 @@ Follow it and all will be ok.
 - Do not use comment style with three slashes like `///` or classic C lang comments `/* ... */`, use two slashes for single and multiline comments.
 - Use classic C lang comments `/* ... */` for comments that provide JSDoc like documentation.  
   
-- Use curly brace (unicorn) initialization style with assignment (`const auto foo = std::bar{some value}` for example).  
-- Use uniform initializaition in form of `auto foo{}` when foo is basic type such as `int` etc.  
+- Use curly brace (unicorn) initialization style with assignment (`const auto foo = std::vector{some value}` for example).  
+- Use uniform initializaition in form of `auto foo{}` when foo is basic type such as `int` and it initializes from literal.  
+- If object initialazes by function call result then always use assignment (i.e. `auto foo = call()`).  
   
 - Use `auto`, `const auto` (same with star or ref qualification) when appropriate. 
 - Prefer `size_t` type for counter in loops.  
@@ -80,6 +81,8 @@ Follow it and all will be ok.
 - Do not use std namespace prefix on simple types (like cstdint).  
   
 - Never define multiple variables with same type on single line (i.e. `int a{}, b{}, c{};` is forbidden).  
+  
+- Use most verbose switch statement syntax, all case branches must brace enclosed and content either brak or return.  
   
 ### Project specific
 - I place a quake 1 engine related facts and descriptions in `spec` directory, you can watch it when you struggle at implementation.
