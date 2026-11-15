@@ -26,9 +26,9 @@ import mdl;
 auto testScene() -> std::shared_ptr<tire::Scene> {
     auto scene = std::make_shared<tire::Scene>();
 
-    auto program = tire::Program{ tire::TextProgramSource( "mesh" ) };
+    auto program = tire::Program{ tire::TextProgramSource( "forwardlight" ) };
 
-    auto pipeline = std::make_unique<tire::PipelineIndexedMesh>();
+    auto pipeline = std::make_unique<tire::PipelineForwardLight>();
     pipeline->buildPipeline( program );
 
     auto sg = std::make_shared<tire::StateGroup>( std::move( pipeline ) );
@@ -56,6 +56,33 @@ auto testScene() -> std::shared_ptr<tire::Scene> {
         tg->setMatrix( tire::algebra::translate( offset ) );
 
         tg->attach( drawable );
+        sg->attach( tg );
+    }
+
+    // Omni lights above and around the body row, placed kogl m02.kt style:
+    // each light wrapped in a TransformGroup carrying its offset, attached as
+    // a sibling of the body TransformGroups inside the same StateGroup. Lights
+    // are skipped by DrawVisitor (empty Visitor overloads) and collected per
+    // frame by the LightCollectorVisitor run in Scene::walk.
+    const auto lights =
+        std::vector<std::tuple<tire::algebra::vector3f, tire::algebra::vector3f, float, float>>{
+            { tire::algebra::vector3f{ -2.0f, 2.5f, 0.0f }, tire::algebra::vector3f{ 1.0f, 0.95f, 0.85f }, 2.0f, 7.0f },
+            { tire::algebra::vector3f{ 2.0f, 2.5f, 0.0f }, tire::algebra::vector3f{ 1.0f, 0.2f, 0.15f }, 2.0f, 6.0f },
+            { tire::algebra::vector3f{ 0.0f, 1.5f, 2.0f }, tire::algebra::vector3f{ 0.2f, 1.0f, 0.25f }, 1.5f, 5.0f },
+            { tire::algebra::vector3f{ 0.0f, 3.0f, -2.0f }, tire::algebra::vector3f{ 0.25f, 0.45f, 1.0f }, 3.0f, 8.0f },
+            { tire::algebra::vector3f{ -1.5f, 1.0f, 1.5f }, tire::algebra::vector3f{ 1.0f, 0.9f, 0.2f }, 1.0f, 4.0f },
+        };
+
+    for ( auto [offset, color, intensity, radius] : lights ) {
+        auto light = std::make_shared<tire::OmniLight>();
+        light->setColor( color );
+        light->setIntensity( intensity );
+        light->setRadius( radius );
+
+        auto tg = std::make_shared<tire::TransformGroup>();
+        tg->setMatrix( tire::algebra::translate( offset ) );
+
+        tg->attach( light );
         sg->attach( tg );
     }
 

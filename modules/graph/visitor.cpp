@@ -10,6 +10,8 @@ export struct StateGroup;
 export struct TransformGroup;
 export struct Switch;
 export struct Leaf;
+export struct Light;
+export struct OmniLight;
 export struct Drawable;
 
 // ============================================================================
@@ -51,6 +53,14 @@ public:
     }
 
     virtual auto apply( Leaf& node ) -> void {
+        //
+    }
+
+    virtual auto apply( Light& node ) -> void {
+        //
+    }
+
+    virtual auto apply( OmniLight& node ) -> void {
         //
     }
 

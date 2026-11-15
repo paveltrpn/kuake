@@ -14,6 +14,7 @@ import : drawvisitor;
 import : flycamera;
 import : stategroup;
 import : visitor;
+import : lightvisitor;
 
 import context;
 
@@ -49,7 +50,14 @@ public:
 
         _camera->traverse( dt );
 
-        auto dv = DrawVisitor{ cb, _camera->projectionMatrix(), _camera->viewMatrix() };
+        // kogl Scene parity: collect the omni lights per frame before drawing.
+        auto collector = LightCollectorVisitor{};
+
+        for ( auto&& locale : _locales ) {
+            locale->accept( collector );
+        }
+
+        auto dv = DrawVisitor{ cb, _camera->projectionMatrix(), _camera->viewMatrix(), collector.omniLights() };
 
         for ( auto&& locale : _locales ) {
             locale->accept( dv );

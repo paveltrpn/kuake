@@ -13,6 +13,10 @@ import program;
 
 namespace tire {
 
+// Maximum omni lights uploaded per draw - mirrors kogl MAX_LIGHTS = 16. The
+// GLSL side hardcodes the same value since GLSL cannot import C++ constants.
+export constexpr size_t maxOmniLights{ 16 };
+
 export struct Pipeline {
     Pipeline() = default;
 
@@ -41,6 +45,19 @@ export struct Pipeline {
     [[nodiscard]] auto renderpass() const -> VkRenderPass {
         //
         return _renderPass;
+    }
+
+    // Descriptor set holding the packed omni lights UBO - VK_NULL_HANDLE for
+    // pipelines without forward lighting (default).
+    [[nodiscard]] virtual auto lightsDescriptorSet() const -> VkDescriptorSet {
+        //
+        return VK_NULL_HANDLE;
+    }
+
+    // Uploads the packed lights block into the pipeline-owned lights UBO.
+    // No-op for pipelines without forward lighting (default).
+    virtual auto updateLights( const void* data, const size_t size ) -> void {
+        //
     }
 
     virtual auto buildPipeline( const Program& program ) -> void = 0;

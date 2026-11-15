@@ -16,7 +16,9 @@ SRCS := $(SOURCES_DIR)/vk_grid_VERTEX.glsl \
         $(SOURCES_DIR)/vk_mesh_VERTEX.glsl \
 	    $(SOURCES_DIR)/vk_mesh_FRAGMENT.glsl \
         $(SOURCES_DIR)/vk_mdl_VERTEX.glsl \
-	    $(SOURCES_DIR)/vk_mdl_FRAGMENT.glsl
+	    $(SOURCES_DIR)/vk_mdl_FRAGMENT.glsl \
+        $(SOURCES_DIR)/vk_forwardlight_VERTEX.glsl \
+	    $(SOURCES_DIR)/vk_forwardlight_FRAGMENT.glsl
 
 OUT :=  $(SOURCES_DIR)/$(OUT_DIR)/vk_grid_VERTEX.spv \
 	    $(SOURCES_DIR)/$(OUT_DIR)/vk_grid_FRAGMENT.spv \
@@ -27,7 +29,9 @@ OUT :=  $(SOURCES_DIR)/$(OUT_DIR)/vk_grid_VERTEX.spv \
         $(SOURCES_DIR)/$(OUT_DIR)/vk_mesh_VERTEX.spv \
 	    $(SOURCES_DIR)/$(OUT_DIR)/vk_mesh_FRAGMENT.spv \
         $(SOURCES_DIR)/$(OUT_DIR)/vk_mdl_VERTEX.spv \
-	    $(SOURCES_DIR)/$(OUT_DIR)/vk_mdl_FRAGMENT.spv
+	    $(SOURCES_DIR)/$(OUT_DIR)/vk_mdl_FRAGMENT.spv \
+        $(SOURCES_DIR)/$(OUT_DIR)/vk_forwardlight_VERTEX.spv \
+	    $(SOURCES_DIR)/$(OUT_DIR)/vk_forwardlight_FRAGMENT.spv
 
 SPVS := $(SRCS:.glsl=.spv)
 
@@ -64,6 +68,12 @@ $(SOURCES_DIR)/$(OUT_DIR)/vk_mdl_VERTEX.spv: $(SOURCES_DIR)/vk_mdl_VERTEX.glsl
 	$(CC) $(FLAGS) -fshader-stage=vertex $< -o $@
 
 $(SOURCES_DIR)/$(OUT_DIR)/vk_mdl_FRAGMENT.spv: $(SOURCES_DIR)/vk_mdl_FRAGMENT.glsl
+	$(CC) $(FLAGS) -fshader-stage=fragment $< -o $@
+
+$(SOURCES_DIR)/$(OUT_DIR)/vk_forwardlight_VERTEX.spv: $(SOURCES_DIR)/vk_forwardlight_VERTEX.glsl
+	$(CC) $(FLAGS) -fshader-stage=vertex $< -o $@
+
+$(SOURCES_DIR)/$(OUT_DIR)/vk_forwardlight_FRAGMENT.spv: $(SOURCES_DIR)/vk_forwardlight_FRAGMENT.glsl
 	$(CC) $(FLAGS) -fshader-stage=fragment $< -o $@
 
 clean:

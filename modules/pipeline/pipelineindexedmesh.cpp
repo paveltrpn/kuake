@@ -268,17 +268,18 @@ export struct PipelineIndexedMesh final : Pipeline {
         };
 
         // ===========================================================================
-        // Pipeline layout - push constants hold projection + modelview matrices.
+        // Pipeline layout - push constants hold projection + view + model
+        // matrices (three mat4 = 192 bytes, vertex stage) for DrawVisitor.
         // ===========================================================================
 
-        const auto projectionModelviewPc = VkPushConstantRange{
+        const auto projectionViewModelPc = VkPushConstantRange{
             //
             .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
             .offset = 0,
-            .size = sizeof( float ) * 16 * 2,
+            .size = sizeof( float ) * 16 * 3,
         };
 
-        const auto pushConstantRanges = std::array<VkPushConstantRange, 1>{ projectionModelviewPc };
+        const auto pushConstantRanges = std::array<VkPushConstantRange, 1>{ projectionViewModelPc };
 
         const auto pipelineLayoutInfo = VkPipelineLayoutCreateInfo{
             //
