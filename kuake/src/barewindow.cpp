@@ -2,7 +2,6 @@ module;
 
 #include <memory>
 #include <string>
-#include <vector>
 
 #define SURFACE_X11
 // #define SURFACE_WAYLAND
@@ -30,14 +29,14 @@ import event;
 import graph;
 import log;
 import mdl;
+import pak;
 import program;
 import render;
 
 import : testscene;
 
 export struct BareWindow final {
-    BareWindow( std::vector<std::string> mdlFiles = {} )
-        : _mdlFiles{ std::move( mdlFiles ) } {
+    BareWindow() {
         // Initialize GlobalEventEmitter singleton.
         tire::GlobalEventEmitter::init();
 
@@ -169,6 +168,7 @@ export struct BareWindow final {
 
     ~BareWindow() {
         _render.reset();
+
         tire::Context::instance().releaseContext();
 
         glfwDestroyWindow( _window );
@@ -176,22 +176,25 @@ export struct BareWindow final {
     }
 
     auto loop() -> void {
-        auto scene = testScene();
+        // All pak work happens here, before the render loop: every *.pak
+        // file from the default id directory is loaded at startup and the
+        // mdl test scene is built from it.
+        const auto idDir = tire::Config::instance().basePath() / "id1";
 
-        if ( !_mdlFiles.empty() ) {
-            scene = mdlScene( _mdlFiles );
+        auto paks = std::make_shared<tire::PakCollection>( idDir );
 
-            // Inject the mdl draw pass from outside the graph module: the
-            // hook runs at the end of Scene::walk() with the command buffer
-            // and frame dt, and traverses the scene with an MdlDrawVisitor
-            // built from the public camera matrices.
-            scene->setPostDrawCallback( [scene]( const VkCommandBuffer cb, const float dt ) -> void {
-                auto visitor = tire::MdlDrawVisitor{ cb, dt, scene->camera()->projectionMatrix(),
-                                                     scene->camera()->viewMatrix(), scene->omniLights() };
+        auto scene = mdlScene( paks );
 
-                scene->visit( visitor );
-            } );
-        }
+        // Inject the mdl draw pass from outside the graph module: the
+        // hook runs at the end of Scene::walk() with the command buffer
+        // and frame dt, and traverses the scene with an MdlDrawVisitor
+        // built from the public camera matrices.
+        scene->setPostDrawCallback( [scene]( const VkCommandBuffer cb, const float dt ) -> void {
+            auto visitor = tire::MdlDrawVisitor{ cb, dt, scene->camera()->projectionMatrix(),
+                                                 scene->camera()->viewMatrix(), scene->omniLights() };
+
+            scene->visit( visitor );
+        } );
 
         _render->attachScene( std::move( scene ) );
 
@@ -230,9 +233,6 @@ export struct BareWindow final {
 private:
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};
-
-    // Loose .mdl files for the mdl test scene, empty for the default scene.
-    std::vector<std::string> _mdlFiles{};
 
     // window properties
     int _posx{};
