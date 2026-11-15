@@ -1,6 +1,12 @@
 module;
 
+#include <cstdlib>
+#include <filesystem>
+#include <format>
 #include <memory>
+#include <optional>
+#include <print>
+#include <stdexcept>
 #include <string>
 
 #define SURFACE_X11
@@ -44,6 +50,9 @@ export struct BareWindow final {
 
         // Initialize Config singleton.
         tire::Config::init( "assets/config.json" );
+
+        // Default id directory can only be resolved after Config init.
+        lDefaultIdPath = tire::Config::instance().basePath() / "id1";
 
         if ( glfwInit() != GLFW_TRUE ) {
             tire::log::fatal()( "glfw init faild!" );
@@ -179,11 +188,20 @@ export struct BareWindow final {
 
     auto loop() -> void {
         // All pak work happens here, before the render loop: every *.pak
-        // file from the default id directory is loaded at startup and the
-        // mdl test scene is built from it.
-        const auto idDir = tire::Config::instance().basePath() / "id1";
+        // file from the id directory is loaded at startup and the mdl test
+        // scene is built from it. The id directory defaults to
+        // basePath()/id1 and can be overridden with --id_dir.
+        auto idDir = lDefaultIdPath;
+
+        if ( _id1Path.has_value() ) {
+            idDir = _id1Path.value();
+        }
 
         auto paks = std::make_shared<tire::PakCollection>( idDir );
+
+        if ( _listPakEntries ) {
+            listPakEntries( paks );
+        }
 
         auto scene = mdlScene( paks );
 
@@ -223,7 +241,56 @@ export struct BareWindow final {
 
 private:
     auto parseCmdLineArgs( int argc, char** argv ) -> void {
-        //
+        for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
+            const auto arg = std::string{ argv[i] };
+
+            if ( arg == "--help" ) {
+                printHelp();
+
+                std::exit( 0 );
+            }
+
+            if ( arg == "--id_dir" ) {
+                if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
+                    throw std::runtime_error( "barewindow: --id_dir requires a path argument" );
+                }
+
+                ++i;
+
+                _id1Path = std::string{ argv[i] };
+
+                continue;
+            }
+
+            if ( arg == "--paklist" ) {
+                _listPakEntries = true;
+
+                continue;
+            }
+
+            tire::log::warning()( "barewindow: unknown command line argument \"{}\"", arg );
+        }
+    }
+
+    auto printHelp() -> void {
+        std::println( "usage: kuake [options]" );
+        std::println( "" );
+        std::println( "options:" );
+        std::println( "  --id_dir <path>  path to the id1 directory (default: <base_path>/id1)" );
+        std::println( "  --paklist        list all pak entries at startup, then run normally" );
+        std::println( "  --help           print this help and exit" );
+    }
+
+    auto listPakEntries( const std::shared_ptr<tire::PakCollection>& paks ) -> void {
+        for ( const auto& pak : paks->paks() ) {
+            const auto entries = pak->entries();
+
+            std::println( "pak: {} ({} entries)", pak->path().string(), entries.size() );
+
+            for ( const auto& entry : entries ) {
+                std::println( "  {} ({} bytes)", entry._name, entry._size );
+            }
+        }
     }
 
 private:
@@ -239,6 +306,8 @@ private:
     std::shared_ptr<tire::RenderVK> _render;
 
     bool _cursorCaptured{ false };
+
+    inline static std::filesystem::path lDefaultIdPath{};
 
     std::optional<std::string> _id1Path{ std::nullopt };
     bool _listPakEntries{ false };
