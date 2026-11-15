@@ -131,12 +131,12 @@ private:
             _offset += sizeof( value );
             return value;
         } else if constexpr ( std::is_same_v<T, MdlVertex> ) {
-            auto vertex{ MdlVertex{} };
+            auto vertex = MdlVertex{};
             std::memcpy( &vertex, _data.data() + _offset, sizeof( vertex ) );
             _offset += sizeof( vertex );
             return vertex;
         } else if constexpr ( std::is_same_v<T, std::array<char, mdlNameSize>> ) {
-            auto name{ std::array<char, mdlNameSize>{} };
+            auto name = std::array<char, mdlNameSize>{};
             std::memcpy( name.data(), _data.data() + _offset, mdlNameSize );
             _offset += mdlNameSize;
             return name;
@@ -146,13 +146,13 @@ private:
     }
 
     auto read( size_t count ) -> std::expected<std::vector<std::byte>, MdlParseError> {
-        const auto required{ require( count ) };
+        const auto required = require( count );
 
         if ( !required.has_value() ) {
             return std::unexpected( required.error() );
         }
 
-        auto bytes{ std::vector<std::byte>( count ) };
+        auto bytes = std::vector<std::byte>( count );
 
         if ( count > 0 ) {
             std::memcpy( bytes.data(), _data.data() + _offset, count );
@@ -164,7 +164,7 @@ private:
     }
 
     auto skip( size_t count ) -> std::expected<void, MdlParseError> {
-        const auto required{ require( count ) };
+        const auto required = require( count );
 
         if ( !required.has_value() ) {
             return std::unexpected( required.error() );
@@ -205,7 +205,7 @@ private:
                 return std::unexpected( rawType.error() );
             }
 
-            auto skin{ MdlSkin{} };
+            auto skin = MdlSkin{};
 
             if ( rawType.value() == 0 ) {
                 skin._type = MdlSkinType::SINGLE;
@@ -230,10 +230,10 @@ private:
                     return std::unexpected( MdlParseError::InvalidSkinGroupCount );
                 }
 
-                const auto images{ static_cast<size_t>( count.value() ) };
+                const auto images = static_cast<size_t>( count.value() );
 
                 for ( size_t j{ 0 }; j < images; ++j ) {
-                    const auto interval{ read<float>() };
+                    const auto interval = read<float>();
 
                     if ( !interval.has_value() ) {
                         return std::unexpected( interval.error() );
@@ -261,28 +261,28 @@ private:
 
     // Parses numVerts texture coordinates, 12 bytes each.
     auto parseTexCoords( int32_t numVerts ) -> std::expected<std::vector<MdlTexCoord>, MdlParseError> {
-        auto texCoords{ std::vector<MdlTexCoord>{} };
+        auto texCoords = std::vector<MdlTexCoord>{};
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
-            const auto onseam{ read<int32_t>() };
+            const auto onseam = read<int32_t>();
 
             if ( !onseam.has_value() ) {
                 return std::unexpected( onseam.error() );
             }
 
-            const auto s{ read<int32_t>() };
+            const auto s = read<int32_t>();
 
             if ( !s.has_value() ) {
                 return std::unexpected( s.error() );
             }
 
-            const auto t{ read<int32_t>() };
+            const auto t = read<int32_t>();
 
             if ( !t.has_value() ) {
                 return std::unexpected( t.error() );
             }
 
-            auto texCoord{ MdlTexCoord{} };
+            auto texCoord = MdlTexCoord{};
 
             texCoord._onseam = onseam.value();
             texCoord._s = s.value();
@@ -296,7 +296,7 @@ private:
 
     // Parses numTris triangles, 16 bytes each.
     auto parseTriangles( int32_t numTris ) -> std::expected<std::vector<MdlTriangle>, MdlParseError> {
-        auto triangles{ std::vector<MdlTriangle>{} };
+        auto triangles = std::vector<MdlTriangle>{};
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numTris ); ++i ) {
             const auto facesFront = read<int32_t>();
@@ -323,7 +323,7 @@ private:
                 return std::unexpected( vertex2.error() );
             }
 
-            auto triangle{ MdlTriangle{} };
+            auto triangle = MdlTriangle{};
 
             triangle._facesFront = facesFront.value();
             triangle._vertex[0] = vertex0.value();
@@ -339,28 +339,28 @@ private:
     // Reads one pose: bbox min and max, name and numVerts packed vertices,
     // 4 bytes each.
     auto readPose( int32_t numVerts ) -> std::expected<MdlSimpleFrame, MdlParseError> {
-        const auto bboxMin{ read<MdlVertex>() };
+        const auto bboxMin = read<MdlVertex>();
 
         if ( !bboxMin.has_value() ) {
             return std::unexpected( bboxMin.error() );
         }
 
-        const auto bboxMax{ read<MdlVertex>() };
+        const auto bboxMax = read<MdlVertex>();
 
         if ( !bboxMax.has_value() ) {
             return std::unexpected( bboxMax.error() );
         }
 
-        const auto name{ read<std::array<char, mdlNameSize>>() };
+        const auto name = read<std::array<char, mdlNameSize>>();
 
         if ( !name.has_value() ) {
             return std::unexpected( name.error() );
         }
 
-        auto verts{ std::vector<MdlVertex>{} };
+        auto verts = std::vector<MdlVertex>{};
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
-            const auto vertex{ read<MdlVertex>() };
+            const auto vertex = read<MdlVertex>();
 
             if ( !vertex.has_value() ) {
                 return std::unexpected( vertex.error() );
@@ -376,21 +376,21 @@ private:
     // poses with cumulative end-time intervals, group subframes carry no type
     // field of their own.
     auto parseFrames( int32_t numVerts, int32_t numFrames ) -> std::expected<std::vector<MdlFrame>, MdlParseError> {
-        auto frames{ std::vector<MdlFrame>{} };
+        auto frames = std::vector<MdlFrame>{};
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numFrames ); ++i ) {
-            const auto rawType{ read<int32_t>() };
+            const auto rawType = read<int32_t>();
 
             if ( !rawType.has_value() ) {
                 return std::unexpected( rawType.error() );
             }
 
-            auto frame{ MdlFrame{} };
+            auto frame = MdlFrame{};
 
             if ( rawType.value() == 0 ) {
                 frame._type = MdlFrameType::SIMPLE;
 
-                const auto pose{ readPose( numVerts ) };
+                const auto pose = readPose( numVerts );
 
                 if ( !pose.has_value() ) {
                     return std::unexpected( pose.error() );
@@ -400,7 +400,7 @@ private:
             } else {
                 frame._type = MdlFrameType::GROUP;
 
-                const auto count{ read<int32_t>() };
+                const auto count = read<int32_t>();
 
                 if ( !count.has_value() ) {
                     return std::unexpected( count.error() );
@@ -410,15 +410,15 @@ private:
                     return std::unexpected( MdlParseError::InvalidFrameGroupCount );
                 }
 
-                const auto poses{ static_cast<size_t>( count.value() ) };
+                const auto poses = static_cast<size_t>( count.value() );
 
-                const auto frameMin{ read<MdlVertex>() };
+                const auto frameMin = read<MdlVertex>();
 
                 if ( !frameMin.has_value() ) {
                     return std::unexpected( frameMin.error() );
                 }
 
-                const auto frameMax{ read<MdlVertex>() };
+                const auto frameMax = read<MdlVertex>();
 
                 if ( !frameMax.has_value() ) {
                     return std::unexpected( frameMax.error() );
@@ -428,7 +428,7 @@ private:
                 frame._max = frameMax.value();
 
                 for ( size_t j{ 0 }; j < poses; ++j ) {
-                    const auto interval{ read<float>() };
+                    const auto interval = read<float>();
 
                     if ( !interval.has_value() ) {
                         return std::unexpected( interval.error() );
@@ -438,7 +438,7 @@ private:
                 }
 
                 for ( size_t j{ 0 }; j < poses; ++j ) {
-                    const auto pose{ readPose( numVerts ) };
+                    const auto pose = readPose( numVerts );
 
                     if ( !pose.has_value() ) {
                         return std::unexpected( pose.error() );
@@ -491,31 +491,31 @@ private:
             return std::unexpected( MdlParseError::NoFrames );
         }
 
-        const auto headerSkipped{ skip( sizeof( MdlHeader ) ) };
+        const auto headerSkipped = skip( sizeof( MdlHeader ) );
 
         if ( !headerSkipped.has_value() ) {
             return std::unexpected( headerSkipped.error() );
         }
 
-        const auto skins{ parseSkins( _mdlHeader._numSkins, _mdlHeader._skinWidth, _mdlHeader._skinHeight ) };
+        const auto skins = parseSkins( _mdlHeader._numSkins, _mdlHeader._skinWidth, _mdlHeader._skinHeight );
 
         if ( !skins.has_value() ) {
             return std::unexpected( skins.error() );
         }
 
-        const auto texCoords{ parseTexCoords( _mdlHeader._numVerts ) };
+        const auto texCoords = parseTexCoords( _mdlHeader._numVerts );
 
         if ( !texCoords.has_value() ) {
             return std::unexpected( texCoords.error() );
         }
 
-        const auto triangles{ parseTriangles( _mdlHeader._numTris ) };
+        const auto triangles = parseTriangles( _mdlHeader._numTris );
 
         if ( !triangles.has_value() ) {
             return std::unexpected( triangles.error() );
         }
 
-        const auto frames{ parseFrames( _mdlHeader._numVerts, _mdlHeader._numFrames ) };
+        const auto frames = parseFrames( _mdlHeader._numVerts, _mdlHeader._numFrames );
 
         if ( !frames.has_value() ) {
             return std::unexpected( frames.error() );
