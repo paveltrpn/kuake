@@ -19,11 +19,11 @@ namespace tire {
 export struct PiplineTestBox final : Pipeline {
     PiplineTestBox() = default;
 
-    ~PiplineTestBox() override {
-        vkDestroyPipelineCache( Context::instance().device(), _pipelineCache, nullptr );
-    }
+    ~PiplineTestBox() override { vkDestroyPipelineCache( Context::instance().device(), _pipelineCache, nullptr ); }
 
     auto buildPipeline( const Program& program ) -> void override {
+        std::vector<VkPipelineShaderStageCreateInfo> shaderStages{};
+
         // Add VERTEX stage
         if ( const auto module = program.get( ShaderStageType::VERTEX ); module != VK_NULL_HANDLE ) {
             const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
@@ -32,7 +32,7 @@ export struct PiplineTestBox final : Pipeline {
                                                          .stage = VK_SHADER_STAGE_VERTEX_BIT,
                                                          .module = module,
                                                          .pName = "main" };
-            _shaderStages.push_back( stage );
+            shaderStages.push_back( stage );
         }
 
         // Add FRAGMENT stage
@@ -43,7 +43,7 @@ export struct PiplineTestBox final : Pipeline {
                                                          .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
                                                          .module = module,
                                                          .pName = "main" };
-            _shaderStages.push_back( stage );
+            shaderStages.push_back( stage );
         }
 
         // Add TESSEALTION_EVALUATION stage
@@ -54,7 +54,7 @@ export struct PiplineTestBox final : Pipeline {
                                                          .stage = VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT,
                                                          .module = module,
                                                          .pName = "main" };
-            _shaderStages.push_back( stage );
+            shaderStages.push_back( stage );
         }
 
         // Add TESSELATION CONTROL stage
@@ -65,7 +65,7 @@ export struct PiplineTestBox final : Pipeline {
                                                          .stage = VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT,
                                                          .module = module,
                                                          .pName = "main" };
-            _shaderStages.push_back( stage );
+            shaderStages.push_back( stage );
         }
 
         // Add GEOMETRY stage
@@ -76,7 +76,7 @@ export struct PiplineTestBox final : Pipeline {
                                                          .stage = VK_SHADER_STAGE_GEOMETRY_BIT,
                                                          .module = module,
                                                          .pName = "main" };
-            _shaderStages.push_back( stage );
+            shaderStages.push_back( stage );
         }
 
         // Add MESH stage
@@ -87,7 +87,7 @@ export struct PiplineTestBox final : Pipeline {
                                                          .stage = VK_SHADER_STAGE_MESH_BIT_EXT,
                                                          .module = module,
                                                          .pName = "main" };
-            _shaderStages.push_back( stage );
+            shaderStages.push_back( stage );
         }
 
         // Init fixed stages
@@ -217,8 +217,8 @@ export struct PiplineTestBox final : Pipeline {
         // Create pipeline
         const VkGraphicsPipelineCreateInfo pipelineInfo{ .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
                                                          .pNext = &renderingInfo,
-                                                         .stageCount = static_cast<uint32_t>( _shaderStages.size() ),
-                                                         .pStages = _shaderStages.data(),
+                                                         .stageCount = static_cast<uint32_t>( shaderStages.size() ),
+                                                         .pStages = shaderStages.data(),
                                                          .pVertexInputState = &vertexInput,
                                                          .pInputAssemblyState = &inputAssembly,
                                                          .pViewportState = &viewportState,

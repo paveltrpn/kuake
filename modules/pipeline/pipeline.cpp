@@ -71,8 +71,6 @@ protected:
     VkPipeline _pipeline{ VK_NULL_HANDLE };
     VkPipelineLayout _layout{ VK_NULL_HANDLE };
     VkRenderPass _renderPass{ VK_NULL_HANDLE };
-
-    std::vector<VkPipelineShaderStageCreateInfo> _shaderStages{};
 };
 
 }  // namespace tire

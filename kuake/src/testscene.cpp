@@ -26,7 +26,7 @@ auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared
     auto scene = std::make_shared<tire::Scene>();
 
     // Fixed test list for now: mdl entries pulled from the loaded paks.
-    const auto mdlEntries = std::vector<std::string>{ "progs/wizard.mdl", "progs/soldier.mdl" };
+    const auto mdlEntries = std::vector<std::string>{ "progs/wizard.mdl", "progs/soldier.mdl", "progs/knight.mdl" };
 
     // Quake palette from the loaded paks.
     const auto palette = paks->palette();
@@ -40,7 +40,7 @@ auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared
 
     auto sg = std::make_shared<tire::StateGroup>( std::move( pipeline ) );
 
-    constexpr float gap{ 0.5f };
+    constexpr float gap{ 0.25f };
 
     float xCursor{};
 
@@ -73,7 +73,7 @@ auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared
         tg->attach( drawable );
 
         positions.push_back( xCursor );
-        xCursor += 2.0f * radius * scale + gap;
+        xCursor += 1.0f * radius * scale + gap;
 
         scales.push_back( scale );
         groups.push_back( std::move( tg ) );

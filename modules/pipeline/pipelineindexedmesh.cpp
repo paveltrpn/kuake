@@ -34,6 +34,8 @@ export struct PipelineIndexedMesh final : Pipeline {
     // and vkCmdDrawIndexed in IndexedMeshBuffer::recordDrawCmd, not pipeline
     // state. The separate class exists per the pipeline-per-buffer-type split.
     auto buildPipeline( const Program& program ) -> void override {
+        std::vector<VkPipelineShaderStageCreateInfo> shaderStages{};
+
         // Add VERTEX stage
         if ( const auto module = program.get( ShaderStageType::VERTEX ); module != VK_NULL_HANDLE ) {
             const VkPipelineShaderStageCreateInfo stage{ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
@@ -42,7 +44,7 @@ export struct PipelineIndexedMesh final : Pipeline {
                                                          .stage = VK_SHADER_STAGE_VERTEX_BIT,
                                                          .module = module,
                                                          .pName = "main" };
-            _shaderStages.push_back( stage );
+            shaderStages.push_back( stage );
         }
 
         // Add FRAGMENT stage
@@ -53,7 +55,7 @@ export struct PipelineIndexedMesh final : Pipeline {
                                                          .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
                                                          .module = module,
                                                          .pName = "main" };
-            _shaderStages.push_back( stage );
+            shaderStages.push_back( stage );
         }
 
         // Add TESSELATION_EVALUATION stage
@@ -64,7 +66,7 @@ export struct PipelineIndexedMesh final : Pipeline {
                                                          .stage = VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT,
                                                          .module = module,
                                                          .pName = "main" };
-            _shaderStages.push_back( stage );
+            shaderStages.push_back( stage );
         }
 
         // Add TESSELATION CONTROL stage
@@ -75,7 +77,7 @@ export struct PipelineIndexedMesh final : Pipeline {
                                                          .stage = VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT,
                                                          .module = module,
                                                          .pName = "main" };
-            _shaderStages.push_back( stage );
+            shaderStages.push_back( stage );
         }
 
         // Add GEOMETRY stage
@@ -86,7 +88,7 @@ export struct PipelineIndexedMesh final : Pipeline {
                                                          .stage = VK_SHADER_STAGE_GEOMETRY_BIT,
                                                          .module = module,
                                                          .pName = "main" };
-            _shaderStages.push_back( stage );
+            shaderStages.push_back( stage );
         }
 
         // Add MESH stage
@@ -97,7 +99,7 @@ export struct PipelineIndexedMesh final : Pipeline {
                                                          .stage = VK_SHADER_STAGE_MESH_BIT_EXT,
                                                          .module = module,
                                                          .pName = "main" };
-            _shaderStages.push_back( stage );
+            shaderStages.push_back( stage );
         }
 
         // ===========================================================================
@@ -126,8 +128,8 @@ export struct PipelineIndexedMesh final : Pipeline {
             .inputRate = VK_VERTEX_INPUT_RATE_VERTEX,
         };
 
-        const auto bindingDescriptions = std::array<VkVertexInputBindingDescription, 3>{
-            positionBinding, normalBinding, texCoordBinding };
+        const auto bindingDescriptions =
+            std::array<VkVertexInputBindingDescription, 3>{ positionBinding, normalBinding, texCoordBinding };
 
         const auto positionAttribute = VkVertexInputAttributeDescription{
             //
@@ -153,8 +155,8 @@ export struct PipelineIndexedMesh final : Pipeline {
             .offset = 0,
         };
 
-        const auto attributeDescriptions = std::array<VkVertexInputAttributeDescription, 3>{
-            positionAttribute, normalAttribute, texCoordAttribute };
+        const auto attributeDescriptions =
+            std::array<VkVertexInputAttributeDescription, 3>{ positionAttribute, normalAttribute, texCoordAttribute };
 
         const auto vertexInput = VkPipelineVertexInputStateCreateInfo{
             //
@@ -309,8 +311,8 @@ export struct PipelineIndexedMesh final : Pipeline {
             //
             .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
             .pNext = &renderingInfo,
-            .stageCount = static_cast<uint32_t>( _shaderStages.size() ),
-            .pStages = _shaderStages.data(),
+            .stageCount = static_cast<uint32_t>( shaderStages.size() ),
+            .pStages = shaderStages.data(),
             .pVertexInputState = &vertexInput,
             .pInputAssemblyState = &inputAssembly,
             .pViewportState = &viewportState,
