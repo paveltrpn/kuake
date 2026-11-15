@@ -140,25 +140,23 @@ auto mdlScene( const std::vector<std::string>& files ) -> std::shared_ptr<tire::
 
     const std::string_view palettePath{ "gfx/palette.lmp" };
 
-    const auto paletteEntry = pak.find( palettePath );
+    const auto paletteData{ pak.get( palettePath ) };
 
-    if ( !paletteEntry.has_value() ) {
+    if ( !paletteData.has_value() ) {
         throw std::runtime_error(
             std::format( "mdl: palette entry {} not found in {}", palettePath, pakPath.string() ) );
     }
 
-    auto paletteData = pak.read( *paletteEntry );
-
     constexpr size_t paletteSize{ 768 };
 
-    if ( paletteData.size() != paletteSize ) {
+    if ( paletteData->size() != paletteSize ) {
         throw std::runtime_error( std::format( "mdl: palette entry {} has size {} bytes, expected {}", palettePath,
-                                               paletteData.size(), paletteSize ) );
+                                               paletteData->size(), paletteSize ) );
     }
 
     auto palette = std::array<std::byte, paletteSize>{};
 
-    std::memcpy( palette.data(), paletteData.data(), palette.size() );
+    std::memcpy( palette.data(), paletteData->data(), palette.size() );
 
     auto program = tire::Program{ tire::TextProgramSource( "mdl" ) };
 

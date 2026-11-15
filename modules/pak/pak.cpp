@@ -26,23 +26,41 @@ export struct Pak final {
 public:
     explicit Pak( const std::filesystem::path& path )
         : _path{ path }
-        , _entries{}
-        , _stream{ path, std::ios::binary } {
-        if ( !_stream.is_open() ) {
+        , _data{}
+        , _entries{} {
+        auto stream{ std::ifstream{ path, std::ios::binary } };
+
+        if ( !stream.is_open() ) {
             throw std::runtime_error( std::format( "pak: cannot open file: {}", _path.string() ) );
+        }
+
+        stream.seekg( 0, std::ios::end );
+
+        const auto fileBytes{ static_cast<size_t>( stream.tellg() ) };
+
+        stream.seekg( 0, std::ios::beg );
+
+        _data.resize( fileBytes );
+
+        if ( fileBytes > 0 ) {
+            stream.read( reinterpret_cast<char*>( _data.data() ), static_cast<std::streamsize>( fileBytes ) );
+
+            if ( !stream ) {
+                throw std::runtime_error( std::format( "pak: short read on file: {}", _path.string() ) );
+            }
+        }
+
+        if ( _data.size() < sizeof( PakHeaderRaw ) ) {
+            throw std::runtime_error( std::format( "pak: short read on header: {}", _path.string() ) );
+        }
+
+        if ( std::memcmp( _data.data(), pakMagic, pakMagicSize ) != 0 ) {
+            throw std::runtime_error( std::format( "pak: bad magic, not a PAK file: {}", _path.string() ) );
         }
 
         auto header{ PakHeaderRaw{} };
 
-        _stream.read( reinterpret_cast<char*>( &header ), sizeof( PakHeaderRaw ) );
-
-        if ( !_stream ) {
-            throw std::runtime_error( std::format( "pak: short read on header: {}", _path.string() ) );
-        }
-
-        if ( std::memcmp( header._id, pakMagic, pakMagicSize ) != 0 ) {
-            throw std::runtime_error( std::format( "pak: bad magic, not a PAK file: {}", _path.string() ) );
-        }
+        std::memcpy( &header, _data.data(), sizeof( PakHeaderRaw ) );
 
         // Little-endian host assumption, same as the reference LittleLong(x) x TODO.
         const auto dirOffset{ static_cast<size_t>( header._offset ) };
@@ -68,45 +86,14 @@ public:
         return _entries;
     }
 
-    [[nodiscard]] auto find( std::string_view name ) const -> std::optional<PakEntry> {
-        const auto it{ std::ranges::find( _entries, name, &PakEntry::_name ) };
+    [[nodiscard]] auto get( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
+        const auto entry = find( name );
 
-        if ( it == _entries.end() ) {
+        if ( !entry.has_value() ) {
             return std::nullopt;
         }
 
-        return *it;
-    }
-
-    auto read( const PakEntry& entry ) -> std::vector<std::byte> {
-        const auto fileBytes{ fileSize() };
-        const auto offset{ static_cast<std::uintmax_t>( entry._offset ) };
-        const auto length{ static_cast<std::uintmax_t>( entry._size ) };
-
-        if ( ( offset + length ) > fileBytes ) {
-            throw std::runtime_error(
-                std::format( "pak: entry out of bounds: {} in {}", entry._name, _path.string() ) );
-        }
-
-        _stream.clear();
-        _stream.seekg( static_cast<std::streamoff>( offset ), std::ios::beg );
-
-        if ( !_stream ) {
-            throw std::runtime_error( std::format( "pak: seek failed: {} in {}", entry._name, _path.string() ) );
-        }
-
-        auto content{ std::vector<std::byte>( length ) };
-
-        if ( length > 0 ) {
-            _stream.read( reinterpret_cast<char*>( content.data() ), static_cast<std::streamsize>( length ) );
-
-            if ( !_stream ) {
-                throw std::runtime_error(
-                    std::format( "pak: short read on entry: {} in {}", entry._name, _path.string() ) );
-            }
-        }
-
-        return content;
+        return slice( entry->_offset, entry->_size );
     }
 
     auto extract( const PakEntry& entry, const std::filesystem::path& destDir ) -> void {
@@ -119,7 +106,7 @@ public:
             std::filesystem::create_directories( dirpath );
         }
 
-        const auto content{ read( entry ) };
+        const auto content{ slice( entry._offset, entry._size ) };
 
         auto out{ std::ofstream{ filepath, std::ios::binary } };
 
@@ -146,13 +133,23 @@ public:
     }
 
 private:
+    [[nodiscard]] auto find( std::string_view name ) const -> std::optional<PakEntry> {
+        const auto it{ std::ranges::find( _entries, name, &PakEntry::_name ) };
+
+        if ( it == _entries.end() ) {
+            return std::nullopt;
+        }
+
+        return *it;
+    }
+
     auto parseDirectory( size_t dirOffset, size_t dirSize ) -> void {
         if ( ( dirSize % pakEntrySize ) != 0 ) {
             throw std::runtime_error( std::format( "pak: directory size {} is not a multiple of {}: {}", dirSize,
                                                    pakEntrySize, _path.string() ) );
         }
 
-        if ( ( dirOffset + dirSize ) > fileSize() ) {
+        if ( ( dirOffset + dirSize ) > _data.size() ) {
             throw std::runtime_error( std::format( "pak: truncated directory: {}", _path.string() ) );
         }
 
@@ -160,22 +157,10 @@ private:
 
         _entries.reserve( entryCount );
 
-        _stream.clear();
-        _stream.seekg( static_cast<std::streamoff>( dirOffset ), std::ios::beg );
-
-        if ( !_stream ) {
-            throw std::runtime_error( std::format( "pak: seek to directory failed: {}", _path.string() ) );
-        }
-
         for ( size_t i{ 0 }; i < entryCount; ++i ) {
             auto raw{ PakEntryRaw{} };
 
-            _stream.read( reinterpret_cast<char*>( &raw ), sizeof( PakEntryRaw ) );
-
-            if ( !_stream ) {
-                throw std::runtime_error(
-                    std::format( "pak: short read on directory entry {}: {}", i, _path.string() ) );
-            }
+            std::memcpy( &raw, _data.data() + dirOffset + ( i * pakEntrySize ), sizeof( PakEntryRaw ) );
 
             _entries.push_back( PakEntry{ std::string{ raw._name, strnlen( raw._name, pakEntryNameSize ) },
                                           static_cast<std::uint32_t>( raw._offset ),
@@ -183,22 +168,20 @@ private:
         }
     }
 
-    [[nodiscard]] auto fileSize() const -> std::uintmax_t {
-        auto ec{ std::error_code{} };
-        const auto size{ std::filesystem::file_size( _path, ec ) };
-
-        if ( ec ) {
+    [[nodiscard]] auto slice( size_t offset, size_t length ) const -> std::vector<std::byte> {
+        if ( ( offset + length ) > _data.size() ) {
             throw std::runtime_error(
-                std::format( "pak: cannot get file size: {} ({})", _path.string(), ec.message() ) );
+                std::format( "pak: entry out of bounds: offset {} size {} in {}", offset, length, _path.string() ) );
         }
 
-        return size;
+        return std::vector<std::byte>( _data.begin() + static_cast<std::ptrdiff_t>( offset ),
+                                       _data.begin() + static_cast<std::ptrdiff_t>( offset + length ) );
     }
 
 private:
     std::filesystem::path _path{};
-    std::ifstream _stream{};
 
+    std::vector<std::byte> _data{};
     std::vector<PakEntry> _entries{};
 };
 
