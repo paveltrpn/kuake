@@ -64,14 +64,13 @@ auto testScene() -> std::shared_ptr<tire::Scene> {
     // a sibling of the body TransformGroups inside the same StateGroup. Lights
     // are skipped by DrawVisitor (empty Visitor overloads) and collected per
     // frame by the LightCollectorVisitor run in Scene::walk.
-    const auto lights =
-        std::vector<std::tuple<tire::algebra::vector3f, tire::algebra::vector3f, float, float>>{
-            { tire::algebra::vector3f{ -2.0f, 2.5f, 0.0f }, tire::algebra::vector3f{ 1.0f, 0.95f, 0.85f }, 2.0f, 7.0f },
-            { tire::algebra::vector3f{ 2.0f, 2.5f, 0.0f }, tire::algebra::vector3f{ 1.0f, 0.2f, 0.15f }, 2.0f, 6.0f },
-            { tire::algebra::vector3f{ 0.0f, 1.5f, 2.0f }, tire::algebra::vector3f{ 0.2f, 1.0f, 0.25f }, 1.5f, 5.0f },
-            { tire::algebra::vector3f{ 0.0f, 3.0f, -2.0f }, tire::algebra::vector3f{ 0.25f, 0.45f, 1.0f }, 3.0f, 8.0f },
-            { tire::algebra::vector3f{ -1.5f, 1.0f, 1.5f }, tire::algebra::vector3f{ 1.0f, 0.9f, 0.2f }, 1.0f, 4.0f },
-        };
+    const auto lights = std::vector<std::tuple<tire::algebra::vector3f, tire::algebra::vector3f, float, float>>{
+        { tire::algebra::vector3f{ -2.0f, 2.5f, 0.0f }, tire::algebra::vector3f{ 1.0f, 0.95f, 0.85f }, 2.0f, 7.0f },
+        { tire::algebra::vector3f{ 2.0f, 2.5f, 0.0f }, tire::algebra::vector3f{ 1.0f, 0.2f, 0.15f }, 2.0f, 6.0f },
+        { tire::algebra::vector3f{ 0.0f, 1.5f, 2.0f }, tire::algebra::vector3f{ 0.2f, 1.0f, 0.25f }, 1.5f, 5.0f },
+        { tire::algebra::vector3f{ 3.0f, 2.0f, 0.0f }, tire::algebra::vector3f{ 0.25f, 0.45f, 1.0f }, 3.0f, 8.0f },
+        { tire::algebra::vector3f{ -1.5f, 1.0f, 1.5f }, tire::algebra::vector3f{ 1.0f, 0.9f, 0.2f }, 1.0f, 4.0f },
+    };
 
     for ( auto [offset, color, intensity, radius] : lights ) {
         auto light = std::make_shared<tire::OmniLight>();
@@ -216,12 +215,11 @@ auto mdlScene( const std::vector<std::string>& files ) -> std::shared_ptr<tire::
 
     // Omni lights above and around the model row so the per-pixel forward
     // lighting in the mdl shaders has something to work with.
-    const auto lights =
-        std::vector<std::tuple<tire::algebra::vector3f, tire::algebra::vector3f, float, float>>{
-            { tire::algebra::vector3f{ -1.5f, 2.0f, 1.0f }, tire::algebra::vector3f{ 1.0f, 0.95f, 0.85f }, 2.0f, 6.0f },
-            { tire::algebra::vector3f{ 1.5f, 2.0f, -1.0f }, tire::algebra::vector3f{ 0.3f, 0.5f, 1.0f }, 2.0f, 6.0f },
-            { tire::algebra::vector3f{ 0.0f, 1.0f, 2.5f }, tire::algebra::vector3f{ 0.25f, 1.0f, 0.4f }, 1.0f, 4.0f },
-        };
+    const auto lights = std::vector<std::tuple<tire::algebra::vector3f, tire::algebra::vector3f, float, float>>{
+        { tire::algebra::vector3f{ -1.5f, 2.0f, 1.0f }, tire::algebra::vector3f{ 1.0f, 0.95f, 0.85f }, 2.0f, 6.0f },
+        { tire::algebra::vector3f{ 3.0f, 2.0f, 0.0f }, tire::algebra::vector3f{ 0.3f, 0.5f, 1.0f }, 2.0f, 6.0f },
+        { tire::algebra::vector3f{ 0.0f, 1.0f, 2.5f }, tire::algebra::vector3f{ 0.25f, 1.0f, 0.4f }, 1.0f, 4.0f },
+    };
 
     for ( auto [offset, color, intensity, radius] : lights ) {
         auto light = std::make_shared<tire::OmniLight>();

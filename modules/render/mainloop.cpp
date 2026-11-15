@@ -10,8 +10,8 @@ module;
 
 #define STRING_GAP 3.2f
 
-#define CUBEPARAM_LABEL_POS_X 12.f
-#define CUBEPARAM_LABEL_POS_Y 38.0f
+#define CUBEPARAM_LABEL_POS_X 11.f
+#define CUBEPARAM_LABEL_POS_Y 39.0f
 
 module render : mainloop;
 
@@ -56,21 +56,18 @@ auto RenderVK::frame() -> void {
     // Update global timer
     _timer.update();
 
+    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 0.0f,
+                std::format( "pos: {:.1f} {:.1f} {:.1f}", _scene->camera()->eye().x(), _scene->camera()->eye().y(),
+                             _scene->camera()->eye().z() ) );
+    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 1.0f,
+                std::format( "look: {:.1f} {:.1f} {:.1f}", _scene->camera()->look().x(), _scene->camera()->look().y(),
+                             _scene->camera()->look().z() ) );
+    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 2.0f,
+                std::format( "az: {:.1f} el: {:.1f}", _scene->camera()->azimuth(), _scene->camera()->elevation() ) );
+
     const auto duration = _timer.frameDuration<float>();
-    const auto frameDuration = std::format( "Frame duration: {}", duration );
-
-    _ui->label( INFO_LABEL_POS_X, INFO_LABEL_POS_Y - STRING_GAP * 0.0f, "Test vulkan." );
-    _ui->label( INFO_LABEL_POS_X, INFO_LABEL_POS_Y - STRING_GAP * 1.0f, "If you see this message" );
-    _ui->label( INFO_LABEL_POS_X, INFO_LABEL_POS_Y - STRING_GAP * 2.0f, "then texture image is" );
-    _ui->label( INFO_LABEL_POS_X, INFO_LABEL_POS_Y - STRING_GAP * 3.0f, "properly loaded. " );
-    _ui->label( INFO_LABEL_POS_X, INFO_LABEL_POS_Y - STRING_GAP * 4.0f, frameDuration );
-
-    _ui->billboard( INFO_LABEL_POS_X - 1.5f, INFO_LABEL_POS_Y + 1.5f, 31.0f, STRING_GAP * 6.0f, 0.0f );
-
-    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 0.0f, "(TODO) To adjust cube" );
-    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 1.0f, "appearence press:" );
-    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 2.0f, "\"n\" - next appearence" );
-    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 3.0f, "\"p\" - previous appearence" );
+    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 3.0f,
+                std::format( "frame duration: {:.3f}", duration ) );
 
     _ui->billboard( CUBEPARAM_LABEL_POS_X - 1.5f, CUBEPARAM_LABEL_POS_Y + 1.5f, 30.0f, STRING_GAP * 5.0f, 0.0f );
 
