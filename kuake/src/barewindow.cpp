@@ -52,7 +52,7 @@ export struct BareWindow final {
         tire::Config::init( "assets/config.json" );
 
         // Default id directory can only be resolved after Config init.
-        lDefaultIdPath = tire::Config::instance().basePath() / "id1";
+        kDefaultIdPath = tire::Config::instance().basePath() / "id1";
 
         if ( glfwInit() != GLFW_TRUE ) {
             tire::log::fatal()( "glfw init faild!" );
@@ -191,7 +191,7 @@ export struct BareWindow final {
         // file from the id directory is loaded at startup and the mdl test
         // scene is built from it. The id directory defaults to
         // basePath()/id1 and can be overridden with --id_dir.
-        auto idDir = lDefaultIdPath;
+        auto idDir = kDefaultIdPath;
 
         if ( _id1Path.has_value() ) {
             idDir = _id1Path.value();
@@ -307,7 +307,7 @@ private:
 
     bool _cursorCaptured{ false };
 
-    inline static std::filesystem::path lDefaultIdPath{};
+    std::string kDefaultIdPath{};
 
     std::optional<std::string> _id1Path{ std::nullopt };
     bool _listPakEntries{ false };

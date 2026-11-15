@@ -5,9 +5,7 @@ module;
 #include <string>
 #include <tuple>
 #include <vector>
-#include <array>
 #include <cstddef>
-#include <cstring>
 #include <format>
 #include <stdexcept>
 
@@ -31,25 +29,7 @@ auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared
     const auto mdlEntries = std::vector<std::string>{ "progs/wizard.mdl", "progs/soldier.mdl" };
 
     // Quake palette from the loaded paks.
-    const std::string_view palettePath{ "gfx/palette.lmp" };
-
-    const auto paletteData{ paks->get( palettePath ) };
-
-    if ( !paletteData.has_value() ) {
-        throw std::runtime_error(
-            std::format( "mdl: palette entry {} not found in {}", palettePath, paks->path().string() ) );
-    }
-
-    constexpr size_t paletteSize{ 768 };
-
-    if ( paletteData->size() != paletteSize ) {
-        throw std::runtime_error( std::format( "mdl: palette entry {} has size {} bytes, expected {}", palettePath,
-                                               paletteData->size(), paletteSize ) );
-    }
-
-    auto palette = std::array<std::byte, paletteSize>{};
-
-    std::memcpy( palette.data(), paletteData->data(), palette.size() );
+    const auto palette = paks->palette();
 
     auto program = tire::Program{ tire::TextProgramSource( "mdl" ) };
 

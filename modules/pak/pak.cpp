@@ -96,42 +96,6 @@ public:
         return slice( entry->_offset, entry->_size );
     }
 
-    auto extract( const PakEntry& entry, const std::filesystem::path& destDir ) -> void {
-        std::print( "{}\n", entry._name );
-
-        const auto filepath{ destDir / entry._name };
-        const auto dirpath{ filepath.parent_path() };
-
-        if ( !std::filesystem::exists( dirpath ) ) {
-            std::filesystem::create_directories( dirpath );
-        }
-
-        const auto content{ slice( entry._offset, entry._size ) };
-
-        auto out{ std::ofstream{ filepath, std::ios::binary } };
-
-        if ( !out.is_open() ) {
-            throw std::runtime_error( std::format( "pak: cannot open output file: {}", filepath.string() ) );
-        }
-
-        if ( !content.empty() ) {
-            out.write( reinterpret_cast<const char*>( content.data() ),
-                       static_cast<std::streamsize>( content.size() ) );
-
-            if ( !out ) {
-                throw std::runtime_error( std::format( "pak: short write: {}", filepath.string() ) );
-            }
-        }
-    }
-
-    auto extractAll( const std::filesystem::path& destDir ) -> void {
-        const auto all{ entries() };
-
-        for ( const auto& entry : all ) {
-            extract( entry, destDir );
-        }
-    }
-
 private:
     [[nodiscard]] auto find( std::string_view name ) const -> std::optional<PakEntry> {
         const auto it{ std::ranges::find( _entries, name, &PakEntry::_name ) };
@@ -174,8 +138,8 @@ private:
                 std::format( "pak: entry out of bounds: offset {} size {} in {}", offset, length, _path.string() ) );
         }
 
-        return std::vector<std::byte>( _data.begin() + static_cast<std::ptrdiff_t>( offset ),
-                                       _data.begin() + static_cast<std::ptrdiff_t>( offset + length ) );
+        return { _data.begin() + static_cast<std::ptrdiff_t>( offset ),
+                 _data.begin() + static_cast<std::ptrdiff_t>( offset + length ) };
     }
 
 private:

@@ -2,7 +2,9 @@
 module;
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <memory>
@@ -18,6 +20,11 @@ import : pak;
 
 namespace tire {
 
+// Quake palette lump: entry path inside the paks and its fixed byte size.
+constexpr size_t paletteLumpSize{ 768 };
+
+constexpr std::string_view paletteLumpPath{ "gfx/palette.lmp" };
+
 // ============================================================================
 // ============== PakCollection ===============================================
 // ============================================================================
@@ -26,7 +33,8 @@ export struct PakCollection final {
 public:
     explicit PakCollection( const std::filesystem::path& idDir )
         : _path{ idDir }
-        , _paks{} {
+        , _paks{}
+        , _palette{} {
         if ( !std::filesystem::exists( _path ) || !std::filesystem::is_directory( _path ) ) {
             throw std::runtime_error(
                 std::format( "pak: id directory does not exist or is not a directory: {}", _path.string() ) );
@@ -60,6 +68,20 @@ public:
         for ( const auto& pakPath : pakPaths ) {
             _paks.push_back( std::make_shared<Pak>( pakPath ) );
         }
+
+        const auto paletteData{ get( paletteLumpPath ) };
+
+        if ( !paletteData.has_value() ) {
+            throw std::runtime_error(
+                std::format( "pak: palette entry {} not found in {}", paletteLumpPath, _path.string() ) );
+        }
+
+        if ( paletteData->size() != paletteLumpSize ) {
+            throw std::runtime_error( std::format( "pak: palette entry {} has size {} bytes, expected {}", paletteLumpPath,
+                                                   paletteData->size(), paletteLumpSize ) );
+        }
+
+        std::memcpy( _palette.data(), paletteData->data(), _palette.size() );
     }
 
     PakCollection( const PakCollection& rhs ) = delete;
@@ -69,17 +91,20 @@ public:
 
     ~PakCollection() = default;
 
-    [[nodiscard]] auto path() const -> std::filesystem::path {
+    [[nodiscard]]
+    auto path() const -> std::filesystem::path {
         //
         return _path;
     }
 
-    [[nodiscard]] auto paks() const -> std::vector<std::shared_ptr<Pak>> {
+    [[nodiscard]]
+    auto paks() const -> std::vector<std::shared_ptr<Pak>> {
         //
         return _paks;
     }
 
-    [[nodiscard]] auto get( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
+    [[nodiscard]]
+    auto get( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
         // Later pak files override earlier ones, matching Quake's prepended
         // search path, so the lookup walks the load order in reverse and the
         // first hit wins.
@@ -94,10 +119,18 @@ public:
         return std::nullopt;
     }
 
+    [[nodiscard]]
+    auto palette() const -> std::array<std::byte, paletteLumpSize> {
+        //
+        return _palette;
+    }
+
 private:
     std::filesystem::path _path{};
 
     std::vector<std::shared_ptr<Pak>> _paks{};
+
+    std::array<std::byte, paletteLumpSize> _palette{};
 };
 
 }  // namespace tire
