@@ -41,10 +41,12 @@ struct Token {
 
     ~Token() = default;
 
+    [[nodiscard]]
     auto text() const -> std::string_view {
         if ( _kind == Kind::STRING ) {
             return _cooked;
         }
+
         return _raw;
     }
 
@@ -293,6 +295,7 @@ public:
         }
     }
 
+    [[nodiscard]]
     auto where() const noexcept -> CfgPos {
         //
         return { _tokLine, _tokCol };
@@ -313,6 +316,7 @@ private:
         BLOCK_COMMENT,
     };
 
+    [[nodiscard]]
     auto peek( size_t off = 0 ) const noexcept -> char {
         if ( _pos + off < _src.size() ) {
             return _src[_pos + off];
@@ -350,7 +354,8 @@ private:
         return c != '\0' && !isSpace( c ) && c != '\n' && c != '"' && c != ';' && c != '{' && c != '}';
     }
 
-    [[nodiscard]] auto emit( Kind kind, size_t start, std::string value = {} ) const -> Token {
+    [[nodiscard]]
+    auto emit( Kind kind, size_t start, std::string value = {} ) const -> Token {
         auto token = Token{};
 
         token._kind = kind;
@@ -403,14 +408,25 @@ public:
         _stack.clear();
     }
 
-    [[nodiscard]] auto commands() const -> CfgCommandList {
+    [[nodiscard]]
+    auto commands() const -> CfgCommandList {
         //
         return _config;
     }
 
 private:
-    enum class PState : uint8_t { BEGIN, ARGS, ACCEPT };  // automaton states
-    enum class Sym : uint8_t { BOTTOM, BLOCK };           // stack symbols
+    enum class PState : uint8_t {
+        //
+        BEGIN,
+        ARGS,
+        ACCEPT
+    };  // automaton states
+
+    enum class Sym : uint8_t {
+        //
+        BOTTOM,
+        BLOCK
+    };  // stack symbols
 
     struct Frame {  // stack frame: symbol + semantics
         Sym _sym{};
@@ -418,7 +434,8 @@ private:
         std::optional<CfgCommand> _pending{};  // command being assembled
     };
 
-    [[nodiscard]] static auto describe( Error error ) -> std::string_view {
+    [[nodiscard]]
+    static auto describe( Error error ) -> std::string_view {
         switch ( error ) {
             case Error::UNTERMINATED_STRING: {
                 return "unterminated string";
