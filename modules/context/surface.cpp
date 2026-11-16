@@ -34,7 +34,11 @@ namespace tire {
 // ============================================================================
 
 export struct VKSurface {
-    VKSurface( const VKInstance* instance, const VKDevice* device );
+    VKSurface( const VKInstance* instance, const VKDevice* device )
+        : instance_{ instance }
+        , device_{ device } {
+        //
+    }
 
     VKSurface( const VKSurface& other ) = delete;
     VKSurface( VKSurface&& other ) = delete;
@@ -42,18 +46,170 @@ export struct VKSurface {
     auto operator=( const VKSurface& other ) -> VKSurface& = delete;
     auto operator=( VKSurface&& other ) -> VKSurface& = delete;
 
-    virtual ~VKSurface();
+    virtual ~VKSurface() {
+        //
+        vkDestroySurfaceKHR( instance_->get(), surface_, nullptr );
+    };
 
-    [[nodiscard]] auto get() const -> VkSurfaceKHR;
-    [[nodiscard]] auto surfaceFormat() const -> const VkSurfaceFormatKHR&;
-    [[nodiscard]] auto currentExtent() const -> const VkExtent2D&;
-    [[nodiscard]] auto surfaceCapabilities() const -> const VkSurfaceCapabilitiesKHR&;
-    [[nodiscard]] auto presentMode() const -> VkPresentModeKHR;
+    [[nodiscard]]
+    auto get() const -> VkSurfaceKHR {
+        return surface_;
+    }
 
-    auto updateCapabilities() -> void;
+    [[nodiscard]]
+    auto surfaceFormat() const -> const VkSurfaceFormatKHR& {
+        return surfaceFormat_;
+    }
+
+    [[nodiscard]]
+    auto currentExtent() const -> const VkExtent2D& {
+        return currentExtent_;
+    }
+
+    [[nodiscard]]
+    auto surfaceCapabilities() const -> const VkSurfaceCapabilitiesKHR& {
+        return surfaceCapabilities_;
+    }
+
+    [[nodiscard]]
+    auto presentMode() const -> VkPresentModeKHR {
+        return presentMode_;
+    }
+
+    auto updateCapabilities() -> void {
+        if ( const auto err = vkGetPhysicalDeviceSurfaceCapabilitiesKHR( device_->physicalDevice(), surface_,
+                                                                         &surfaceCapabilities_ );
+             err != VK_SUCCESS ) {
+            log::fatal()( "failed to obtain surface capabilities with code {}!\n", string_VkResult( err ) );
+        }
+
+        currentExtent_ = surfaceCapabilities_.currentExtent;
+    }
 
 protected:
-    auto physicalDeviceSurfaceCapabilities() -> void;
+    auto physicalDeviceSurfaceCapabilities() -> void {
+        // Check if picked queue family (with VK_QUEUE_GRAPHICS_BIT) support present.
+        // May exist other queue family that not support VK_QUEUE_GRAPHICS_BIT but support
+        // present and we can use it to present, but now we just check "can present" property
+        // on coosed one and if not we terminate.
+        VkBool32 presentSupport = false;
+        if ( const auto err = vkGetPhysicalDeviceSurfaceSupportKHR(
+                 device_->physicalDevice(), device_->graphicsFamilyQueueId(), surface_, &presentSupport );
+             err != VK_SUCCESS ) {
+            log::fatal()(
+                "failed to get device surface support for "
+                "presentation with code {}!\n",
+                string_VkResult( err ) );
+        }
+
+        //
+        if ( !presentSupport ) {
+            log::fatal()(
+                "queue with VK_QUEUE_GRAPHICS_BIT not support present! Maybe check "
+                "another queue family?" );
+        }
+
+        // Physical device surface capabilities
+        if ( const auto err = vkGetPhysicalDeviceSurfaceCapabilitiesKHR( device_->physicalDevice(), surface_,
+                                                                         &surfaceCapabilities_ );
+             err != VK_SUCCESS ) {
+            log::fatal()( "failed to obtain surface capabilities with code {}!\n", string_VkResult( err ) );
+        } else {
+            log::debug()(
+                "physical device surface capabilities acquire "
+                "success!" );
+        }
+
+        // Application window size (extent) givet at startup.
+        // NOTE: What i have to do with this when application window
+        // have ben resized??
+        currentExtent_ = surfaceCapabilities_.currentExtent;
+
+        // Physical device surface formats
+        uint32_t formatCount{};
+        if ( const auto err =
+                 vkGetPhysicalDeviceSurfaceFormatsKHR( device_->physicalDevice(), surface_, &formatCount, nullptr );
+             err != VK_SUCCESS ) {
+            log::fatal()(
+                "failed to obtain physical device surface formats "
+                "count with code {}!\n",
+                string_VkResult( err ) );
+        } else {
+            log::debug()(
+                "physical device surface formats count obtain "
+                "success, "
+                "count: "
+                "{}",
+                formatCount );
+        }
+
+        surfaceFormats_.resize( formatCount );
+
+        if ( const auto err = vkGetPhysicalDeviceSurfaceFormatsKHR( device_->physicalDevice(), surface_, &formatCount,
+                                                                    surfaceFormats_.data() );
+             err != VK_SUCCESS ) {
+            log::fatal()(
+                "failed to acquire physical device surface formats "
+                "count with code {}!\n",
+                string_VkResult( err ) );
+        } else {
+            log::debug()(
+                "physical device surface formats acquire "
+                "success!" );
+        }
+
+        for ( const auto& item : surfaceFormats_ ) {
+            log::notice()( "format: {}", string_VkFormat( item.format ) );
+        }
+
+        // Physical device present modes
+        uint32_t presentModeCount{};
+        if ( const auto err = vkGetPhysicalDeviceSurfacePresentModesKHR( device_->physicalDevice(), surface_,
+                                                                         &presentModeCount, nullptr );
+             err != VK_SUCCESS ) {
+            log::fatal()(
+                "failed to obtain physical device present modes "
+                "count with code {}!\n",
+                string_VkResult( err ) );
+        } else {
+            log::debug()(
+                "physical device present modes count obtain "
+                "success, "
+                "count: "
+                "{}",
+                presentModeCount );
+        }
+
+        presentModes_.resize( presentModeCount );
+
+        if ( const auto err = vkGetPhysicalDeviceSurfacePresentModesKHR( device_->physicalDevice(), surface_,
+                                                                         &presentModeCount, presentModes_.data() );
+             err != VK_SUCCESS ) {
+            log::fatal()(
+                "failed to acquire physical device present modes "
+                "with code {}!\n",
+                string_VkResult( err ) );
+        } else {
+            log::debug()( "physical device present modes acquire success!" );
+        }
+
+        for ( const auto& item : presentModes_ ) {
+            log::notice()( "mode: {}", string_VkPresentModeKHR( item ) );
+        }
+
+        // This format will be used across application, in
+        // swapchain in particular.
+        surfaceFormat_ = pickSurfaceFormat( surfaceFormats_ );
+
+        log::notice()( "format is {}", string_VkFormat( surfaceFormat_.format ) );
+
+#define CHOSEN_PRESENT_MODE VK_PRESENT_MODE_FIFO_KHR
+        // This present mode will be used across application, in
+        // swapchain in particular.
+        presentMode_ = CHOSEN_PRESENT_MODE;  // presentModes_[0];
+
+        log::debug()( "present mode is {}", string_VkPresentModeKHR( presentMode_ ) );
+    }
 
     // Selects a deterministic surface format for the swapchain.
     // The engine does lighting math in linear space on sRGB-decoded textures and
@@ -133,169 +289,6 @@ struct VKSurfaceWayland final {
 };
 
 */
-
-VKSurface::VKSurface( const VKInstance* instance, const VKDevice* device )
-    : instance_{ instance }
-    , device_{ device } {
-}
-
-auto VKSurface::get() const -> VkSurfaceKHR {
-    return surface_;
-}
-
-auto VKSurface::surfaceFormat() const -> const VkSurfaceFormatKHR& {
-    return surfaceFormat_;
-}
-
-auto VKSurface::currentExtent() const -> const VkExtent2D& {
-    return currentExtent_;
-}
-
-auto VKSurface::surfaceCapabilities() const -> const VkSurfaceCapabilitiesKHR& {
-    return surfaceCapabilities_;
-}
-
-auto VKSurface::presentMode() const -> VkPresentModeKHR {
-    return presentMode_;
-}
-
-auto VKSurface::updateCapabilities() -> void {
-    if ( const auto err =
-             vkGetPhysicalDeviceSurfaceCapabilitiesKHR( device_->physicalDevice(), surface_, &surfaceCapabilities_ );
-         err != VK_SUCCESS ) {
-        log::fatal()( "failed to obtain surface capabilities with code {}!\n", string_VkResult( err ) );
-    }
-
-    currentExtent_ = surfaceCapabilities_.currentExtent;
-}
-
-VKSurface::~VKSurface() {
-    vkDestroySurfaceKHR( instance_->get(), surface_, nullptr );
-};
-
-auto VKSurface::physicalDeviceSurfaceCapabilities() -> void {
-    // Check if picked queue family (with VK_QUEUE_GRAPHICS_BIT) support present.
-    // May exist other queue family that not support VK_QUEUE_GRAPHICS_BIT but support
-    // present and we can use it to present, but now we just check "can present" property
-    // on coosed one and if not we terminate.
-    VkBool32 presentSupport = false;
-    if ( const auto err = vkGetPhysicalDeviceSurfaceSupportKHR(
-             device_->physicalDevice(), device_->graphicsFamilyQueueId(), surface_, &presentSupport );
-         err != VK_SUCCESS ) {
-        log::fatal()(
-            "failed to get device surface support for "
-            "presentation with code {}!\n",
-            string_VkResult( err ) );
-    }
-
-    //
-    if ( !presentSupport ) {
-        log::fatal()(
-            "queue with VK_QUEUE_GRAPHICS_BIT not support present! Maybe check "
-            "another queue family?" );
-    }
-
-    // Physical device surface capabilities
-    if ( const auto err =
-             vkGetPhysicalDeviceSurfaceCapabilitiesKHR( device_->physicalDevice(), surface_, &surfaceCapabilities_ );
-         err != VK_SUCCESS ) {
-        log::fatal()( "failed to obtain surface capabilities with code {}!\n", string_VkResult( err ) );
-    } else {
-        log::debug()(
-            "physical device surface capabilities acquire "
-            "success!" );
-    }
-
-    // Application window size (extent) givet at startup.
-    // NOTE: What i have to do with this when application window
-    // have ben resized??
-    currentExtent_ = surfaceCapabilities_.currentExtent;
-
-    // Physical device surface formats
-    uint32_t formatCount{};
-    if ( const auto err =
-             vkGetPhysicalDeviceSurfaceFormatsKHR( device_->physicalDevice(), surface_, &formatCount, nullptr );
-         err != VK_SUCCESS ) {
-        log::fatal()(
-            "failed to obtain physical device surface formats "
-            "count with code {}!\n",
-            string_VkResult( err ) );
-    } else {
-        log::debug()(
-            "physical device surface formats count obtain "
-            "success, "
-            "count: "
-            "{}",
-            formatCount );
-    }
-
-    surfaceFormats_.resize( formatCount );
-
-    if ( const auto err = vkGetPhysicalDeviceSurfaceFormatsKHR( device_->physicalDevice(), surface_, &formatCount,
-                                                                surfaceFormats_.data() );
-         err != VK_SUCCESS ) {
-        log::fatal()(
-            "failed to acquire physical device surface formats "
-            "count with code {}!\n",
-            string_VkResult( err ) );
-    } else {
-        log::debug()(
-            "physical device surface formats acquire "
-            "success!" );
-    }
-
-    for ( const auto& item : surfaceFormats_ ) {
-        log::notice()( "format: {}", string_VkFormat( item.format ) );
-    }
-
-    // Physical device present modes
-    uint32_t presentModeCount{};
-    if ( const auto err = vkGetPhysicalDeviceSurfacePresentModesKHR( device_->physicalDevice(), surface_,
-                                                                     &presentModeCount, nullptr );
-         err != VK_SUCCESS ) {
-        log::fatal()(
-            "failed to obtain physical device present modes "
-            "count with code {}!\n",
-            string_VkResult( err ) );
-    } else {
-        log::debug()(
-            "physical device present modes count obtain "
-            "success, "
-            "count: "
-            "{}",
-            presentModeCount );
-    }
-
-    presentModes_.resize( presentModeCount );
-
-    if ( const auto err = vkGetPhysicalDeviceSurfacePresentModesKHR( device_->physicalDevice(), surface_,
-                                                                     &presentModeCount, presentModes_.data() );
-         err != VK_SUCCESS ) {
-        log::fatal()(
-            "failed to acquire physical device present modes "
-            "with code {}!\n",
-            string_VkResult( err ) );
-    } else {
-        log::debug()( "physical device present modes acquire success!" );
-    }
-
-    for ( const auto& item : presentModes_ ) {
-        log::notice()( "mode: {}", string_VkPresentModeKHR( item ) );
-    }
-
-    // This format will be used across application, in
-    // swapchain in particular.
-    surfaceFormat_ = pickSurfaceFormat( surfaceFormats_ );
-
-    log::notice()( "format is {}", string_VkFormat( surfaceFormat_.format ) );
-
-#define CHOSEN_PRESENT_MODE VK_PRESENT_MODE_FIFO_KHR
-    // This present mode will be used across application, in
-    // swapchain in particular.
-    presentMode_ = CHOSEN_PRESENT_MODE;  // presentModes_[0];
-
-    log::debug()( "present mode is {}", string_VkPresentModeKHR( presentMode_ ) );
-}
 
 VKSurfaceXLib::VKSurfaceXLib( const VKInstance* instance, const VKDevice* device, uint32_t width, uint32_t height,
                               Display* display, Window window )
