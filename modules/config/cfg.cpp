@@ -28,7 +28,17 @@ enum class Error : uint8_t {
     UNCLOSED_BLOCK,
 };
 
-enum class Kind : uint8_t { WORD, NUMBER, STRING, SEMI, LBRACE, RBRACE, EOL, END_OF_FILE };
+enum class Kind : uint8_t {
+    //
+    WORD,
+    NUMBER,
+    STRING,
+    SEMI,
+    LBRACE,
+    RBRACE,
+    EOL,
+    END_OF_FILE
+};
 
 struct Token {
     Token() = default;
@@ -60,7 +70,6 @@ struct Token {
 // ============== Lexer =======================================================
 // ============================================================================
 
-// Streaming tokenizer over cfg source producing zero-copy tokens.
 struct Lexer final {
 public:
     explicit Lexer( std::string_view source ) noexcept
@@ -613,6 +622,7 @@ private:
 
         parent._pending->_body = std::move( child._items );
         parent._pending->_hasBlock = true;
+
         commit();
     }
 
