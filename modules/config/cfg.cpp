@@ -470,7 +470,7 @@ private:
 
     auto parse() -> std::expected<void, Error> {
         _stack.clear();
-        _stack.push_back( Frame{ ._sym{ Sym::BOTTOM } } );
+        _stack.push_back( Frame{ ._sym = Sym::BOTTOM } );
         _state = PState::BEGIN;
 
         const auto advanced = advance();
@@ -557,7 +557,7 @@ private:
                         return {};
                     }
                     case Kind::LBRACE: {
-                        _stack.push_back( Frame{ ._sym{ Sym::BLOCK } } );
+                        _stack.push_back( Frame{ ._sym = Sym::BLOCK } );
                         _state = PState::BEGIN;
                         return {};
                     }
