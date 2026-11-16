@@ -283,7 +283,7 @@ auto VKDevice::createDevice() -> void {
 
     loadBaseExt();
 
-    loadRTExt( Config::instance().get<bool>( "enable_raytracing_extensions" ) );
+    loadRTExt( Config::instance().get<bool>( "vk_raytracing" ) );
 
     // If the physical device exposes VK_KHR_portability_subset (portability
     // platforms, e.g. MoltenVK), the spec requires it to be enabled.
@@ -339,7 +339,7 @@ auto VKDevice::createDevice() -> void {
     };
 
     // Force use validation layers
-    if ( Config::instance().get<bool>( "enable_validation_layers" ) ) {
+    if ( Config::instance().get<bool>( "vk_validation" ) ) {
         deviceCreateInfo.enabledLayerCount = static_cast<uint32_t>( instance_->desiredValidationLayerList().size() );
         deviceCreateInfo.ppEnabledLayerNames = instance_->desiredValidationLayerList().data();
     } else {

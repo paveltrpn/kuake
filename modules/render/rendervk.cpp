@@ -69,7 +69,7 @@ private:
 };
 
 RenderVK::RenderVK()
-    : _mouseSensitivity{ Config::instance().get<float>( "camera_sensitivity", 0.005f ) } {
+    : _mouseSensitivity{ Config::instance().get<float>( "sensitivity", 0.005f ) } {
     try {
         _ui = std::make_shared<UiVK>();
 

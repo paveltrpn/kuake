@@ -44,7 +44,7 @@ auto Context::makeSwapchain() -> void {
     // rendering is slower than vsync. Consider setting minImageCount to 3 to use
     // triple buffering to maximize performance in such cases.
     // Skip all logic above, just use value from config
-    _framesCount = Config::instance().get<int>( "frame_count" );
+    _framesCount = Config::instance().get<int>( "vid_frame_count" );
 
     //if ( ( framesCount_ < surfaceCapabilities_.minImageCount ) ||
     //    ( framesCount_ > surfaceCapabilities_.maxImageCount ) ) {

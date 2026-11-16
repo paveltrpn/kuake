@@ -258,7 +258,7 @@ private:
         makeSwapchain();
         makeFrames();
 
-        // const auto colorString = tire::Config::instance().get<std::string>( "background_color" );
+        // const auto colorString = tire::Config::instance().get<std::string>( "vid_background_color" );
         // const auto backgroundColor = Colorf( colorString );
     }
 #elifdef SURFACE_WAYLAND

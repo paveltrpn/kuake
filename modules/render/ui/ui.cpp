@@ -51,7 +51,7 @@ public:
         }
 
         const auto basePath = Config::instance().basePath().string();
-        const auto fontFile = Config::instance().get<std::string>( "ui_font" );
+        const auto fontFile = Config::instance().get<std::string>( "scr_uifont" );
 
         try {
             _fontImage = std::make_shared<TextureImage>( basePath + "/assets/fonts/" + fontFile );

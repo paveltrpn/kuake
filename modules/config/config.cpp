@@ -1,4 +1,3 @@
-
 module;
 
 #include <atomic>
@@ -8,11 +7,13 @@ module;
 #include <type_traits>
 #include <filesystem>
 #include <fstream>
-
-#include "nlohmann/json.hpp"
+#include <charconv>
+#include <iterator>
+#include <unordered_map>
 
 export module config : config;
 
+import : cfg;
 import log;
 
 namespace tire {
@@ -20,9 +21,15 @@ namespace tire {
 template <typename T>
 concept ConfigParamType =
     std::is_same_v<bool, std::remove_cv_t<T>> || std::is_same_v<int, std::remove_cv_t<T>> ||
-    std::is_same_v<float, std::remove_cv_t<T>> || std::is_same_v<std::string, std::remove_cv_t<T>> ||
-    std::is_same_v<nlohmann::json, std::remove_cv_t<T>>;
+    std::is_same_v<float, std::remove_cv_t<T>> || std::is_same_v<std::string, std::remove_cv_t<T>>;
 
+// ============================================================================
+// ============== Config ======================================================
+// ============================================================================
+
+// Config singleton backed by CfgParser: owns a parser, reads the config file
+// once, builds a command name to first argument map and serves typed lookups
+// over it.
 export struct Config final {
 public:
     Config( const Config& rhs ) = delete;
@@ -40,56 +47,39 @@ public:
             _initSuccess = true;
         } );
     }
+
     [[nodiscard]] static auto instance() -> Config& {
-        Config* ptr = _instance.load();
+        const auto ptr = _instance.load();
 
         if ( !ptr ) {
-            throw std::logic_error( "Singleton must be initialized via init() before calling getInstance()." );
+            throw std::runtime_error( "Singleton must be initialized via init() before calling getInstance()." );
         }
         return *ptr;
     }
 
-    [[nodiscard]] auto basePath() const -> const std::filesystem::path& {
+    [[nodiscard]] auto basePath() const -> std::filesystem::path {
         //
         return _basePath;
-    };
-
-    [[nodiscard]] auto getString( std::string_view param ) const -> std::string {
-        //
-        return _config[param];
-    }
-
-    [[nodiscard]] auto getBool( std::string_view param ) const -> bool {
-        //
-        return _config[param];
-    }
-
-    [[nodiscard]] auto getNumber( std::string_view param ) const -> double {
-        //
-        return _config[param];
-    }
-
-    [[nodiscard]] auto getJson( std::string_view param ) const -> nlohmann::json {
-        //
-        return _config[param];
     }
 
     template <ConfigParamType T>
     [[nodiscard]] auto get( std::string_view param, T dflt = {} ) const -> T {
-        try {
-            if ( _config.contains( param ) ) {
-                return _config[param];
-            } else {
-                log::warning()( "no such config parameter \"{}\", default value used", param );
-                return dflt;
-            }
-        } catch ( nlohmann::json::exception& e ) {
-            log::warning()(
-                "json exception handled... config param error \"{}\", what: "
-                "{}, default value used",
-                param, e.what() );
+        const auto it = _params.find( std::string{ param } );
+
+        if ( it == _params.end() ) {
+            log::warning()( "no such config parameter \"{}\", default value used", param );
             return dflt;
         }
+
+        const auto value = convert<T>( it->second );
+
+        if ( !value.has_value() ) {
+            log::warning()(
+                "config parameter \"{}\" value \"{}\" can not be converted, default value used", param, it->second );
+            return dflt;
+        }
+
+        return *value;
     }
 
 private:
@@ -97,31 +87,76 @@ private:
         : _basePath{ std::filesystem::canonical( "/proc/self/exe" ).parent_path().parent_path() } {
         const auto path = std::filesystem::path{ _basePath / fname };
 
-        std::ifstream file{ path };
-        if ( file ) {
-            try {
-                _config = nlohmann::json::parse( file );
-            } catch ( const nlohmann::json::parse_error& e ) {
-                log::error()(
-                    "config json parse error\n"
-                    "message:\t{}\n"
-                    "exception id:\t{}\n"
-                    "byte position of error:\t{}",
-                    e.what(), e.id, e.byte );
-            }
-        } else {
+        auto file = std::ifstream{ path };
+
+        if ( !file.is_open() ) {
             throw std::runtime_error( std::format( "file not found: {}\n", path.string() ) );
+        }
+
+        const auto source = std::string{ std::istreambuf_iterator<char>( file ), std::istreambuf_iterator<char>() };
+
+        try {
+            const auto parser = CfgParser{ source };
+            const auto commands = parser.commands();
+
+            for ( const auto& command : commands ) {
+                if ( command._args.empty() ) {
+                    continue;
+                }
+
+                _params.insert_or_assign( command._name, command._args.front() );
+            }
+        } catch ( const std::runtime_error& e ) {
+            log::error()( "config parse error\n{}", e.what() );
         }
     }
 
     ~Config() = default;
 
+    template <typename T>
+    static auto convert( const std::string& raw ) -> std::optional<T> {
+        if constexpr ( std::is_same_v<T, bool> ) {
+            if ( ( raw == "1" ) || ( raw == "true" ) ) {
+                return true;
+            }
+
+            if ( ( raw == "0" ) || ( raw == "false" ) ) {
+                return false;
+            }
+
+            return std::nullopt;
+        } else if constexpr ( std::is_same_v<T, int> ) {
+            auto value = int{};
+
+            const auto [ptr, ec] = std::from_chars( raw.data(), raw.data() + raw.size(), value );
+
+            if ( ( ec != std::errc{} ) || ( ptr != raw.data() + raw.size() ) ) {
+                return std::nullopt;
+            }
+
+            return value;
+        } else if constexpr ( std::is_same_v<T, float> ) {
+            auto value = float{};
+
+            const auto [ptr, ec] = std::from_chars( raw.data(), raw.data() + raw.size(), value );
+
+            if ( ( ec != std::errc{} ) || ( ptr != raw.data() + raw.size() ) ) {
+                return std::nullopt;
+            }
+
+            return value;
+        } else {
+            return raw;
+        }
+    }
+
+private:
     inline static std::atomic<Config*> _instance{ nullptr };
     inline static std::once_flag _initFlag;
     inline static bool _initSuccess{ false };
 
 private:
-    nlohmann::json _config;
+    std::unordered_map<std::string, std::string> _params{};
     std::filesystem::path _basePath{};
 };
 

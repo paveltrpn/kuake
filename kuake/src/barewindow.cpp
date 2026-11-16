@@ -49,7 +49,7 @@ export struct BareWindow final {
         tire::GlobalEventEmitter::init();
 
         // Initialize Config singleton.
-        tire::Config::init( "assets/config.json" );
+        tire::Config::init( "assets/config.cfg" );
 
         // Default id directory can only be resolved after Config init.
         kDefaultIdPath = tire::Config::instance().basePath() / "id1";
@@ -66,12 +66,12 @@ export struct BareWindow final {
         glfwWindowHint( GLFW_CLIENT_API, GLFW_NO_API );
         glfwWindowHint( GLFW_RESIZABLE, GLFW_TRUE );
 
-        const auto width = tire::Config::instance().get<int>( "window_width" );
-        const auto height = tire::Config::instance().get<int>( "window_height" );
-        const auto posx = tire::Config::instance().get<int>( "window_pos_x" );
-        const auto posy = tire::Config::instance().get<int>( "window_pos_y" );
+        const auto width = tire::Config::instance().get<int>( "vid_config_x" );
+        const auto height = tire::Config::instance().get<int>( "vid_config_y" );
+        const auto posx = tire::Config::instance().get<int>( "vid_window_x" );
+        const auto posy = tire::Config::instance().get<int>( "vid_window_y" );
 
-        const auto windowTitle = tire::Config::instance().get<std::string>( "application_name" );
+        const auto windowTitle = tire::Config::instance().get<std::string>( "_application_name" );
         _window = glfwCreateWindow( width, height, windowTitle.c_str(), nullptr, nullptr );
 
         if ( !_window ) {
