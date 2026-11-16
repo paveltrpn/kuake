@@ -63,20 +63,20 @@ public:
     }
 
     template <ConfigParamType T>
-    [[nodiscard]] auto get( std::string_view param, T dflt = {} ) const -> T {
+    [[nodiscard]] auto get( std::string_view param ) const -> T {
         const auto it = _params.find( std::string{ param } );
 
         if ( it == _params.end() ) {
             log::warning()( "no such config parameter \"{}\", default value used", param );
-            return dflt;
+            return T{};
         }
 
         const auto value = convert<T>( it->second );
 
         if ( !value.has_value() ) {
-            log::warning()(
-                "config parameter \"{}\" value \"{}\" can not be converted, default value used", param, it->second );
-            return dflt;
+            log::warning()( "config parameter \"{}\" value \"{}\" can not be converted, default value used", param,
+                            it->second );
+            return T{};
         }
 
         return *value;
@@ -93,7 +93,9 @@ private:
             throw std::runtime_error( std::format( "file not found: {}\n", path.string() ) );
         }
 
-        const auto source = std::string{ std::istreambuf_iterator<char>( file ), std::istreambuf_iterator<char>() };
+        std::stringstream strings{};
+        strings << file.rdbuf();
+        const auto source = strings.str();
 
         try {
             const auto parser = CfgParser{ source };
