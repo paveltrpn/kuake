@@ -36,58 +36,23 @@ export struct TextureImage final {
         _imageView = std::exchange( other._imageView, VK_NULL_HANDLE );
     }
 
-    TextureImage( const std::string& fname )
+    // Construct from any RGBAImage implementation. Upload pipeline: staging
+    // buffer, device image, view, layout transfer and mipmap generation.
+    explicit TextureImage( const RGBAImage& image )
         : _imageFormat{ VK_FORMAT_R8G8B8A8_SRGB } {
         //
-        tire::Image textureData{ fname };
-
-        VkDeviceSize imageSize = textureData.width() * textureData.height() * textureData.components();
+        const VkDeviceSize imageSize = static_cast<VkDeviceSize>( image.width() ) * static_cast<VkDeviceSize>( image.height() ) *
+                                       static_cast<VkDeviceSize>( image.components() );
 
         _imageExtent = VkExtent3D{
             //
-            .width = static_cast<uint32_t>( textureData.width() ),
-            .height = static_cast<uint32_t>( textureData.height() ),
+            .width = static_cast<uint32_t>( image.width() ),
+            .height = static_cast<uint32_t>( image.height() ),
             .depth = 1,
         };
 
         initBuffer( imageSize );
-        fillBuffer( textureData.data(), imageSize );
-
-        initImage( imageSize );
-        initImageView();
-
-        {
-            auto command = Context::instance().blockingCommandScope();
-            command.begin();
-
-            transferLayoutCmd( command.buffer() );
-            generateMipmapsCmd( command.buffer() );
-
-            command.end();
-        }
-    }
-
-    // Construct from raw RGBA pixel data (4 bytes per pixel, row-major
-    // top-down), e.g. an expanded Quake palette-indexed skin. Same upload
-    // pipeline as the filename constructor: staging buffer, device image,
-    // view, layout transfer and mipmap generation.
-    TextureImage( int32_t width, int32_t height, const void* rgbaData )
-        : _imageFormat{ VK_FORMAT_R8G8B8A8_SRGB } {
-        //
-        constexpr VkDeviceSize bytesPerPixel{ 4 };
-
-        const VkDeviceSize imageSize = static_cast<VkDeviceSize>( width ) * static_cast<VkDeviceSize>( height ) *
-                                       bytesPerPixel;
-
-        _imageExtent = VkExtent3D{
-            //
-            .width = static_cast<uint32_t>( width ),
-            .height = static_cast<uint32_t>( height ),
-            .depth = 1,
-        };
-
-        initBuffer( imageSize );
-        fillBuffer( rgbaData, imageSize );
+        fillBuffer( image.data(), imageSize );
 
         initImage( imageSize );
         initImageView();

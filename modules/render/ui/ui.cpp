@@ -18,6 +18,7 @@ export module render : uivk;
 
 import context;
 import config;
+import image;
 import log;
 import ui;
 import program;
@@ -54,7 +55,7 @@ public:
         const auto fontFile = Config::instance().get<std::string>( "scr_uifont" );
 
         try {
-            _fontImage = std::make_shared<TextureImage>( basePath + "/assets/fonts/" + fontFile );
+            _fontImage = std::make_shared<TextureImage>( Image{ basePath + "/assets/fonts/" + fontFile } );
         } catch ( std::exception& e ) {
             log::fatal()( "font image {}", e.what() );
         }

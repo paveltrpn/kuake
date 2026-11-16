@@ -10,7 +10,7 @@ namespace tire {
 // ======================= Image ==============================================
 // ============================================================================
 
-struct RGBAImage {
+export struct RGBAImage {
     [[nodiscard]]
     virtual auto width() const -> int = 0;
 
