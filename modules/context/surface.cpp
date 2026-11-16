@@ -34,20 +34,20 @@ namespace tire {
 // ============================================================================
 
 export struct VKSurface {
-    VKSurface( const VKInstance *instance, const VKDevice *device );
+    VKSurface( const VKInstance* instance, const VKDevice* device );
 
-    VKSurface( const VKSurface &other ) = delete;
-    VKSurface( VKSurface &&other ) = delete;
+    VKSurface( const VKSurface& other ) = delete;
+    VKSurface( VKSurface&& other ) = delete;
 
-    auto operator=( const VKSurface &other ) -> VKSurface & = delete;
-    auto operator=( VKSurface &&other ) -> VKSurface & = delete;
+    auto operator=( const VKSurface& other ) -> VKSurface& = delete;
+    auto operator=( VKSurface&& other ) -> VKSurface& = delete;
 
     virtual ~VKSurface();
 
     [[nodiscard]] auto get() const -> VkSurfaceKHR;
-    [[nodiscard]] auto surfaceFormat() const -> const VkSurfaceFormatKHR &;
-    [[nodiscard]] auto currentExtent() const -> const VkExtent2D &;
-    [[nodiscard]] auto surfaceCapabilities() const -> const VkSurfaceCapabilitiesKHR &;
+    [[nodiscard]] auto surfaceFormat() const -> const VkSurfaceFormatKHR&;
+    [[nodiscard]] auto currentExtent() const -> const VkExtent2D&;
+    [[nodiscard]] auto surfaceCapabilities() const -> const VkSurfaceCapabilitiesKHR&;
     [[nodiscard]] auto presentMode() const -> VkPresentModeKHR;
 
     auto updateCapabilities() -> void;
@@ -55,9 +55,53 @@ export struct VKSurface {
 protected:
     auto physicalDeviceSurfaceCapabilities() -> void;
 
+    // Selects a deterministic surface format for the swapchain.
+    // The engine does lighting math in linear space on sRGB-decoded textures and
+    // relies on the presentation engine to sRGB-encode on store, so an 8-bit sRGB
+    // format with VK_COLOR_SPACE_SRGB_NONLINEAR_KHR is required for correct colors.
+    // Each priority entry matches on both format and color space so the pair
+    // always stays consistent.
+    auto pickSurfaceFormat( const std::vector<VkSurfaceFormatKHR>& formats ) -> VkSurfaceFormatKHR {
+        // Spec case: driver has no preference, single entry with undefined format.
+        if ( ( formats.size() == 1 ) && ( formats[0].format == VK_FORMAT_UNDEFINED ) ) {
+            return VkSurfaceFormatKHR{ VK_FORMAT_B8G8R8A8_SRGB, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR };
+        }
+
+        const auto priority = std::vector<VkSurfaceFormatKHR>{
+            { VK_FORMAT_B8G8R8A8_SRGB, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR },
+            { VK_FORMAT_R8G8B8A8_SRGB, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR },
+            { VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR },
+            { VK_FORMAT_R8G8B8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR },
+        };
+
+        for ( const auto& wanted : priority ) {
+            for ( const auto& available : formats ) {
+                if ( ( available.format == wanted.format ) && ( available.colorSpace == wanted.colorSpace ) ) {
+                    if ( ( available.format == VK_FORMAT_B8G8R8A8_UNORM ) ||
+                         ( available.format == VK_FORMAT_R8G8B8A8_UNORM ) ) {
+                        log::warning()(
+                            "no srgb surface format available, picked {}, colors will render "
+                            "darker because shaders cannot compensate!",
+                            string_VkFormat( available.format ) );
+                    }
+
+                    return available;
+                }
+            }
+        }
+
+        // Pathological format list, nothing matched the priority list.
+        log::warning()(
+            "none of the preferred surface formats available, falling back to first "
+            "reported format {}!",
+            string_VkFormat( formats[0].format ) );
+
+        return formats[0];
+    }
+
 protected:
-    const VKInstance *instance_{};
-    const VKDevice *device_{};
+    const VKInstance* instance_{};
+    const VKDevice* device_{};
 
     VkSurfaceKHR surface_{ VK_NULL_HANDLE };
     VkSurfaceFormatKHR surfaceFormat_{};
@@ -73,8 +117,8 @@ protected:
 // ============================================================================
 
 export struct VKSurfaceXLib final : public VKSurface {
-    VKSurfaceXLib( const VKInstance *instance, const VKDevice *device, uint32_t width, uint32_t height,
-                   Display *display, Window window );
+    VKSurfaceXLib( const VKInstance* instance, const VKDevice* device, uint32_t width, uint32_t height,
+                   Display* display, Window window );
 };
 
 // ============================================================================
@@ -90,7 +134,7 @@ struct VKSurfaceWayland final {
 
 */
 
-VKSurface::VKSurface( const VKInstance *instance, const VKDevice *device )
+VKSurface::VKSurface( const VKInstance* instance, const VKDevice* device )
     : instance_{ instance }
     , device_{ device } {
 }
@@ -99,15 +143,15 @@ auto VKSurface::get() const -> VkSurfaceKHR {
     return surface_;
 }
 
-auto VKSurface::surfaceFormat() const -> const VkSurfaceFormatKHR & {
+auto VKSurface::surfaceFormat() const -> const VkSurfaceFormatKHR& {
     return surfaceFormat_;
 }
 
-auto VKSurface::currentExtent() const -> const VkExtent2D & {
+auto VKSurface::currentExtent() const -> const VkExtent2D& {
     return currentExtent_;
 }
 
-auto VKSurface::surfaceCapabilities() const -> const VkSurfaceCapabilitiesKHR & {
+auto VKSurface::surfaceCapabilities() const -> const VkSurfaceCapabilitiesKHR& {
     return surfaceCapabilities_;
 }
 
@@ -200,7 +244,7 @@ auto VKSurface::physicalDeviceSurfaceCapabilities() -> void {
             "success!" );
     }
 
-    for ( const auto &item : surfaceFormats_ ) {
+    for ( const auto& item : surfaceFormats_ ) {
         log::notice()( "format: {}", string_VkFormat( item.format ) );
     }
 
@@ -235,16 +279,15 @@ auto VKSurface::physicalDeviceSurfaceCapabilities() -> void {
         log::debug()( "physical device present modes acquire success!" );
     }
 
-    for ( const auto &item : presentModes_ ) {
+    for ( const auto& item : presentModes_ ) {
         log::notice()( "mode: {}", string_VkPresentModeKHR( item ) );
     }
 
-#define CHOSEN_SURFACE_FORMAT 0
     // This format will be used across application, in
     // swapchain in particular.
-    surfaceFormat_ = surfaceFormats_[CHOSEN_SURFACE_FORMAT];
+    surfaceFormat_ = pickSurfaceFormat( surfaceFormats_ );
 
-    log::debug()( "format is {}", string_VkFormat( surfaceFormat_.format ) );
+    log::notice()( "format is {}", string_VkFormat( surfaceFormat_.format ) );
 
 #define CHOSEN_PRESENT_MODE VK_PRESENT_MODE_FIFO_KHR
     // This present mode will be used across application, in
@@ -254,8 +297,8 @@ auto VKSurface::physicalDeviceSurfaceCapabilities() -> void {
     log::debug()( "present mode is {}", string_VkPresentModeKHR( presentMode_ ) );
 }
 
-VKSurfaceXLib::VKSurfaceXLib( const VKInstance *instance, const VKDevice *device, uint32_t width, uint32_t height,
-                              Display *display, Window window )
+VKSurfaceXLib::VKSurfaceXLib( const VKInstance* instance, const VKDevice* device, uint32_t width, uint32_t height,
+                              Display* display, Window window )
     : VKSurface{ instance, device } {
     VkXlibSurfaceCreateInfoKHR xlibSurfInfo{};
     xlibSurfInfo.sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR;
