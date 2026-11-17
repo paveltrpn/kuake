@@ -151,7 +151,7 @@ kuake_module(mdl          DEPS log
 )
 kuake_module(level)
 
-kuake_module(barewindow   DEPS log
+kuake_module(client       DEPS log
                                 config 
                                 graph 
                                 event
@@ -170,8 +170,12 @@ kuake_module(barewindow   DEPS log
                                 io
 )
 
+kuake_module(server         DEPS log
+                                io
+)
+
 # =================================================
-# kauke client executable
+# kuake client executable
 # =================================================
 
 file(GLOB_RECURSE CLIENT_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/kc/src/*.cpp")
@@ -183,7 +187,7 @@ target_compile_features(kc PRIVATE cxx_std_26)
 target_link_libraries(kc PRIVATE client)
 
 # =================================================
-# kauke server executable
+# kuake server executable
 # =================================================
 
 file(GLOB_RECURSE SERVER_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/ks/src/*.cpp")
