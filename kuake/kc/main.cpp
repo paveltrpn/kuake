@@ -2,13 +2,13 @@
 #include <print>
 #include <exception>
 
-import barewindow;
+import client;
 
 auto main( int argc, char** argv ) -> int {
-    std::println( "start kuake..." );
+    std::println( "start kuake client..." );
 
     try {
-        auto foo = BareWindow{ argc, argv };
+        auto foo = KuakeClient{ argc, argv };
         foo.loop();
     } catch ( const std::exception& e ) {
         std::println( "Caught exception: {}!", e.what() );

@@ -9,7 +9,7 @@ module;
 #include <format>
 #include <stdexcept>
 
-export module barewindow : testscene;
+export module client : testscene;
 
 import log;
 import program;
@@ -21,7 +21,7 @@ import mdl;
 
 // Builds the mdl test scene: the fixed test entries loaded from the paks
 // laid out in one row along +X with gaps, each normalized to ~unit scale,
-// all animated by the mdl draw pass installed by BareWindow.
+// all animated by the mdl draw pass installed by KuakeClient.
 auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared_ptr<tire::Scene> {
     auto scene = std::make_shared<tire::Scene>();
 

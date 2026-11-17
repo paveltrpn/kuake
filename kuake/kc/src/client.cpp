@@ -27,7 +27,7 @@ module;
 #include <vulkan/vulkan_core.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-export module barewindow : barewindow;
+export module client : client;
 
 import context;
 import config;
@@ -41,8 +41,12 @@ import render;
 
 import : testscene;
 
-export struct BareWindow final {
-    BareWindow( int argc, char** argv ) {
+// ============================================================================
+// ============== KuakeClient =================================================
+// ============================================================================
+
+export struct KuakeClient final {
+    KuakeClient( int argc, char** argv ) {
         parseCmdLineArgs( argc, argv );
 
         // Initialize GlobalEventEmitter singleton.
@@ -172,12 +176,12 @@ export struct BareWindow final {
         } );
     }
 
-    BareWindow( const BareWindow& other ) = delete;
-    BareWindow( BareWindow&& other ) = delete;
-    auto operator=( const BareWindow& other ) -> BareWindow& = delete;
-    auto operator=( BareWindow&& other ) -> BareWindow& = delete;
+    KuakeClient( const KuakeClient& other ) = delete;
+    KuakeClient( KuakeClient&& other ) = delete;
+    auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
+    auto operator=( KuakeClient&& other ) -> KuakeClient& = delete;
 
-    ~BareWindow() {
+    ~KuakeClient() {
         _render.reset();
 
         tire::Context::instance().releaseContext();
@@ -252,7 +256,7 @@ private:
 
             if ( arg == "--id_dir" ) {
                 if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
-                    throw std::runtime_error( "barewindow: --id_dir requires a path argument" );
+                    throw std::runtime_error( "client: --id_dir requires a path argument" );
                 }
 
                 ++i;
@@ -268,12 +272,12 @@ private:
                 continue;
             }
 
-            tire::log::warning()( "barewindow: unknown command line argument \"{}\"", arg );
+            tire::log::warning()( "client: unknown command line argument \"{}\"", arg );
         }
     }
 
     auto printHelp() -> void {
-        std::println( "usage: kuake [options]" );
+        std::println( "usage: kc [options]" );
         std::println( "" );
         std::println( "options:" );
         std::println( "  --id_dir <path>  path to the id1 directory (default: <base_path>/id1)" );
