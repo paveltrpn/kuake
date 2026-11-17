@@ -379,3 +379,323 @@ else {
 `pump` не меняется — он по-прежнему кладёт в `_pendingMessages` под тем же мьютексом.
 
 Если же атомарность «статус + данные» в одном вызове принципиальна (не хочется двух локов на кадр) — ближе к вашему стилю не `tuple`, а переиспользование `TcpBridgeMessage`: `_status == 0` → сообщение в `_payload`, `UV_EAGAIN` → пусто и живы, остальное — мертвы. Но два коротких лока на кадр — несущественная цена, а API с `optional` чище.
+
+# Протокол Quake: что лежит в `data` у `NET_SendMessage`
+
+## Часть 1. Структуры-источники и wire-формат
+
+> `int NET_SendMessage (qsocket_t *sock, sizebuf_t *data)` — `data` это сырые байты структур, которые отправляют между собой клиент и сервер? Дай посмотреть на эти структуры.
+
+**Важное уточнение:** `data` в `NET_SendMessage` — это **не сырые байты C-структур** (никаких `memcpy(&struct, ...)`). Это поток, собранный функциями `MSG_Write*` (`common.c`): little-endian, переменная длина, поля пишутся по одному и только если изменились (delta через битмаски). Структуры существуют в памяти, а на проводе лежит их «уплощённое» представление. Вот и структура-источник, и её wire-формат.
+
+### 1. Клиент → сервер: `usercmd_t` (`protocol.h:270`)
+
+Всего у клиента 5 типов сообщений (`clc_*`, `protocol.h:230`): `nop`, `disconnect`, `move`, `stringcmd`. Движение:
+
+```c
+typedef struct
+{
+    vec3_t  viewangles;      // pitch, yaw, roll
+    float   forwardmove;     // желаемые скорости, units/sec
+    float   sidemove;
+    float   upmove;
+} usercmd_t;
+```
+
+Собирается в `CL_SendMove` (`cl_input.c:385`) в локальный `sizebuf_t` на 128 байт и уходит через `NET_SendUnreliableMessage`. Wire-формат `clc_move`:
+
+```text
+byte    3 (clc_move)
+float   cl.mtime[0]              // время команды, для пинга
+3 ×     angle                    // viewangles: byte  (f*256/360)   в протоколе 15,
+                                 //             short (f*65536/360) в fitzquake 666
+short   forwardmove              // little-endian
+short   sidemove
+short   upmove
+byte    buttons                  // bit0 = attack, bit1 = jump
+byte    impulse                  // смена оружия
+```
+
+Итого 16 байт (протокол 15) или 19 (fitzquake 666). Рулевое управление — только desired velocities, физика трения на сервере. Остальное клиент шлёт строками: `clc_stringcmd` = `byte 4` + C-строка (`"say hi\n"`, `"prespawn"`, `"name x\n"`).
+
+### 2. Сервер → клиент: `entity_state_t` (`protocol.h:257`)
+
+Каждая сущность в кадре передаётся как дельта от baseline — байтмаска `U_*` (`protocol.h:43`), где установлены только изменившиеся поля. Источник:
+
+```c
+typedef struct
+{
+    vec3_t          origin, angles;
+    unsigned short  modelindex, frame;   // johnfitz: были int
+    unsigned char   colormap, skin, alpha, scale;
+    int             effects;
+} entity_state_t;
+```
+
+Пишется в `SV_WriteEntitiesToClient` (`sv_main.c:692`), только для сущностей в PVS клиента. Wire-формат на каждую сущность:
+
+```text
+byte        bits | U_SIGNAL              // U_ORIGIN1..3, U_ANGLE1..3, U_FRAME, U_MODEL,
+byte        bits>>8   [если U_MOREBITS]  // U_COLORMAP, U_SKIN, U_EFFECTS, U_LONGENTITY...
+byte        bits>>16  [если U_EXTEND1]   // fitzquake: U_ALPHA, U_FRAME2, U_MODEL2...
+byte        bits>>24  [если U_EXTEND2]
+byte/short  номер сущности               // short при U_LONGENTITY (e >= 256)
+
+[поля строго в порядке номеров битов:]
+  U_MODEL         → byte modelindex (+ byte >>8 при U_MODEL2)
+  U_FRAME         → byte frame      (+ byte >>8 при U_FRAME2)
+  U_COLORMAP      → byte
+  U_SKIN          → byte
+  U_EFFECTS       → byte
+  U_ORIGIN1/2/3   → coord              // 15: short (f*8) LE; RMQ: 24bit/float/int32
+  U_ANGLE1/2/3    → angle
+  U_ALPHA/U_SCALE → byte
+```
+
+Ничего не изменилось → передаётся только `bits|U_SIGNAL` + номер (2–4 байта на сущность).
+
+### 3. Сервер → клиент: `svc_clientdata` (15) — состояние самого игрока
+
+Отдельной C-структуры нет — источник это поля `edict_t` (квейк-си едикт), а «структурой» на проводе служит битмаска `SU_*` (`protocol.h:76`). Пишется в `SV_WriteClientdataToMessage` (`sv_main.c:990`):
+
+```text
+byte    15 (svc_clientdata)
+short   bits                      // SU_VIEWHEIGHT, SU_VELOCITY1..3, SU_ITEMS,
+byte    bits>>16  [SU_EXTEND1]    // SU_ONGROUND (без данных!), SU_WEAPON...
+byte    bits>>24  [SU_EXTEND2]
+
+[по битам:]
+  SU_VIEWHEIGHT   → char
+  SU_IDEALPITCH   → char
+  SU_PUNCH1..3    → char
+  SU_VELOCITY1..3 → char          // velocity[i]/16, квантование
+long    items                     // всегда
+  SU_WEAPONFRAME  → byte
+  SU_ARMOR        → byte
+  SU_WEAPON       → byte          // modelindex оружия
+short   health                    // всегда
+byte    currentammo, ammo_shells, ammo_nails, ammo_rockets, ammo_cells, weapon
+[fitzquake-продолжения при SU_*2 битах]
+```
+
+### 4. Остальной серверный поток
+
+Все остальные `svc_*` (`protocol.h:161-225`) — простые TLV:
+
+- `svc_updatestat`: `[byte stat][long value]`;
+- `svc_sound`: битмаска `SND_*` (volume / attenuation / looping) + entity + sound index;
+- `svc_spawnbaseline`;
+- `svc_temp_entity` (взрывы и т.п.);
+- `svc_serverinfo`: версия + список precache-моделей/звуков строками.
+
+Полные layouts — в комментариях `protocol.h`; парсер — `CL_ParseServerMessage` (`cl_parse.c`), строки имён — `svc_strings[]`.
+
+### Как это упаковывается в `NET_SendMessage` / `NET_SendUnreliableMessage`
+
+- **Надёжно** (`host_client->message` / `cls.message`): signon-последовательность, `svc_print`, `svc_stufftext`, `svc_updatename` / `frags` / `colors`, серверные команды — уходит `NET_SendMessage`.
+- **Ненадёжно, раз в кадр** (`SV_SendClientDatagram`, `sv_main.c:1181`): `svc_time` + `svc_clientdata` + все entity updates + накопленный `sv.datagram` (temp entity события) — одним датаграммом через `NET_SendUnreliableMessage`; лимит `DATAGRAM_MTU` / 40 байт на сущность, при переполнении не влезающие сущности просто отбрасываются (`sv_main.c:814`).
+
+Для kuake-интеграции это значит: в payload фрейма кладётся уже готовый MSG-поток (клиент → `clc_move`-пакет из `CL_SendMove`, сервер → датаграмм из `SV_SendClientDatagram`), ничего переписывать на уровне протокола не нужно — размер `usercmd_t`-пакета (16–19 байт) и типичный datagram (первые сотни байт) в ваш лимит 1 МиБ и даже в `DATAGRAM_MTU` 1400 влезают с запасом.
+
+---
+
+## Часть 2. Все типы сообщений и примеры сериализации
+
+> Поясни подробнее про 5 структур для сообщений клиента, опиши структуры для сообщений сервера, покажи примеры их сериализации для передачи в параметре `data`.
+
+### 1. Пять типов клиент → сервер (`clc_*`, `protocol.h:230`)
+
+Парсинг — `SV_ReadClientMessage` (`sv_user.c:482`): цикл «читаю байт-код, `switch`». Все пять:
+
+#### `clc_bad` (0)
+
+Не отправляется. Если сервер прочитал `0` — протокольное нарушение → клиент убивается (`"unknown command char"`, `sv_user.c:520`).
+
+#### `clc_nop` (1) — keepalive
+
+Пустое сообщение, один байт. Шлётся из `CL_KeepaliveMessage` (`cl_parse.c:275`) во время долгих загрузок карты (чтобы сервер не дропнул молчащего клиента) и сразу после коннекта (`cl_main.c:204`, «NAT Fix»). Сервер просто игнорирует.
+
+#### `clc_disconnect` (2) — прощание
+
+Тоже один байт. `cl_main.c:150`:
+
+```c
+SZ_Clear (&cls.message);
+MSG_WriteByte (&cls.message, clc_disconnect);
+NET_SendUnreliableMessage (cls.netcon, &cls.message);
+NET_Close (cls.netcon);
+```
+
+Любопытно: уходит **ненадёжно** — если потеряется, сервер выкинет игрока по таймауту, а не по вежливому сообщению. На сервере — `return false` → `SV_DropClient`.
+
+#### `clc_move` (3) — движение, из `usercmd_t`
+
+Сериализация `CL_SendMove` (`cl_input.c:385`), парсинг `SV_ReadClientMove` (`sv_user.c:438`). Полный wire-формат (протокол 15):
+
+| Offset | Size | Поле | Источник / кодирование |
+| --- | --- | --- | --- |
+| 0 | 1 | `0x03` (`clc_move`) | код сообщения |
+| 1 | 4 | `float cl.mtime[0]` (LE) | время команды → сервер считает пинг: `time − mtime` |
+| 5 | 3 × 1–2 | `angle` pitch / yaw / roll | протокол 15: `byte Q_rint(f*256/360)`; fitzquake 666: `short Q_rint(f*65536/360)` |
+| 8–13 | 6 | 3 × `short` (LE) | `forwardmove` / `sidemove` / `upmove` — desired velocities |
+| 14 | 1 | `buttons` | bit0 = attack (`in_attack`), bit1 = jump |
+| 15 | 1 | `impulse` | номер оружия (0 = нет) |
+
+Ровно 16 байт (протокол 15) или 19 (666). Дальше на сервере: углы → `edict->v.v_angle`, скорости → `host_client->cmd` → `SV_ClientThink` (физика с трением), кнопки → `v.button0` / `button2`, impulse → `v.impulse`.
+
+#### `clc_stringcmd` (4) — консольная команда
+
+`byte 4` + C-строка с NUL (`MSG_WriteString`). Самый нагруженный тип: `"prespawn"`, `"name \"x\"\n"`, `"color 13 1\n"`, `"spawn"`, `"begin"`, `"say ..."`, `"kill"`, `"status"` — сервер прогоняет через whitelist (`sv_user.c:551-590`) и выполняет `Cmd_ExecuteString (s, src_client)`; неподходящие строки можно перехватить в QC-байткоде через extension `SV_ParseClientCommand` (`sv_user.c:530`).
+
+### 2. Структуры сообщений сервер → клиент (`svc_*`, `protocol.h:161-225`)
+
+C-структур на проводе нет — «структурой» служат битмаски. Семь семейств:
+
+#### A. Signon / состояние уровня
+
+Надёжно, копятся в `sv.signon_buffers` при `SV_SpawnServer`, реплеятся каждому входящему (`sv_main.c:1404-1419`):
+
+- `svc_serverinfo` (11): `long` версия протокола, `long` maxclients, `string` карта, списки precache: строки моделей до пустой, затем звуков до пустой;
+- `svc_lightstyle` (12): `byte` индекс + `string` паттерн (`"mknm..."` для flicker);
+- `svc_spawnbaseline` (22) / `svc_spawnbaseline2` (42): полная `entity_state_t` сущности (flags `B_LARGEMODEL` / `B_LARGEFRAME` / `B_ALPHA` / `B_SCALE`);
+- `svc_spawnstatic` / `svc_spawnstatic2` (20 / 43), `svc_spawnstaticsound` (29 / 44);
+- `svc_setview` (5): `short` номер entity — чьи глаза;
+- `svc_signonnum` (25): `byte` стадия — триггер следующего шага handshake;
+- `svc_cdtrack` (32): `byte` + `byte`.
+
+#### B. Кадровый datagram
+
+Ненадёжно, собирается заново каждый кадр в `SV_SendClientDatagram`:
+
+- `svc_time` (7): `float` серверное время — база для интерполяции;
+- `svc_clientdata` (15): битмаска `SU_*` + поля состояния игрока (health, ammo, velocity, items…);
+- **entity updates**: `bits|U_SIGNAL` + дельта `entity_state_t` от baseline (`U_ORIGIN1..3`, `U_FRAME`, `U_MODEL`, …);
+- `svc_sound` (6): битмаска `SND_VOLUME` / `SND_ATTENUATION` / `SND_LOOPING` / `SND_LARGEENTITY` / `SND_LARGESOUND` + entity + sound index + координата;
+- `svc_particle` (18), `svc_damage` (19), `svc_temp_entity` (23, коды `TE_*` — взрывы, молнии);
+- `svc_setangle` (10): абсолютные углы камеры (после телепорта).
+
+#### C. Рассылка всем / события
+
+Надёжно, копятся в `sv.reliable_datagram`, в конце кадра копируются в `message` каждого клиента (`sv_main.c:1334`):
+
+- `svc_print` (8): `string` — текст в консоль;
+- `svc_centerprint` (26): `string` — текст по центру экрана;
+- `svc_updatename` (13) / `svc_updatefrags` (14) / `svc_updatecolors` (17): `byte` игрок + значение — скорборд;
+- `svc_updatestat` (3): `byte` индекс + `long` значение (health, ammo как «stats»);
+- `svc_stufftext` (9): `string` — команда, которую клиент обязан исполнить в своей консоли (например `//st 20 5\n` для extended stats, `sv_main.c:1248`);
+- `svc_setpause` (24), `svc_fog` (41), `svc_intermission` (30), `svc_finale` (31).
+
+#### D. Сервис
+
+`svc_nop` (1) — keepalive; `svc_disconnect` (2) — сервер выгоняет; `svc_bad` (0) — «разъезжаемся, ты сломал протокол».
+
+Клиентский парсер — `CL_ParseServerMessage` (`cl_parse.c`), `switch` по тем же кодам; таблица имён `svc_strings[]` для отладки.
+
+### 3. Примеры сериализации в `data`
+
+#### Паттерн A — одноразовый локальный буфер → `NET_SendUnreliableMessage`
+
+Движение, `cl_input.c:389-451`:
+
+```c
+sizebuf_t   buf;
+byte        data[128];
+
+buf.data    = data;      // стековый бэкбуфер, без аллокации
+buf.maxsize = sizeof(data);
+buf.cursize = 0;
+
+MSG_WriteByte  (&buf, clc_move);
+MSG_WriteFloat (&buf, cl.mtime[0]);
+for (i = 0; i < 3; i++)
+    if (cl.protocol == PROTOCOL_NETQUAKE)
+        MSG_WriteAngle (&buf, cl.viewangles[i], cl.protocolflags);
+    else
+        MSG_WriteAngle16 (&buf, cl.viewangles[i], cl.protocolflags);
+MSG_WriteShort (&buf, cmd->forwardmove);
+MSG_WriteShort (&buf, cmd->sidemove);
+MSG_WriteShort (&buf, cmd->upmove);
+MSG_WriteByte  (&buf, bits);        // кнопки
+MSG_WriteByte  (&buf, in_impulse);
+
+NET_SendUnreliableMessage (cls.netcon, &buf);
+```
+
+Конкретный пример в hex: время 1.5, углы (0°, 90°, 0°), вперёд 200, без стрейфа, огонь:
+
+```text
+03 | 00 00 C0 3F | 00 40 00 | C8 00 00 00 00 00 | 01 | 00
+clc   float 1.5    углы       скорости (LE)      fire  imp
+```
+
+90° → `Q_rint(90*256/360)` = 64 = `0x40`; всего 16 байт — это и есть payload `data->data[0..15]`, `data->cursize = 16`.
+
+#### Паттерн B — накопительный надёжный буфер → `NET_SendMessage`
+
+Логические сообщения пишутся в один размер-буфер и уходят одним юнитом. Пример — смена имени/цвета при спавне (`cl_main.c:227-235`):
+
+```c
+MSG_WriteByte   (&cls.message, clc_stringcmd);
+MSG_WriteString (&cls.message, va("name \"%s\"\n", cl_name.string));
+MSG_WriteByte   (&cls.message, clc_stringcmd);
+MSG_WriteString (&cls.message, va("color %i %i\n", shirt, pants));
+// ... может копиться несколько кадров, уйдёт одним вызовом:
+NET_SendMessage (cls.netcon, &cls.message);   // cl_main.c:853
+```
+
+То же на сервере: `SV_ClientPrintf` (`host.c:440`) кладёт `svc_print` в `host_client->message`, а флаш — раз в кадр в `SV_SendClientMessages` (`sv_main.c:1453`):
+
+```c
+MSG_WriteByte   (&host_client->message, svc_print);
+MSG_WriteString (&host_client->message, string);
+// ...
+if (host_client->message.cursize || host_client->dropasap) {
+    if (NET_CanSendMessage (host_client->netconnection)) {
+        if (NET_SendMessage (host_client->netconnection, &host_client->message) == -1)
+            SV_DropClient (true);
+        SZ_Clear (&host_client->message);
+    }
+}
+```
+
+Броадкаст фрагов — три примитива в буфер каждого клиента (`sv_main.c:1319`):
+
+```c
+MSG_WriteByte  (&client->message, svc_updatefrags);  // 0x0E
+MSG_WriteByte  (&client->message, i);                // номер игрока
+MSG_WriteShort (&client->message, frags);
+```
+
+#### Паттерн C — полный кадр для одного клиента
+
+`SV_SendClientDatagram`, `sv_main.c:1181`:
+
+```c
+byte      buf[MAX_DATAGRAM];
+sizebuf_t msg;
+msg.data = buf; msg.maxsize = sizeof(buf); msg.cursize = 0;
+
+if (не локальный клиент)
+    msg.maxsize = DATAGRAM_MTU;                  // 1400
+
+MSG_WriteByte  (&msg, svc_time);
+MSG_WriteFloat (&msg, qcvm->time);
+SV_WriteClientdataToMessage (client->edict, &msg);   // svc_clientdata
+SV_WriteEntitiesToClient    (client->edict, &msg);   // entity deltas
+if (msg.cursize + sv.datagram.cursize < msg.maxsize)
+    SZ_Write (&msg, sv.datagram.data, sv.datagram.cursize); // temp events
+
+NET_SendUnreliableMessage (client->netconnection, &msg);
+```
+
+#### Паттерн D — микро-сообщение
+
+Keepalive незаспавненному клиенту, `SV_SendNop` (`sv_main.c:1349`) — 1 байт в 4-байтовом буфере, `NET_SendUnreliableMessage`.
+
+### Служебные нюансы сериализации
+
+- `MSG_WriteString` пишет строку вместе с NUL, `SZ_Print` — без (склейка частичных строк);
+- координаты квантуются `MSG_WriteCoord` (`short f*8` в протоколе 15, `float` в RMQ — `common.c:780`);
+- короткие/длинные поля — строго little-endian.
+
+Для kuake: все эти паттерны — готовые payload'ы. Приём: `tryPop` → `SZ_Write` в `net_message` → `MSG_Read*`; сборка — те же `MSG_Write*` в `sizebuf` → `bridge.send()`.
