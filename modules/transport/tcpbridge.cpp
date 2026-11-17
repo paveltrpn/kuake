@@ -167,6 +167,9 @@ export struct TcpBridge final {
     // Listen on the endpoint and accept one incoming TCP connection.
     auto listen( std::string host, uint16_t port ) -> Task<int>;
 
+    // Accept the next incoming TCP connection on the stored listener.
+    auto accept() -> Task<int>;
+
     // Connect to a TCP endpoint, retrying until the attempt limit is exhausted.
     auto connect( std::string host, uint16_t port, TcpBridgeRetryOptions retry ) -> Task<int>;
 
@@ -245,6 +248,63 @@ auto TcpBridge::listen( std::string host, uint16_t port ) -> Task<int> {
 
     if ( listener == nullptr ) {
         co_return UV_ECANCELED;
+    }
+
+    const auto acceptResult = co_await _scheduler->accept( listener );
+
+    if ( acceptResult._status != 0 ) {
+        co_return acceptResult._status;
+    }
+
+    {
+        std::scoped_lock lock{ _sessionMutex };
+
+        if ( _closing ) {
+            status = UV_ECANCELED;
+        } else {
+            _connection = acceptResult._connection;
+        }
+    }
+
+    if ( status != 0 ) {
+        _scheduler->close( acceptResult._connection );
+        co_return status;
+    }
+
+    co_return 0;
+}
+
+auto TcpBridge::accept() -> Task<int> {
+    auto listener = std::shared_ptr<TcpListener>{};
+    auto staleConnection = std::shared_ptr<TcpConnection>{};
+    auto status = 0;
+
+    {
+        std::scoped_lock lock{ _sessionMutex };
+
+        if ( _closing ) {
+            status = UV_ECANCELED;
+        } else {
+            listener = _listener;
+            staleConnection = std::move( _connection );
+
+            // A previous client that died mid-frame must not corrupt the next
+            // client's stream: drop the partial frame buffer and queued messages.
+            _codec.reset();
+            _pendingMessages.clear();
+        }
+    }
+
+    if ( status != 0 ) {
+        co_return status;
+    }
+
+    if ( staleConnection != nullptr ) {
+        _scheduler->close( staleConnection );
+    }
+
+    if ( listener == nullptr ) {
+        co_return UV_ENOTCONN;
     }
 
     const auto acceptResult = co_await _scheduler->accept( listener );

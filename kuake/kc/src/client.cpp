@@ -1,9 +1,11 @@
 module;
 
+#include <condition_variable>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <print>
 #include <stdexcept>
@@ -38,7 +40,9 @@ import mdl;
 import pak;
 import program;
 import render;
+import transport;
 
+import : session;
 import : testscene;
 
 // ============================================================================
@@ -213,6 +217,13 @@ export struct KuakeClient final {
 
         _render->preLoop();
 
+        // The network session runs on the bridge's own libuv thread, the
+        // render loop below is untouched by it.
+        _bridge = std::make_unique<tire::TcpBridge>();
+
+        _session = runNetSession( *_bridge, _sessionCompletion );
+        _session.start();
+
         while ( _render->isRun() ) {
             if ( _render->holdMouse() ) {
                 if ( !_cursorCaptured ) {
@@ -241,6 +252,23 @@ export struct KuakeClient final {
         glfwSetWindowShouldClose( _window, GLFW_TRUE );
 
         _render->postLoop();
+
+        _bridge->close();
+
+        std::unique_lock lock{ _sessionCompletion._mutex };
+        _sessionCompletion._condition.wait( lock, [this]() -> bool {
+            //
+            return _sessionCompletion._finished;
+        } );
+        lock.unlock();
+
+        if ( _session.exception() ) {
+            tire::log::error()( "kc: network session terminated by exception" );
+        }
+
+        // Join the event loop thread before the completed session frame is
+        // destroyed by ~Task: the coroutine now runs to completion on that thread.
+        _bridge.reset();
     }
 
 private:
@@ -315,4 +343,8 @@ private:
 
     std::optional<std::string> _id1Path{ std::nullopt };
     bool _listPakEntries{ false };
+
+    std::unique_ptr<tire::TcpBridge> _bridge{};
+    tire::Task<int> _session{};
+    ClientSessionCompletion _sessionCompletion{};
 };

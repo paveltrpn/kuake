@@ -168,10 +168,12 @@ kuake_module(client       DEPS log
                                 mdl
                                 image
                                 io
+                                transport
 )
 
 kuake_module(server         DEPS log
                                 io
+                                transport
 )
 
 kuake_module(transport DEPS io

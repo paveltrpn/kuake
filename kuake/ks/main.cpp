@@ -7,5 +7,12 @@ import server;
 auto main( int argc, char** argv ) -> int {
     std::println( "start kuake server..." );
 
-    return 0;
+    try {
+        auto server = KuakeServer{};
+
+        return server.run();
+    } catch ( const std::exception& e ) {
+        std::println( "Caught exception: {}!", e.what() );
+        return 1;
+    }
 }
