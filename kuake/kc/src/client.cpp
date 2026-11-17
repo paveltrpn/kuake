@@ -285,13 +285,10 @@ export struct KuakeClient final {
     // Spawn the ks server executable next to this executable as a child
     // process on the libuv default loop. The argument string is tokenized on
     // whitespace and appended to the server argv.
+    //
+    // Precondition - always call on start of client, assume that client process
+    // never been started before.
     auto startLocalServer( std::string args ) -> void {
-        if ( _serverRunning ) {
-            tire::log::warning()( "kc: server process already running" );
-
-            return;
-        }
-
         const auto serverPath = std::filesystem::read_symlink( "/proc/self/exe" ).parent_path() / "ks";
 
         if ( !std::filesystem::exists( serverPath ) ) {
