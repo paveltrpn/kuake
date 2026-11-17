@@ -56,7 +56,8 @@ import : testscene;
 // ============================================================================
 
 export struct KuakeClient final {
-    KuakeClient( int argc, char** argv ) {
+    KuakeClient( int argc, char** argv )
+        : _bridge{ std::make_unique<tire::TcpBridge>() } {
         parseCmdLineArgs( argc, argv );
 
         // Initialize GlobalEventEmitter singleton.
@@ -205,6 +206,9 @@ export struct KuakeClient final {
         // arguments, the net session below absorbs its startup latency.
         startLocalServer( "" );
 
+        _session = runNetSession( *_bridge, _sessionCompletion );
+        _session.start();
+
         // All pak work happens here, before the render loop: every *.pak
         // file from the id directory is loaded at startup and the mdl test
         // scene is built from it. The id directory defaults to
@@ -226,13 +230,6 @@ export struct KuakeClient final {
         _render->attachScene( std::move( scene ) );
 
         _render->preLoop();
-
-        // The network session runs on the bridge's own libuv thread, the
-        // render loop below is untouched by it.
-        _bridge = std::make_unique<tire::TcpBridge>();
-
-        _session = runNetSession( *_bridge, _sessionCompletion );
-        _session.start();
 
         while ( _render->isRun() ) {
             if ( _render->holdMouse() ) {
@@ -256,8 +253,7 @@ export struct KuakeClient final {
 
             glfwPollEvents();
 
-            // Pump the server process loop: child exit callbacks fire here.
-            uv_run( _loop, UV_RUN_NOWAIT );
+            pumpServerLoop();
 
             _render->frame();
         }
@@ -351,6 +347,16 @@ export struct KuakeClient final {
 
         options.file = tokens.front().c_str();
         options.args = argv.data();
+
+        const auto exitCallback = []( uv_process_t* handle, int64_t exitStatus, int termSignal ) -> void {
+            auto* client = static_cast<KuakeClient*>( handle->data );
+
+            client->_serverRunning = false;
+            client->_serverExited = true;
+
+            tire::log::info()( "kc: server process exited with code {} / signal {}", exitStatus, termSignal );
+        };
+
         options.exit_cb = exitCallback;
         options.stdio_count = 3;
         options.stdio = stdio;
@@ -358,7 +364,7 @@ export struct KuakeClient final {
 
         _process.data = this;
 
-        const auto status = uv_spawn( _loop, &_process, &options );
+        const auto status = uv_spawn( _localServerloop, &_process, &options );
 
         if ( status != 0 ) {
             tire::log::error()( "kc: uv_spawn failed: {}", uv_strerror( status ) );
@@ -382,13 +388,24 @@ export struct KuakeClient final {
             // One-shot escalation timer: if the server ignores SIGTERM it is
             // killed with SIGKILL after the grace period, so the reap loop
             // below always terminates.
-            uv_timer_init( _loop, &_killTimer );
+            uv_timer_init( _localServerloop, &_killTimer );
             _killTimer.data = this;
+
+            const auto killTimerCallback = []( uv_timer_t* handle ) -> void {
+                auto* client = static_cast<KuakeClient*>( handle->data );
+
+                if ( client->_serverRunning ) {
+                    tire::log::warning()( "kc: server process ignored SIGTERM, escalating to SIGKILL" );
+
+                    uv_process_kill( &( client->_process ), SIGKILL );
+                }
+            };
+
             uv_timer_start( &_killTimer, killTimerCallback, kTerminateGraceMilliseconds, 0 );
             _killTimerValid = true;
 
             while ( _serverRunning ) {
-                uv_run( _loop, UV_RUN_ONCE );
+                uv_run( _localServerloop, UV_RUN_ONCE );
             }
         }
 
@@ -402,13 +419,18 @@ export struct KuakeClient final {
         }
 
         // Flush pending close callbacks before closing the loop.
-        uv_run( _loop, UV_RUN_ONCE );
+        uv_run( _localServerloop, UV_RUN_ONCE );
 
-        const auto closeStatus = uv_loop_close( _loop );
+        const auto closeStatus = uv_loop_close( _localServerloop );
 
         if ( closeStatus != 0 ) {
             tire::log::error()( "kc: failed to close uv loop: {}", uv_strerror( closeStatus ) );
         }
+    }
+
+    auto pumpServerLoop() -> void {
+        // Pump the server process loop: child exit callbacks fire here.
+        uv_run( _localServerloop, UV_RUN_NOWAIT );
     }
 
 private:
@@ -465,25 +487,6 @@ private:
         }
     }
 
-    static auto exitCallback( uv_process_t* handle, int64_t exitStatus, int termSignal ) -> void {
-        auto* client = static_cast<KuakeClient*>( handle->data );
-
-        client->_serverRunning = false;
-        client->_serverExited = true;
-
-        tire::log::info()( "kc: server process exited with code {} / signal {}", exitStatus, termSignal );
-    }
-
-    static auto killTimerCallback( uv_timer_t* handle ) -> void {
-        auto* client = static_cast<KuakeClient*>( handle->data );
-
-        if ( client->_serverRunning ) {
-            tire::log::warning()( "kc: server process ignored SIGTERM, escalating to SIGKILL" );
-
-            uv_process_kill( &( client->_process ), SIGKILL );
-        }
-    }
-
 private:
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};
@@ -503,12 +506,16 @@ private:
     std::optional<std::string> _id1Path{ std::nullopt };
     bool _listPakEntries{ false };
 
+    // Server conection bridge.
+    //
+    // The network session runs on the bridge's own libuv thread, the
+    // render loop below is untouched by it.
     std::unique_ptr<tire::TcpBridge> _bridge{};
     tire::Task<int> _session{};
     ClientSessionCompletion _sessionCompletion{};
 
     // Server child process state, driven on the libuv default loop.
-    uv_loop_t* _loop = uv_default_loop();
+    uv_loop_t* _localServerloop = uv_default_loop();
     uv_process_t _process{};
     uv_timer_t _killTimer{};
 
@@ -517,5 +524,6 @@ private:
     bool _serverRunning{ false };
     bool _serverExited{ true };
 
+private:
     static constexpr uint64_t kTerminateGraceMilliseconds{ 500 };
 };
