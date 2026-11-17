@@ -28,6 +28,9 @@ endforeach()
 find_package(glslang 15.0 REQUIRED)
 find_package(glfw3 3.3 REQUIRED)
 
+find_path(LIBUV_INCLUDE_DIR NAMES uv.h)
+find_library(LIBUV_LIBRARIES NAMES uv libuv)
+
 # =================================================
 # C++20 modules helper
 # =================================================
@@ -65,6 +68,10 @@ endfunction()
 # =================================================
 
 kuake_module(algebra)
+
+kuake_module(io       DEPS log
+                            uv
+)
 
 kuake_module(log)
 
@@ -160,6 +167,7 @@ kuake_module(barewindow   DEPS log
                                 level
                                 mdl
                                 image
+                                io
 )
 
 # =================================================
