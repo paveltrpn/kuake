@@ -56,6 +56,20 @@ import : testscene;
 // ============================================================================
 
 export struct KuakeClient final {
+    KuakeClient( const KuakeClient& other ) = delete;
+    KuakeClient( KuakeClient&& other ) = delete;
+    auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
+    auto operator=( KuakeClient&& other ) -> KuakeClient& = delete;
+
+    ~KuakeClient() {
+        _render.reset();
+
+        tire::Context::instance().releaseContext();
+
+        glfwDestroyWindow( _window );
+        glfwTerminate();
+    }
+
     KuakeClient( int argc, char** argv )
         : _bridge{ std::make_unique<tire::TcpBridge>() } {
         parseCmdLineArgs( argc, argv );
@@ -69,6 +83,10 @@ export struct KuakeClient final {
         // Default id directory can only be resolved after Config init.
         kDefaultIdPath = tire::Config::instance().basePath() / "id1";
 
+        initGlfwContextAndRender();
+    }
+
+    auto initGlfwContextAndRender() -> void {
         if ( glfwInit() != GLFW_TRUE ) {
             tire::log::fatal()( "glfw init faild!" );
         }
@@ -185,20 +203,6 @@ export struct KuakeClient final {
         glfwSetCursorEnterCallback( _window, []( GLFWwindow* window, int entered ) -> void {
 
         } );
-    }
-
-    KuakeClient( const KuakeClient& other ) = delete;
-    KuakeClient( KuakeClient&& other ) = delete;
-    auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
-    auto operator=( KuakeClient&& other ) -> KuakeClient& = delete;
-
-    ~KuakeClient() {
-        _render.reset();
-
-        tire::Context::instance().releaseContext();
-
-        glfwDestroyWindow( _window );
-        glfwTerminate();
     }
 
     auto loop() -> void {
