@@ -29,6 +29,8 @@ export struct KuakeServer final {
         auto bridge = std::make_unique<tire::TcpBridge>();
 
         auto session = serveClients( *bridge, completion );
+
+        // TODO: maybe initial suspend never?
         session.start();
 
         std::unique_lock lock{ completion._mutex };
@@ -36,6 +38,7 @@ export struct KuakeServer final {
             //
             return completion._finished;
         } );
+
         lock.unlock();
 
         bridge->close();

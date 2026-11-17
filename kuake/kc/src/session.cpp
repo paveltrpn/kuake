@@ -18,14 +18,14 @@ import io;
 import transport;
 import log;
 
-constexpr auto kServerHost{ std::string_view{ "127.0.0.1" } };
-constexpr auto kServerPort{ uint16_t{ 45454 } };
-constexpr auto kPingDelayMilliseconds{ uint64_t{ 250 } };
+constexpr auto kServerHost = std::string_view{ "127.0.0.1" };
+constexpr auto kServerPort = uint16_t{ 45454 };
+constexpr auto kPingDelayMilliseconds = uint64_t{ 250 };
 
-constexpr auto kHandshakeFromKc{ std::string_view{ "handshake_from_kc" } };
-constexpr auto kHelloFromKs{ std::string_view{ "hello_from_ks" } };
-constexpr auto kPing{ std::string_view{ "ping" } };
-constexpr auto kPong{ std::string_view{ "pong" } };
+constexpr auto kHandshakeFromKc = std::string_view{ "handshake_from_kc" };
+constexpr auto kHelloFromKs = std::string_view{ "hello_from_ks" };
+constexpr auto kPing = std::string_view{ "ping" };
+constexpr auto kPong = std::string_view{ "pong" };
 
 auto toPayload( std::string_view message ) -> std::vector<std::byte> {
     auto payload = std::vector<std::byte>{};
@@ -82,8 +82,8 @@ auto runNetSession( tire::TcpBridge& bridge, ClientSessionCompletion& completion
             state != NetSessionState::TRANSPORT_FAILED ) {
         switch ( state ) {
             case NetSessionState::CONNECTING: {
-                const auto connectStatus = co_await bridge.connect( std::string{ kServerHost }, kServerPort,
-                                                                    tire::TcpBridgeRetryOptions{} );
+                const auto connectStatus =
+                    co_await bridge.connect( std::string{ kServerHost }, kServerPort, tire::TcpBridgeRetryOptions{} );
 
                 if ( connectStatus != 0 ) {
                     failureStatus = connectStatus;

@@ -18,14 +18,14 @@ import io;
 import transport;
 import log;
 
-constexpr auto kServerHost{ std::string_view{ "127.0.0.1" } };
-constexpr auto kServerPort{ uint16_t{ 45454 } };
-constexpr auto kPingDelayMilliseconds{ uint64_t{ 250 } };
+constexpr auto kServerHost = std::string_view{ "127.0.0.1" };
+constexpr auto kServerPort = uint16_t{ 45454 };
+constexpr auto kPingDelayMilliseconds = uint64_t{ 250 };
 
-constexpr auto kHandshakeFromKc{ std::string_view{ "handshake_from_kc" } };
-constexpr auto kHelloFromKs{ std::string_view{ "hello_from_ks" } };
-constexpr auto kPing{ std::string_view{ "ping" } };
-constexpr auto kPong{ std::string_view{ "pong" } };
+constexpr auto kHandshakeFromKc = std::string_view{ "handshake_from_kc" };
+constexpr auto kHelloFromKs = std::string_view{ "hello_from_ks" };
+constexpr auto kPing = std::string_view{ "ping" };
+constexpr auto kPong = std::string_view{ "pong" };
 
 auto toPayload( std::string_view message ) -> std::vector<std::byte> {
     auto payload = std::vector<std::byte>{};
@@ -59,7 +59,14 @@ struct SessionCompletion {
     bool _finished{ false };
 };
 
-enum class ClientSessionState { AWAITING_HANDSHAKE, AWAITING_PING, DELAYING_PONG, COMPLETE, FAILED };
+enum class ClientSessionState {
+    //
+    AWAITING_HANDSHAKE,
+    AWAITING_PING,
+    DELAYING_PONG,
+    COMPLETE,
+    FAILED
+};
 
 // Serves one connected client: validates the handshake, replies hello, then
 // answers every ping with a pong after a fixed delay until the client leaves.
