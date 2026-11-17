@@ -1,8 +1,56 @@
-#include "io/tcpclient.h"
 
+module;
+
+#include <cstdint>
+#include <coroutine>
+#include <memory>
+#include <string>
 #include <utility>
 
-#include "io/scheduler.h"
+#include <uv.h>
+
+export module io : tcpclient;
+
+import : awaitablestate;
+import : scheduler;
+import : tcpconnection;
+
+namespace tire {
+
+// ======================================================================================
+// ==================== TcpConnectResult ================================================
+// ======================================================================================
+
+export struct TcpConnectResult {
+    int _status{ 0 };
+    std::shared_ptr<TcpConnection> _connection{};
+};
+
+// ======================================================================================
+// ==================== TcpConnectAwaitable =============================================
+// ======================================================================================
+
+export struct TcpConnectAwaitable final : AwaitableState<TcpConnectResult> {
+    TcpConnectAwaitable( Scheduler &scheduler, std::string host, uint16_t port );
+
+    TcpConnectAwaitable( const TcpConnectAwaitable &other ) = delete;
+    TcpConnectAwaitable( TcpConnectAwaitable &&other ) = delete;
+
+    auto operator=( const TcpConnectAwaitable &other ) -> TcpConnectAwaitable & = delete;
+    auto operator=( TcpConnectAwaitable &&other ) -> TcpConnectAwaitable & = delete;
+
+    auto await_ready() noexcept -> bool;
+    auto await_suspend( std::coroutine_handle<> coroutine ) -> void;
+    auto await_resume() noexcept -> TcpConnectResult;
+
+    Scheduler *_scheduler{ nullptr };
+    std::shared_ptr<TcpConnection> _connection{};
+    std::string _host{};
+    uint16_t _port{ 0 };
+    uv_connect_t _request{};
+};
+
+}  // namespace tire
 
 namespace {
 

@@ -1,6 +1,55 @@
-#include "io/timer.h"
+
+module;
+
+#include <cstdint>
+#include <coroutine>
+#include <utility>
+
+#include <uv.h>
+
+export module io : timer;
+
+import : scheduler;
+import : awaitablestate;
 
 namespace tire {
+
+// ======================================================================================
+// ==================== TimeoutResult ===================================================
+// ======================================================================================
+
+export struct TimeoutResult {
+    int _status{ 0 };
+};
+
+// ======================================================================================
+// ==================== TimeoutAwaitable ================================================
+// ======================================================================================
+
+export struct TimeoutAwaitable final : AwaitableState<TimeoutResult> {
+    TimeoutAwaitable( Scheduler& scheduler, uint64_t timeout );
+
+    TimeoutAwaitable( const TimeoutAwaitable& other ) = delete;
+    TimeoutAwaitable( TimeoutAwaitable&& other ) = delete;
+
+    auto operator=( const TimeoutAwaitable& other ) -> TimeoutAwaitable& = delete;
+    auto operator=( TimeoutAwaitable&& other ) -> TimeoutAwaitable& = delete;
+
+    [[nodiscard]] auto await_ready() const noexcept -> bool;
+    auto await_suspend( std::coroutine_handle<> coroutine ) noexcept -> void;
+    auto await_resume() const noexcept -> int;
+
+private:
+    auto close( int status ) -> void;
+
+private:
+    Scheduler* _scheduler{ nullptr };
+    uv_timer_t _timer{};
+    uint64_t _timeout{ 0 };
+
+    bool _initialized{ false };
+    bool _closing{ false };
+};
 
 TimeoutAwaitable::TimeoutAwaitable( Scheduler& scheduler, uint64_t timeout )
     : _scheduler{ &scheduler }

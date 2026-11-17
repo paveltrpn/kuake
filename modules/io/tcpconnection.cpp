@@ -1,13 +1,120 @@
-#include "io/tcpconnection.h"
 
+module;
+
+#include <coroutine>
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <utility>
+#include <vector>
 
-#include "io/scheduler.h"
+#include <uv.h>
+
+export module io : tcpconnection;
+
+import : awaitablestate;
+import : scheduler;
 
 namespace tire {
+
+export struct TcpListenerState;
+
+export struct TcpReadAwaitable;
+export struct TcpWriteAwaitable;
+
+export struct TcpReadResult {
+    int _status{ 0 };
+    std::vector<std::byte> _bytes{};
+};
+
+export struct TcpWriteResult {
+    int _status{ 0 };
+};
+
+export struct TcpConnectionState : std::enable_shared_from_this<TcpConnectionState> {
+    Scheduler* _scheduler{ nullptr };
+    uv_tcp_t _handle{};
+    std::shared_ptr<TcpConnectionState>* _lifetime{ nullptr };
+    TcpReadAwaitable* _readOperation{ nullptr };
+    TcpWriteAwaitable* _writeOperation{ nullptr };
+    bool _initialized{ false };
+    bool _closing{ false };
+};
+
+// ======================================================================================
+// ==================== TcpConnection ===================================================
+// ======================================================================================
+
+export struct TcpConnection final {
+    friend struct Scheduler;
+
+    explicit TcpConnection( std::shared_ptr<TcpConnectionState> state );
+
+    [[nodiscard]] auto nativeHandle() const -> uv_tcp_t*;
+
+private:
+    std::shared_ptr<TcpConnectionState> _state{};
+};
+
+// ======================================================================================
+// ==================== TcpListener =====================================================
+// ======================================================================================
+
+export struct TcpListener final {
+    friend struct Scheduler;
+
+    explicit TcpListener( std::shared_ptr<TcpListenerState> state );
+
+    [[nodiscard]] auto nativeHandle() const -> uv_tcp_t*;
+
+private:
+    std::shared_ptr<TcpListenerState> _state{};
+};
+
+// ======================================================================================
+// ==================== TcpReadAwaitable ================================================
+// ======================================================================================
+
+export struct TcpReadAwaitable final : AwaitableState<TcpReadResult> {
+    explicit TcpReadAwaitable( std::shared_ptr<TcpConnectionState> state );
+
+    TcpReadAwaitable( const TcpReadAwaitable &other ) = delete;
+    TcpReadAwaitable( TcpReadAwaitable &&other ) = delete;
+
+    auto operator=( const TcpReadAwaitable &other ) -> TcpReadAwaitable & = delete;
+    auto operator=( TcpReadAwaitable &&other ) -> TcpReadAwaitable & = delete;
+
+    auto await_ready() noexcept -> bool;
+    auto await_suspend( std::coroutine_handle<> coroutine ) -> void;
+    auto await_resume() noexcept -> TcpReadResult;
+
+    std::shared_ptr<TcpConnectionState> _state{};
+    void *_allocation{ nullptr };
+};
+
+// ======================================================================================
+// ==================== TcpWriteAwaitable ===============================================
+// ======================================================================================
+
+export struct TcpWriteAwaitable final : AwaitableState<TcpWriteResult> {
+    TcpWriteAwaitable( std::shared_ptr<TcpConnectionState> state, std::vector<std::byte> bytes );
+
+    TcpWriteAwaitable( const TcpWriteAwaitable &other ) = delete;
+    TcpWriteAwaitable( TcpWriteAwaitable &&other ) = delete;
+
+    auto operator=( const TcpWriteAwaitable &other ) -> TcpWriteAwaitable & = delete;
+    auto operator=( TcpWriteAwaitable &&other ) -> TcpWriteAwaitable & = delete;
+
+    auto await_ready() noexcept -> bool;
+    auto await_suspend( std::coroutine_handle<> coroutine ) -> void;
+    auto await_resume() noexcept -> TcpWriteResult;
+
+    std::shared_ptr<TcpConnectionState> _state{};
+    std::vector<std::byte> _bytes{};
+    uv_write_t _request{};
+};
 
 namespace {
 

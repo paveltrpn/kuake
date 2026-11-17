@@ -1,7 +1,10 @@
-#pragma once
+
+module;
 
 #include <coroutine>
 #include <utility>
+
+export module io : awaitablestate;
 
 namespace tire {
 
@@ -9,7 +12,7 @@ namespace tire {
 // ==================== AwaitableState ==================================================
 // ======================================================================================
 
-template <typename Result>
+export template <typename Result>
 struct AwaitableState {
     auto complete( int status ) -> std::coroutine_handle<> {
         if ( _completed ) {
