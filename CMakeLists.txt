@@ -169,6 +169,7 @@ kuake_module(client       DEPS log
                                 image
                                 io
                                 transport
+                                uv
 )
 
 kuake_module(server         DEPS log

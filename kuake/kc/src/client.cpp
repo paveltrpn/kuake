@@ -1,6 +1,7 @@
 module;
 
 #include <condition_variable>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
@@ -10,6 +11,11 @@ module;
 #include <print>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <vector>
+
+#include <signal.h>
+#include <uv.h>
 
 #define SURFACE_X11
 // #define SURFACE_WAYLAND
@@ -195,6 +201,10 @@ export struct KuakeClient final {
     }
 
     auto loop() -> void {
+        // Minimal usage example: spawn the default ks server with no
+        // arguments, the net session below absorbs its startup latency.
+        startLocalServer( "" );
+
         // All pak work happens here, before the render loop: every *.pak
         // file from the id directory is loaded at startup and the mdl test
         // scene is built from it. The id directory defaults to
@@ -246,6 +256,9 @@ export struct KuakeClient final {
 
             glfwPollEvents();
 
+            // Pump the server process loop: child exit callbacks fire here.
+            uv_run( _loop, UV_RUN_NOWAIT );
+
             _render->frame();
         }
 
@@ -269,6 +282,133 @@ export struct KuakeClient final {
         // Join the event loop thread before the completed session frame is
         // destroyed by ~Task: the coroutine now runs to completion on that thread.
         _bridge.reset();
+
+        killLocalServer();
+    }
+
+    // Spawn the ks server executable next to this executable as a child
+    // process on the libuv default loop. The argument string is tokenized on
+    // whitespace and appended to the server argv.
+    auto startLocalServer( std::string args ) -> void {
+        if ( _serverRunning ) {
+            tire::log::warning()( "kc: server process already running" );
+
+            return;
+        }
+
+        const auto serverPath = std::filesystem::read_symlink( "/proc/self/exe" ).parent_path() / "ks";
+
+        if ( !std::filesystem::exists( serverPath ) ) {
+            tire::log::error()( "kc: server executable not found: {}", serverPath.string() );
+
+            return;
+        }
+
+        auto tokens = std::vector<std::string>{};
+        tokens.push_back( serverPath.string() );
+
+        auto view = std::string_view{ args };
+
+        while ( true ) {
+            const auto start = view.find_first_not_of( " \t\n\r\f\v" );
+
+            if ( start == std::string_view::npos ) {
+                break;
+            }
+
+            view.remove_prefix( start );
+
+            const auto end = view.find_first_of( " \t\n\r\f\v" );
+
+            if ( end == std::string_view::npos ) {
+                tokens.push_back( std::string{ view } );
+
+                break;
+            }
+
+            tokens.push_back( std::string{ view.substr( 0, end ) } );
+            view.remove_prefix( end );
+        }
+
+        // libuv may write into the argument strings in place, so the
+        // writable std::string storage must outlive the uv_spawn call.
+        auto argv = std::vector<char*>{};
+        argv.reserve( tokens.size() + 1 );
+
+        for ( const auto& token : tokens ) {
+            argv.push_back( const_cast<char*>( token.c_str() ) );
+        }
+
+        argv.push_back( nullptr );
+
+        uv_stdio_container_t stdio[3]{};
+
+        stdio[0].flags = UV_IGNORE;
+        stdio[1].flags = UV_IGNORE;
+        stdio[2].flags = UV_IGNORE;
+
+        uv_process_options_t options{};
+
+        options.file = tokens.front().c_str();
+        options.args = argv.data();
+        options.exit_cb = exitCallback;
+        options.stdio_count = 3;
+        options.stdio = stdio;
+        options.flags = 0;
+
+        _process.data = this;
+
+        const auto status = uv_spawn( _loop, &_process, &options );
+
+        if ( status != 0 ) {
+            tire::log::error()( "kc: uv_spawn failed: {}", uv_strerror( status ) );
+
+            return;
+        }
+
+        _processValid = true;
+        _serverRunning = true;
+        _serverExited = false;
+
+        tire::log::info()( "kc: spawned server process \"{}\" with args \"{}\"", serverPath.string(), args );
+    }
+
+    auto killLocalServer() -> void {
+        if ( _serverRunning ) {
+            tire::log::info()( "kc: sending SIGTERM to server process" );
+
+            uv_process_kill( &_process, SIGTERM );
+
+            // One-shot escalation timer: if the server ignores SIGTERM it is
+            // killed with SIGKILL after the grace period, so the reap loop
+            // below always terminates.
+            uv_timer_init( _loop, &_killTimer );
+            _killTimer.data = this;
+            uv_timer_start( &_killTimer, killTimerCallback, kTerminateGraceMilliseconds, 0 );
+            _killTimerValid = true;
+
+            while ( _serverRunning ) {
+                uv_run( _loop, UV_RUN_ONCE );
+            }
+        }
+
+        if ( _processValid ) {
+            uv_close( reinterpret_cast<uv_handle_t*>( &_process ), nullptr );
+        }
+
+        if ( _killTimerValid ) {
+            uv_timer_stop( &_killTimer );
+            uv_close( reinterpret_cast<uv_handle_t*>( &_killTimer ), nullptr );
+        }
+
+        // Flush pending close callbacks before closing the loop.
+        uv_run( _loop, UV_RUN_ONCE );
+
+        const auto closeStatus = uv_loop_close( _loop );
+
+        if ( closeStatus != 0 ) {
+            tire::log::error()( "kc: failed to close uv loop: {}", uv_strerror( closeStatus ) );
+        }
     }
 
 private:
@@ -325,6 +465,25 @@ private:
         }
     }
 
+    static auto exitCallback( uv_process_t* handle, int64_t exitStatus, int termSignal ) -> void {
+        auto* client = static_cast<KuakeClient*>( handle->data );
+
+        client->_serverRunning = false;
+        client->_serverExited = true;
+
+        tire::log::info()( "kc: server process exited with code {} / signal {}", exitStatus, termSignal );
+    }
+
+    static auto killTimerCallback( uv_timer_t* handle ) -> void {
+        auto* client = static_cast<KuakeClient*>( handle->data );
+
+        if ( client->_serverRunning ) {
+            tire::log::warning()( "kc: server process ignored SIGTERM, escalating to SIGKILL" );
+
+            uv_process_kill( &( client->_process ), SIGKILL );
+        }
+    }
+
 private:
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};
@@ -347,4 +506,16 @@ private:
     std::unique_ptr<tire::TcpBridge> _bridge{};
     tire::Task<int> _session{};
     ClientSessionCompletion _sessionCompletion{};
+
+    // Server child process state, driven on the libuv default loop.
+    uv_loop_t* _loop = uv_default_loop();
+    uv_process_t _process{};
+    uv_timer_t _killTimer{};
+
+    bool _processValid{ false };
+    bool _killTimerValid{ false };
+    bool _serverRunning{ false };
+    bool _serverExited{ true };
+
+    static constexpr uint64_t kTerminateGraceMilliseconds{ 500 };
 };
