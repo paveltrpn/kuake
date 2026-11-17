@@ -174,6 +174,10 @@ kuake_module(server         DEPS log
                                 io
 )
 
+kuake_module(transport DEPS io
+                              uv
+)
+
 # =================================================
 # kuake client executable
 # =================================================
