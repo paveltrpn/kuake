@@ -171,13 +171,25 @@ kuake_module(barewindow   DEPS log
 )
 
 # =================================================
-# Kuake executable
+# kauke client executable
 # =================================================
 
-file(GLOB_RECURSE BW_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/src/*.cpp")
-target_sources(barewindow PUBLIC FILE_SET CXX_MODULES TYPE CXX_MODULES
-  BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/kuake" FILES ${BW_SRC})
+file(GLOB_RECURSE CLIENT_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/kc/src/*.cpp")
+target_sources(client PUBLIC FILE_SET CXX_MODULES TYPE CXX_MODULES
+  BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/kc" FILES ${CLIENT_SRC})
 
-add_executable(kuake kuake/main.cpp)
-target_compile_features(kuake PRIVATE cxx_std_26)
-target_link_libraries(kuake PRIVATE barewindow)
+add_executable(kc kuake/kc/main.cpp)
+target_compile_features(kc PRIVATE cxx_std_26)
+target_link_libraries(kc PRIVATE client)
+
+# =================================================
+# kauke server executable
+# =================================================
+
+file(GLOB_RECURSE SERVER_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/ks/src/*.cpp")
+target_sources(server PUBLIC FILE_SET CXX_MODULES TYPE CXX_MODULES
+  BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/ks" FILES ${SERVER_SRC})
+
+add_executable(ks kuake/ks/main.cpp)
+target_compile_features(ks PRIVATE cxx_std_26)
+target_link_libraries(ks PRIVATE server)
