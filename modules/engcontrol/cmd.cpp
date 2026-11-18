@@ -2,4 +2,10 @@ module;
 
 export module engcontrol : cmd;
 
-namespace tire {}
+namespace tire {
+
+struct CmdManager {
+private:
+};
+
+}  // namespace tire
