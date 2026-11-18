@@ -216,6 +216,23 @@ private:
         return out;
     }
 
+    // cvar list.
+public:
+    CVarSct _application_name{ "_application_name", "kuake", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _engine_name{ "_engine_name", "kuake", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+
+    CVarSct _vid_fullscreen{ "vid_fullscreen", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vid_resizeable{ "vid_resizeable", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vid_config_x{ "vid_config_x", "1200", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vid_config_y{ "vid_config_y", "800", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vid_window_x{ "vid_window_x", "300", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vid_window_y{ "vid_window_y", "300", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vid_background_color{ "vid_background_color", "#0c0c1c",
+                                   static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vid_doublebuffer{ "vid_doublebuffer", "1", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vid_frame_count{ "vid_frame_count", "3", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vid_vsync{ "vid_vsync", "1", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+
 private:
     std::unordered_map<std::string, CVarSct> _cvars{};
 };
