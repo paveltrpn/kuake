@@ -14,10 +14,11 @@ module;
 
 export module engcontrol : engcontrol;
 
+import log;
+
 import : cvar;
 import : cfg;
 import : cmd;
-import log;
 
 namespace tire {
 
@@ -83,13 +84,9 @@ export struct EngControl final {
         ptr->dispath();
     }
 
-    static auto insertText( std::string_view text ) -> void {
-        EngControl::ptr()->insertBuffer( text );
-    }
+    static auto insertText( std::string_view text ) -> void { EngControl::ptr()->insertBuffer( text ); }
 
-    static auto appendText( std::string_view text ) -> void {
-        EngControl::ptr()->appendBuffer( text );
-    }
+    static auto appendText( std::string_view text ) -> void { EngControl::ptr()->appendBuffer( text ); }
 
     static auto executeText( std::string_view text ) -> void {
         EngControl::appendText( text );
@@ -146,13 +143,9 @@ private:
 
     ~EngControl() = default;
 
-    auto insertBuffer( std::string_view text ) -> void {
-        _cbuf.insert( _cbuf.begin(), text.begin(), text.end() );
-    }
+    auto insertBuffer( std::string_view text ) -> void { _cbuf.insert( _cbuf.begin(), text.begin(), text.end() ); }
 
-    auto appendBuffer( std::string_view text ) -> void {
-        _cbuf.insert( _cbuf.end(), text.begin(), text.end() );
-    }
+    auto appendBuffer( std::string_view text ) -> void { _cbuf.insert( _cbuf.end(), text.begin(), text.end() ); }
 
     // Parse command buffer. There can be a whole freshly loaded
     // config file or single command from console.
