@@ -25,7 +25,7 @@ export struct KuakeServer final : tire::Servant {
     KuakeServer() {
         //
         // Initialize EngControl singleton.
-        tire::EngControl::init( this );
+        tire::EngControl::init();
     };
 
     ~KuakeServer() = default;

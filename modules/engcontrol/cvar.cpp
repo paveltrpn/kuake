@@ -55,8 +55,7 @@ struct CVarManager {
     // Register a new cvar. If the name is already registered keep the existing
     // var and warn (quake semantics). The default value string is the source
     // of truth, the cached float value is parsed from it right away.
-    auto registerVar( std::string_view name, std::string_view defaultValue, uint32_t flags = 0,
-                      CVarCallbackType callback = nullptr ) -> void {
+    auto registerVar( std::string_view name, std::string_view defaultValue, uint32_t flags = 0 ) -> void {
         const auto key = std::string{ name };
 
         if ( _cvars.contains( key ) ) {
@@ -72,7 +71,6 @@ struct CVarManager {
         var._defaultString = std::string{ defaultValue };
         var._flags = flags | static_cast<uint32_t>( CVarFlags::CVAR_REGISTERED );
         var._value = parseFloat( var._string );
-        var._callback = std::move( callback );
 
         _cvars.emplace( std::move( key ), std::move( var ) );
     }
@@ -84,9 +82,8 @@ struct CVarManager {
     }
 
     // Set a new value through the string: the string is the source of truth,
-    // the cached float is recomputed from it, CVAR_CHANGED is set and a
-    // present callback is invoked with the servant passed in from EngControl.
-    auto setString( std::string_view name, std::string_view value, Servant* servant ) -> void {
+    // the cached float is recomputed from it and CVAR_CHANGED is set.
+    auto setString( std::string_view name, std::string_view value ) -> void {
         const auto it = _cvars.find( std::string{ name } );
 
         if ( it == _cvars.end() ) {
@@ -106,10 +103,6 @@ struct CVarManager {
         var._string = std::string{ value };
         var._value = parseFloat( var._string );
         var._flags |= static_cast<uint32_t>( CVarFlags::CVAR_CHANGED );
-
-        if ( var._callback ) {
-            var._callback( servant );
-        }
     }
 
     // Get only cached value.
@@ -207,21 +200,7 @@ struct CVarManager {
     }
 
     auto replaceCallback( std::string_view name, CVarCallbackType cb ) -> void {
-        const auto it = _cvars.find( std::string{ name } );
-
-        if ( it == _cvars.end() ) {
-            log::warning()( "no such cvar \"{}\", callback not replaced", name );
-
-            return;
-        }
-
-        it->second._callback = std::move( cb );
-
-        if ( it->second._callback ) {
-            it->second._flags |= static_cast<uint32_t>( CVarFlags::CVAR_CALLBACK );
-        } else {
-            it->second._flags &= ~static_cast<uint32_t>( CVarFlags::CVAR_CALLBACK );
-        }
+        //
     }
 
 private:

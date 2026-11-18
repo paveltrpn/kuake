@@ -72,21 +72,9 @@ struct CmdManager {
         return false;
     }
 
-    // Invoke the stored callback with the servant passed in from EngControl.
-    auto execute( std::string_view name, Servant* servant ) -> void {
-        for ( const auto& command : _commands ) {
-            if ( command._name == std::string{ name } ) {
-                if ( command._function ) {
-                    command._function( servant );
-                } else {
-                    log::warning()( "cmd \"{}\" has no callback", name );
-                }
-
-                return;
-            }
-        }
-
-        log::warning()( "cmd \"{}\" is not registered", name );
+    // Callback invocation part is ignored in this implementation.
+    auto execute( std::string_view name ) -> void {
+        //
     }
 
 private:

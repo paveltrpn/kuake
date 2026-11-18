@@ -65,7 +65,7 @@ export struct KuakeClient final : tire::Servant {
         parseCmdLineArgs( argc, argv );
 
         // Initialize EngControl singleton.
-        tire::EngControl::init( this );
+        tire::EngControl::init();
 
         // Default id directory can only be resolved after EngControl init.
         kDefaultIdPath = tire::EngControl::basePath() / "id1";

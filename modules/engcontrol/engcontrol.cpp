@@ -31,13 +31,13 @@ export struct EngControl final {
     auto operator=( const EngControl& rhs ) -> EngControl& = delete;
     auto operator=( EngControl&& rhs ) -> EngControl& = delete;
 
-    static auto init( Servant* servant, const std::string& cfgRelPath = "assets/config.cfg" ) -> void {
+    static auto init( const std::string& cfgRelPath = "assets/config.cfg" ) -> void {
         if ( _initSuccess ) {
             log::warning()( "Warning: Singleton already initialized. Ignoring new arguments." );
         }
 
         std::call_once( _initFlag, [&]() -> void {
-            _instance.store( new EngControl( servant, cfgRelPath ) );
+            _instance.store( new EngControl( cfgRelPath ) );
             _initSuccess = true;
         } );
     }
@@ -116,15 +116,13 @@ export struct EngControl final {
     }
 
 private:
-    explicit EngControl( Servant* servant, const std::string& cfgRelPath = "assets/config.cfg" )
+    explicit EngControl( const std::string& cfgRelPath = "assets/config.cfg" )
         : _basePath{ std::filesystem::canonical( "/proc/self/exe" ).parent_path().parent_path() } {
         //
 
         // Initialize consistent with other manager like classes.
         _cvarm = std::make_unique<CVarManager>();
         _cmdm = std::make_unique<CmdManager>();
-
-        _servant = servant;
 
         const auto path = std::filesystem::path{ _basePath / cfgRelPath };
 
@@ -177,14 +175,14 @@ private:
                 if ( command._args.empty() ) {
                     log::info()( "\"{}\" is: {}", command._name, _cvarm->string( command._name ) );
                 } else {
-                    _cvarm->setString( command._name, command._args.front(), _servant );
+                    _cvarm->setString( command._name, command._args.front() );
                 }
 
                 continue;
             }
 
             if ( _cmdm->exists( command._name ) ) {
-                _cmdm->execute( command._name, _servant );
+                _cmdm->execute( command._name );
 
                 continue;
             }
@@ -228,8 +226,6 @@ private:
     std::vector<char> _cbuf{};
 
     CfgCommandList _pending{};
-
-    Servant* _servant{ nullptr };
 
     std::unique_ptr<CVarManager> _cvarm{};
     std::unique_ptr<CmdManager> _cmdm{};
