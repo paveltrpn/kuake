@@ -184,17 +184,25 @@ struct CVarManager {
     }
 
     auto setCallback( CVarSct* var, CVarCallbackType cb ) -> void {
-        var->_callback = cb;
+        var->_callback = std::move( cb );
 
-        if ( cb ) {
-            // var->flags |= CVAR_CALLBACK;
+        if ( var->_callback ) {
+            var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_CALLBACK );
         } else {
-            // var->flags &= ~CVAR_CALLBACK;
+            var->_flags &= ~static_cast<uint32_t>( CVarFlags::CVAR_CALLBACK );
         }
     }
 
     auto setCallback( std::string_view varName, CVarCallbackType cb ) -> void {
-        // TODO
+        for ( const auto var : _cvars ) {
+            if ( var->_name == varName ) {
+                setCallback( var, std::move( cb ) );
+
+                return;
+            }
+        }
+
+        log::warning()( "no such cvar \"{}\", can not set callback", varName );
     }
 
 private:
