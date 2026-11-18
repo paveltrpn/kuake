@@ -157,6 +157,8 @@ kuake_module(transport DEPS io
 
 kuake_module(engcontrol)
 
+kuake_module(console)
+
 kuake_module(client       DEPS log
                                 engcontrol
                                 config 
