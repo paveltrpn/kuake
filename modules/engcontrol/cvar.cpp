@@ -131,9 +131,29 @@ struct CVarManager {
         _cvars.push_front( var );
     }
 
-    //creates+registers a cvar, otherwise just returns it.
+    // Creates and registers a user defined cvar, otherwise just returns it.
+    // If the name is already registered the existing var is returned.
+    // The reference Cmd_Exists conflict check is omitted, CVarManager has
+    // no access to CmdManager.
     auto create( const char* name, const char* value ) -> CVarSct* {
-        //
+        for ( const auto var : _cvars ) {
+            if ( var->_name == name ) {
+                return var;
+            }
+        }
+
+        auto var = std::make_unique<CVarSct>();
+
+        var->_name = name;
+        var->_string = value;
+        var->_flags = static_cast<uint32_t>( CVarFlags::CVAR_USERDEFINED );
+
+        const auto raw = var.get();
+
+        _storage.push_front( std::move( var ) );
+        registerVariable( raw );
+
+        return raw;
     }
 
     [[nodiscard]]
@@ -254,7 +274,7 @@ public:
                          static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
 
 private:
-    // Registered cvars list, pointers to the builtins and defind.
+    // Registered cvars list, pointers to the builtins and allocated.
     std::forward_list<CVarSct*> _cvars{};
     // Storage for allocated cvars.
     std::forward_list<std::unique_ptr<CVarSct>> _storage{};
