@@ -124,23 +124,53 @@ private:
         _cvarm = std::make_unique<CVarManager>();
         _cmdm = std::make_unique<CmdManager>();
 
+        // Register the initial cvar set one by one explicitly with defaults
+        // (mirrors assets/config.cfg).
+        const auto archive = static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE );
+
+        _cvarm->registerVar( "_application_name", "kuake", archive );
+        _cvarm->registerVar( "_engine_name", "kuake", archive );
+
+        _cvarm->registerVar( "vid_fullscreen", "0", archive );
+        _cvarm->registerVar( "vid_resizeable", "0", archive );
+        _cvarm->registerVar( "vid_config_x", "1200", archive );
+        _cvarm->registerVar( "vid_config_y", "800", archive );
+        _cvarm->registerVar( "vid_window_x", "300", archive );
+        _cvarm->registerVar( "vid_window_y", "300", archive );
+        _cvarm->registerVar( "vid_background_color", "#0c0c1c", archive );
+        _cvarm->registerVar( "vid_doublebuffer", "1", archive );
+        _cvarm->registerVar( "vid_frame_count", "3", archive );
+        _cvarm->registerVar( "vid_vsync", "1", archive );
+
+        _cvarm->registerVar( "sensitivity", "0.005", archive );
+
+        _cvarm->registerVar( "vk_debug_output", "0", archive );
+        _cvarm->registerVar( "vk_validation", "1", archive );
+        _cvarm->registerVar( "vk_validation_extra", "0", archive );
+        _cvarm->registerVar( "vk_api_dump", "0", archive );
+        _cvarm->registerVar( "vk_raytracing", "0", archive );
+        _cvarm->registerVar( "vk_verbose", "0", archive );
+
+        _cvarm->registerVar( "scr_uifont", "Consolas-1024-512-32-64-alpha.tga", archive );
+
         const auto path = std::filesystem::path{ _basePath / cfgRelPath };
 
         auto file = std::ifstream{ path };
 
-        if ( !file.is_open() ) {
-            throw std::runtime_error( std::format( "file not found: {}\n", path.string() ) );
+        if ( file.is_open() ) {
+            std::stringstream strings{};
+            strings << file.rdbuf();
+            const auto content = strings.str();
+
+            appendBuffer( content );
+
+            parse();
+            dispath();
+        } else {
+            log::warning()( "config file not found: {}, default cvar values used", path.string() );
         }
 
-        std::stringstream strings{};
-        strings << file.rdbuf();
-        const auto content = strings.str();
-
-        appendBuffer( content );
-
-        parse();
-        registerPendingCvars();
-        dispath();
+        // TODO: in later add code to create a default config from existing cvars.
     }
 
     ~EngControl() = default;
@@ -168,7 +198,7 @@ private:
     }
 
     // Dispath exection to manager - change a particular cvar (and maybe do callback)
-    // or execute a command.
+    // or execute a command. Not known cvars and cmds are simply ignored.
     auto dispath() -> void {
         for ( const auto& command : _pending ) {
             if ( _cvarm->exists( command._name ) ) {
@@ -183,36 +213,10 @@ private:
 
             if ( _cmdm->exists( command._name ) ) {
                 _cmdm->execute( command._name );
-
-                continue;
             }
-
-            log::warning()( "unknown command \"{}\"", command._name );
         }
 
         _pending.clear();
-    }
-
-    // Init only pass: config file commands that are neither a registered cvar
-    // nor a registered cmd become the first cvars.
-    auto registerPendingCvars() -> void {
-        for ( const auto& command : _pending ) {
-            if ( command._args.empty() ) {
-                continue;
-            }
-
-            if ( _cvarm->exists( command._name ) ) {
-                continue;
-            }
-
-            if ( _cmdm->exists( command._name ) ) {
-                continue;
-            }
-
-            _cvarm->registerVar( command._name, command._args.front(),
-                                 static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) |
-                                     static_cast<uint32_t>( CVarFlags::CVAR_USERDEFINED ) );
-        }
     }
 
 private:
