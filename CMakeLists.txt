@@ -181,6 +181,8 @@ kuake_module(transport DEPS io
                               uv
 )
 
+kuake_module(engcontrol)
+
 # =================================================
 # kuake client executable
 # =================================================
