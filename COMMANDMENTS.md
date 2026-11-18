@@ -100,3 +100,10 @@ float    = 32 bit single precision real (floating point)
   
 - Use cstdint types with explicetely defined size insetad of plain c-types.
 - For struct definitions (POD like types) use same convention as for calss nameing - PascalCase (if first letter is self meaning or name start from abbriviation then all this letters must be capital - i.e. `MDLLoader` for example)  
+  
+- When you need to rename a quake POD structure (that holds only data) into project nameing style you name it in same manner as for other structs (CamelCase) and add a `Sct` suffix at very end of the name - `cvar_s` or `cvar_t` -> `struct CVarSct {...}`.
+
+- Enum naming is `cvarflags_t` -> `enum class CVarFlags {...}`
+
+- For type alias use this rule `cvarcallback_t` -> `using CVarCallbackType = ...`
+

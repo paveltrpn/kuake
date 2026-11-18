@@ -3,14 +3,8 @@ module;
 #include <print>
 #include <atomic>
 #include <mutex>
-#include <string>
 #include <format>
-#include <type_traits>
 #include <filesystem>
-#include <fstream>
-#include <charconv>
-#include <iterator>
-#include <unordered_map>
 
 export module engcontrol : engcontrol;
 
@@ -18,6 +12,10 @@ import : cvar;
 import : cmd;
 
 namespace tire {
+
+// ======================================================================================
+// ==================== EngControl ======================================================
+// ======================================================================================
 
 struct EngControl final {
     EngControl( const EngControl& rhs ) = delete;
@@ -47,6 +45,18 @@ struct EngControl final {
         return *ptr;
     }
 
+    [[nodiscard]]
+    static auto cvar() -> CVarManager& {
+        //
+        return EngControl::instance()._cvarm;
+    }
+
+    [[nodiscard]]
+    static auto cmd() -> CmdManager& {
+        return EngControl::instance()._cmdm;
+    }
+
+    // TODO: make static, work trough instance().
     [[nodiscard]]
     auto basePath() const -> std::filesystem::path {
         //
