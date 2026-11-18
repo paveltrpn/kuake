@@ -1,5 +1,6 @@
 module;
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <forward_list>
@@ -32,26 +33,16 @@ enum class CVarFlags {
 using CVarCallbackType = std::function<void( Servant* )>;
 
 struct CVarSct {
-    CVarSct() = default;
-    CVarSct( std::string_view name, std::string_view value, uint32_t flags )
-        : _name{ name }, _string{ value }, _flags{ flags }, _value{ 0.0f }, _defaultString{ value } {
-        //
-    }
-    CVarSct( const CVarSct& rhs ) = default;
-    CVarSct( CVarSct&& rhs ) = default;
-    auto operator=( const CVarSct& rhs ) -> CVarSct& = default;
-    auto operator=( CVarSct&& rhs ) -> CVarSct& = default;
-    ~CVarSct() = default;
-
     // Get integer parsed from the value string.
+    [[nodiscard]]
     auto asInteger() const -> int {
         auto out = int{};
 
         const auto [ptr, ec] = std::from_chars( _string.data(), _string.data() + _string.size(), out );
 
         if ( ( ec != std::errc{} ) || ( ptr != _string.data() + _string.size() ) ) {
-            log::warning()(
-                "cvar \"{}\" value \"{}\" can not be converted to integer, default value used", _name, _string );
+            log::warning()( "cvar \"{}\" value \"{}\" can not be converted to integer, default value used", _name,
+                            _string );
 
             return 0;
         }
@@ -60,6 +51,7 @@ struct CVarSct {
     }
 
     // Get boolean parsed from the value string.
+    [[nodiscard]]
     auto asBoolean() const -> bool {
         if ( ( _string == "1" ) || ( _string == "true" ) ) {
             return true;
@@ -69,8 +61,8 @@ struct CVarSct {
             return false;
         }
 
-        log::warning()(
-            "cvar \"{}\" value \"{}\" can not be converted to boolean, default value used", _name, _string );
+        log::warning()( "cvar \"{}\" value \"{}\" can not be converted to boolean, default value used", _name,
+                        _string );
 
         return false;
     }
@@ -78,7 +70,7 @@ struct CVarSct {
     std::string _name;
     std::string _string;
     uint32_t _flags;
-    float _value;
+    float _value;                // cached float value
     std::string _defaultString;  // johnfitz -- remember defaults for reset function
     CVarCallbackType _callback;
     // cvarcompletion_t completion;
@@ -140,13 +132,12 @@ struct CVarManager {
 
     [[nodiscard]]
     auto exists( std::string_view name ) -> bool {
-        for ( const auto var : _cvars ) {
-            if ( var->_name == name ) {
-                return true;
-            }
-        }
+        const auto it = std::find_if( _cvars.begin(), _cvars.end(), [name]( const auto var ) -> bool {
+            //
+            return var->_name == name;
+        } );
 
-        return false;
+        return it != _cvars.end();
     }
 
     // Set a new value through the string: the string is the source of truth,
