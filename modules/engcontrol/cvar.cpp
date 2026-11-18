@@ -2,7 +2,7 @@ module;
 
 #include <string>
 #include <string_view>
-#include <unordered_map>
+#include <forward_list>
 #include <cstdint>
 #include <charconv>
 #include <functional>
@@ -234,7 +234,7 @@ public:
     CVarSct _vid_vsync{ "vid_vsync", "1", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
 
 private:
-    std::unordered_map<std::string, CVarSct> _cvars{};
+    std::forward_list<CVarSct> _cvars{};
 };
 
 }  // namespace tire
