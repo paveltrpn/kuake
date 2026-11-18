@@ -10,7 +10,7 @@ namespace tire {
 
 // Interface for subject in observer pattern. Objects of this class adds as asguments in
 // cmd callbacks.
-struct Servant {
+export struct Servant {
 private:
 };
 

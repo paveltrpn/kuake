@@ -6,21 +6,27 @@ module;
 
 export module server : server;
 
+import engcontrol;
 import transport;
 import log;
+
 import : session;
 
 // ============================================================================
 // ============== KuakeServer =================================================
 // ============================================================================
 
-export struct KuakeServer final {
-    KuakeServer() = default;
-
+export struct KuakeServer final : tire::Servant {
     KuakeServer( const KuakeServer& other ) = delete;
     KuakeServer( KuakeServer&& other ) = delete;
     auto operator=( const KuakeServer& other ) -> KuakeServer& = delete;
     auto operator=( KuakeServer&& other ) -> KuakeServer& = delete;
+
+    KuakeServer() {
+        //
+        // Initialize EngControl singleton.
+        tire::EngControl::init();
+    };
 
     ~KuakeServer() = default;
 

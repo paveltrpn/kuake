@@ -37,6 +37,7 @@ module;
 
 export module client : client;
 
+import engcontrol;
 import context;
 import config;
 import event;
@@ -55,24 +56,18 @@ import : testscene;
 // ============== KuakeClient =================================================
 // ============================================================================
 
-export struct KuakeClient final {
+export struct KuakeClient final : tire::Servant {
     KuakeClient( const KuakeClient& other ) = delete;
     KuakeClient( KuakeClient&& other ) = delete;
     auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
     auto operator=( KuakeClient&& other ) -> KuakeClient& = delete;
 
-    ~KuakeClient() {
-        _render.reset();
-
-        tire::Context::instance().releaseContext();
-
-        glfwDestroyWindow( _window );
-        glfwTerminate();
-    }
-
     KuakeClient( int argc, char** argv )
         : _bridge{ std::make_unique<tire::TcpBridge>() } {
         parseCmdLineArgs( argc, argv );
+
+        // Initialize EngControl singleton.
+        tire::EngControl::init();
 
         // Initialize GlobalEventEmitter singleton.
         tire::GlobalEventEmitter::init();
@@ -84,6 +79,15 @@ export struct KuakeClient final {
         kDefaultIdPath = tire::Config::instance().basePath() / "id1";
 
         initGlfwContextAndRender();
+    }
+
+    ~KuakeClient() {
+        _render.reset();
+
+        tire::Context::instance().releaseContext();
+
+        glfwDestroyWindow( _window );
+        glfwTerminate();
     }
 
     auto initGlfwContextAndRender() -> void {

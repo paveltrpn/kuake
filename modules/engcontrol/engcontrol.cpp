@@ -5,6 +5,7 @@ module;
 #include <mutex>
 #include <format>
 #include <filesystem>
+#include <memory>
 
 export module engcontrol : engcontrol;
 
@@ -17,7 +18,7 @@ namespace tire {
 // ==================== EngControl ======================================================
 // ======================================================================================
 
-struct EngControl final {
+export struct EngControl final {
     EngControl( const EngControl& rhs ) = delete;
     EngControl( EngControl&& rhs ) = delete;
     auto operator=( const EngControl& rhs ) -> EngControl& = delete;
@@ -46,14 +47,14 @@ struct EngControl final {
     }
 
     [[nodiscard]]
-    static auto cvar() -> CVarManager& {
+    static auto cvar() -> CVarManager* {
         //
-        return EngControl::instance()._cvarm;
+        return EngControl::instance()._cvarm.get();
     }
 
     [[nodiscard]]
-    static auto cmd() -> CmdManager& {
-        return EngControl::instance()._cmdm;
+    static auto cmd() -> CmdManager* {
+        return EngControl::instance()._cmdm.get();
     }
 
     // TODO: make static, work trough instance().
@@ -67,6 +68,10 @@ private:
     explicit EngControl()
         : _basePath{ std::filesystem::canonical( "/proc/self/exe" ).parent_path().parent_path() } {
         //
+
+        // Initialize eplicetely, and consistent with other manager like classes.
+        _cvarm = std::make_unique<CVarManager>();
+        _cmdm = std::make_unique<CmdManager>();
     }
 
     ~EngControl() = default;
@@ -79,8 +84,8 @@ private:
 private:
     std::filesystem::path _basePath{};
 
-    CVarManager _cvarm{};
-    CmdManager _cmdm{};
+    std::unique_ptr<CVarManager> _cvarm{};
+    std::unique_ptr<CmdManager> _cmdm{};
 };
 
 }  // namespace tire
