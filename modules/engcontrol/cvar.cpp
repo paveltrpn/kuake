@@ -7,6 +7,7 @@ module;
 #include <cstdint>
 #include <charconv>
 #include <functional>
+#include <memory>
 
 export module engcontrol : cvar;
 
@@ -85,37 +86,37 @@ struct CVarManager {
     CVarManager() {
         // Register all known cvars by pointer, keep quake naming exactly,
         // all quake cvars must register here.
-        registerVar( &_application_name );
-        registerVar( &_engine_name );
+        registerVariable( &_application_name );
+        registerVariable( &_engine_name );
 
-        registerVar( &_vid_fullscreen );
-        registerVar( &_vid_resizeable );
-        registerVar( &_vid_config_x );
-        registerVar( &_vid_config_y );
-        registerVar( &_vid_window_x );
-        registerVar( &_vid_window_y );
-        registerVar( &_vid_background_color );
-        registerVar( &_vid_doublebuffer );
-        registerVar( &_vid_frame_count );
-        registerVar( &_vid_vsync );
+        registerVariable( &_vid_fullscreen );
+        registerVariable( &_vid_resizeable );
+        registerVariable( &_vid_config_x );
+        registerVariable( &_vid_config_y );
+        registerVariable( &_vid_window_x );
+        registerVariable( &_vid_window_y );
+        registerVariable( &_vid_background_color );
+        registerVariable( &_vid_doublebuffer );
+        registerVariable( &_vid_frame_count );
+        registerVariable( &_vid_vsync );
 
-        registerVar( &_sensitivity );
+        registerVariable( &_sensitivity );
 
-        registerVar( &_vk_debug_output );
-        registerVar( &_vk_validation );
-        registerVar( &_vk_validation_extra );
-        registerVar( &_vk_api_dump );
-        registerVar( &_vk_raytracing );
-        registerVar( &_vk_verbose );
+        registerVariable( &_vk_debug_output );
+        registerVariable( &_vk_validation );
+        registerVariable( &_vk_validation_extra );
+        registerVariable( &_vk_api_dump );
+        registerVariable( &_vk_raytracing );
+        registerVariable( &_vk_verbose );
 
-        registerVar( &_scr_uifont );
+        registerVariable( &_scr_uifont );
     }
 
     // Register a new cvar by a pointer to the manager member. If the name is
     // already registered keep the existing var and warn (quake semantics).
     // The value string is the source of truth, the cached float value is
     // parsed from it right away.
-    auto registerVar( CVarSct* var ) -> void {
+    auto registerVariable( CVarSct* var ) -> void {
         for ( const auto registered : _cvars ) {
             if ( registered->_name == var->_name ) {
                 log::warning()( "cvar \"{}\" is already registered, keep the existing one", var->_name );
@@ -128,6 +129,11 @@ struct CVarManager {
         var->_value = parseFloat( var->_string );
 
         _cvars.push_front( var );
+    }
+
+    //creates+registers a cvar, otherwise just returns it.
+    auto create( const char* name, const char* value ) -> CVarSct* {
+        //
     }
 
     [[nodiscard]]
@@ -248,8 +254,10 @@ public:
                          static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
 
 private:
-    // Registered cvars list, pointers to the public members above.
+    // Registered cvars list, pointers to the builtins and defind.
     std::forward_list<CVarSct*> _cvars{};
+    // Storage for allocated cvars.
+    std::forward_list<std::unique_ptr<CVarSct>> _storage{};
 };
 
 }  // namespace tire
