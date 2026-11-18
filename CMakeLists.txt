@@ -151,7 +151,14 @@ kuake_module(mdl          DEPS log
 )
 kuake_module(level)
 
+kuake_module(transport DEPS io
+                              uv
+)
+
+kuake_module(engcontrol)
+
 kuake_module(client       DEPS log
+                                engcontrol
                                 config 
                                 graph 
                                 event
@@ -173,15 +180,10 @@ kuake_module(client       DEPS log
 )
 
 kuake_module(server         DEPS log
+                                engcontrol
                                 io
                                 transport
 )
-
-kuake_module(transport DEPS io
-                              uv
-)
-
-kuake_module(engcontrol)
 
 # =================================================
 # kuake client executable
