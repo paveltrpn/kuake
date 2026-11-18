@@ -6,6 +6,7 @@ module;
 #include <forward_list>
 #include <cstdint>
 #include <charconv>
+#include <format>
 #include <functional>
 #include <memory>
 
@@ -156,21 +157,83 @@ struct CVarManager {
         return raw;
     }
 
-    [[nodiscard]]
-    auto exists( std::string_view name ) -> bool {
-        const auto it = std::find_if( _cvars.begin(), _cvars.end(), [name]( const auto var ) -> bool {
-            //
-            return var->_name == name;
-        } );
+    auto setCallback( CVarSct* var, CVarCallbackType cb ) -> void {
+        var->_callback = std::move( cb );
 
-        return it != _cvars.end();
+        if ( var->_callback ) {
+            var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_CALLBACK );
+        } else {
+            var->_flags &= ~static_cast<uint32_t>( CVarFlags::CVAR_CALLBACK );
+        }
     }
 
-    // void Cvar_Set( const char* var_name, const char* value );
-    // // equivelant to "<name> <variable>" typed at the console
+    auto setCallback( std::string_view varName, CVarCallbackType cb ) -> void {
+        for ( const auto var : _cvars ) {
+            if ( var->_name == varName ) {
+                setCallback( var, std::move( cb ) );
 
-    // void Cvar_SetValue( const char* var_name, const float value );
-    // // expands value to a string and calls Cvar_Set
+                return;
+            }
+        }
+
+        log::warning()( "no such cvar \"{}\", can not set callback", varName );
+    }
+
+    // Equivelant to "<name> <variable>" typed at the console
+    auto set( const char* var_name, const char* value ) -> void {}
+
+    // Expands value to a string and calls Cvar_Set
+    auto setValue( const char* var_name, const float value ) -> void {};
+
+    // setQuick and setValueQuick accept a cvar pointer instead of a var name,
+    // but are otherwise identical to the "non-Quick" versions.
+    // the cvar MUST be registered.
+    auto setQuick( CVarSct* var, const char* value ) -> void {
+        if ( ( var->_flags & ( static_cast<uint32_t>( CVarFlags::CVAR_ROM ) |
+                               static_cast<uint32_t>( CVarFlags::CVAR_LOCKED ) ) ) != 0U ) {
+            log::warning()( "cvar \"{}\" is read only, can not set", var->_name );
+
+            return;
+        }
+
+        if ( ( var->_flags & static_cast<uint32_t>( CVarFlags::CVAR_REGISTERED ) ) == 0U ) {
+            log::warning()( "cvar \"{}\" is not registered, can not set", var->_name );
+
+            return;
+        }
+
+        if ( var->_string == value ) {
+            return;
+        }
+
+        var->_string = value;
+        var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_CHANGED );
+        var->_value = parseFloat( var->_string );
+
+        if ( var->_defaultString.empty() ) {
+            // save initial value for future "reset" command
+            var->_defaultString = var->_string;
+        }
+
+        // TODO: deferred, callback invocation.
+    }
+
+    auto setValueQuick( CVarSct* var, const float value ) -> void {
+        auto text = std::string{};
+
+        if ( value == static_cast<float>( static_cast<int>( value ) ) ) {
+            text = std::format( "{}", static_cast<int>( value ) );
+        } else {
+            text = std::format( "{:.6f}", value );
+
+            // kill trailing zeroes, never leave a trailing dot
+            while ( ( text.size() > 2 ) && ( text.back() == '0' ) && ( text[text.size() - 2] != '.' ) ) {
+                text.pop_back();
+            }
+        }
+
+        setQuick( var, text.c_str() );
+    }
 
     // Set a new value through the string: the string is the source of truth,
     // the cached float is recomputed from it and CVAR_CHANGED is set.
@@ -196,6 +259,16 @@ struct CVarManager {
         log::warning()( "no such cvar \"{}\", can not set", name );
     }
 
+    [[nodiscard]]
+    auto exists( std::string_view name ) -> bool {
+        const auto it = std::find_if( _cvars.begin(), _cvars.end(), [name]( const auto var ) -> bool {
+            //
+            return var->_name == name;
+        } );
+
+        return it != _cvars.end();
+    }
+
     // Print the runtime value of a named cvar (config line without arguments).
     auto describe( std::string_view name ) -> void {
         for ( const auto var : _cvars ) {
@@ -207,28 +280,6 @@ struct CVarManager {
         }
 
         log::warning()( "no such cvar \"{}\", can not describe", name );
-    }
-
-    auto setCallback( CVarSct* var, CVarCallbackType cb ) -> void {
-        var->_callback = std::move( cb );
-
-        if ( var->_callback ) {
-            var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_CALLBACK );
-        } else {
-            var->_flags &= ~static_cast<uint32_t>( CVarFlags::CVAR_CALLBACK );
-        }
-    }
-
-    auto setCallback( std::string_view varName, CVarCallbackType cb ) -> void {
-        for ( const auto var : _cvars ) {
-            if ( var->_name == varName ) {
-                setCallback( var, std::move( cb ) );
-
-                return;
-            }
-        }
-
-        log::warning()( "no such cvar \"{}\", can not set callback", varName );
     }
 
 private:
