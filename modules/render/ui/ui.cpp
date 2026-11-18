@@ -17,7 +17,7 @@ module;
 export module render : uivk;
 
 import context;
-import config;
+import engcontrol;
 import image;
 import log;
 import ui;
@@ -51,8 +51,8 @@ public:
             _billboardBuffers.emplace_back( OUTPUT_QUADS_COUNT );
         }
 
-        const auto basePath = Config::instance().basePath().string();
-        const auto fontFile = Config::instance().get<std::string>( "scr_uifont" );
+        const auto basePath = EngControl::basePath().string();
+        const auto fontFile = EngControl::cvar()->string( "scr_uifont" );
 
         try {
             _fontImage = std::make_shared<TextureImage>( Image{ basePath + "/assets/fonts/" + fontFile } );

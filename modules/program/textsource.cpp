@@ -7,7 +7,7 @@ module;
 #include <filesystem>
 #include <fstream>
 
-import config;
+import engcontrol;
 import log;
 
 export module program : textsource;
@@ -21,7 +21,7 @@ export struct TextProgramSource final : ProgramSource {
 public:
     TextProgramSource( std::string programName )
         : ProgramSource{ programName } {
-        const auto basePath = Config::instance().basePath();
+        const auto basePath = EngControl::basePath();
         const auto spirvPath = basePath / "shaders";
 
         const auto glslShadersList = listDirectory( spirvPath, programName, ".glsl" );

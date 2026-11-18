@@ -4,8 +4,7 @@ module;
 
 export module render : rendervk;
 
-import config;
-import event;
+import engcontrol;
 import graph;
 import log;
 import : timer;
@@ -18,7 +17,7 @@ namespace tire {
 // =================== RenderVK ===============================================
 // ============================================================================
 
-export struct RenderVK final : public EventObserver {
+export struct RenderVK final {
     explicit RenderVK();
 
     RenderVK( const RenderVK& other ) = delete;
@@ -36,8 +35,6 @@ export struct RenderVK final : public EventObserver {
     auto frame() -> void;
     auto postLoop() -> void;
 
-    auto handleEvent( std::shared_ptr<EventBase> event ) -> void override;
-
     auto attachScene( std::shared_ptr<Scene> scene ) -> void;
 
     [[nodiscard]]
@@ -47,10 +44,6 @@ private:
     bool _run{};
 
     uint32_t _currentFrame{ 0 };
-
-    bool _resizePending{ false };
-    uint32_t _pendingWidth{ 0 };
-    uint32_t _pendingHeight{ 0 };
 
     // Scene.
     std::shared_ptr<Scene> _scene{};
@@ -69,7 +62,7 @@ private:
 };
 
 RenderVK::RenderVK()
-    : _mouseSensitivity{ Config::instance().get<float>( "sensitivity" ) } {
+    : _mouseSensitivity{ EngControl::cvar()->value( "sensitivity" ) } {
     try {
         _ui = std::make_shared<UiVK>();
 

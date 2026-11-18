@@ -4,11 +4,14 @@ module;
 #include <string_view>
 #include <unordered_map>
 #include <cstdint>
+#include <charconv>
 #include <functional>
+#include <optional>
 
 export module engcontrol : cvar;
 
 import : servant;
+import log;
 
 namespace tire {
 
@@ -34,7 +37,7 @@ struct CVarSct {
     std::string _string;
     uint32_t _flags;
     float _value;
-    std::string _defaultString;  //johnfitz -- remember defaults for reset function
+    std::string _defaultString;  // johnfitz -- remember defaults for reset function
     CVarCallbackType _callback;
     // cvarcompletion_t completion;
     // struct cvar_s* next; // not used in this design
@@ -49,24 +52,193 @@ struct CVarManager {
         // TODO: init cvars, keep quake naming exaclty, all quake cvars must register here.
     }
 
-    // Get only cahced value.
+    // Register a new cvar. If the name is already registered keep the existing
+    // var and warn (quake semantics). The default value string is the source
+    // of truth, the cached float value is parsed from it right away.
+    auto registerVar( std::string_view name, std::string_view defaultValue, uint32_t flags = 0,
+                      CVarCallbackType callback = nullptr ) -> void {
+        const auto key = std::string{ name };
+
+        if ( _cvars.contains( key ) ) {
+            log::warning()( "cvar \"{}\" is already registered, keep the existing one", name );
+
+            return;
+        }
+
+        auto var = CVarSct{};
+
+        var._name = key;
+        var._string = std::string{ defaultValue };
+        var._defaultString = std::string{ defaultValue };
+        var._flags = flags | static_cast<uint32_t>( CVarFlags::CVAR_REGISTERED );
+        var._value = parseFloat( var._string );
+        var._callback = std::move( callback );
+
+        _cvars.emplace( std::move( key ), std::move( var ) );
+    }
+
     [[nodiscard]]
-    auto value( std::string_view varName ) -> float {
+    auto exists( std::string_view name ) -> bool {
         //
+        return _cvars.contains( std::string{ name } );
+    }
+
+    // Set a new value through the string: the string is the source of truth,
+    // the cached float is recomputed from it, CVAR_CHANGED is set and a
+    // present callback is invoked with the servant passed in from EngControl.
+    auto setString( std::string_view name, std::string_view value, Servant* servant ) -> void {
+        const auto it = _cvars.find( std::string{ name } );
+
+        if ( it == _cvars.end() ) {
+            log::warning()( "no such cvar \"{}\", can not set", name );
+
+            return;
+        }
+
+        auto& var = it->second;
+
+        if ( ( var._flags & static_cast<uint32_t>( CVarFlags::CVAR_ROM ) ) != 0U ) {
+            log::warning()( "cvar \"{}\" is read only, can not set", name );
+
+            return;
+        }
+
+        var._string = std::string{ value };
+        var._value = parseFloat( var._string );
+        var._flags |= static_cast<uint32_t>( CVarFlags::CVAR_CHANGED );
+
+        if ( var._callback ) {
+            var._callback( servant );
+        }
+    }
+
+    // Get only cached value.
+    [[nodiscard]]
+    auto value( std::string_view name ) -> float {
+        const auto it = _cvars.find( std::string{ name } );
+
+        if ( it == _cvars.end() ) {
+            log::warning()( "no such cvar \"{}\", default value used", name );
+
+            return 0.0f;
+        }
+
+        return it->second._value;
+    }
+
+    // Get integer parsed from the value string.
+    [[nodiscard]]
+    auto integer( std::string_view name ) -> int {
+        const auto it = _cvars.find( std::string{ name } );
+
+        if ( it == _cvars.end() ) {
+            log::warning()( "no such cvar \"{}\", default value used", name );
+
+            return 0;
+        }
+
+        const auto& raw = it->second._string;
+
+        auto out = int{};
+
+        const auto [ptr, ec] = std::from_chars( raw.data(), raw.data() + raw.size(), out );
+
+        if ( ( ec != std::errc{} ) || ( ptr != raw.data() + raw.size() ) ) {
+            log::warning()( "cvar \"{}\" value \"{}\" can not be converted to integer, default value used", name, raw );
+
+            return 0;
+        }
+
+        return out;
+    }
+
+    // Get boolean parsed from the value string.
+    [[nodiscard]]
+    auto boolean( std::string_view name ) -> bool {
+        const auto it = _cvars.find( std::string{ name } );
+
+        if ( it == _cvars.end() ) {
+            log::warning()( "no such cvar \"{}\", default value used", name );
+
+            return false;
+        }
+
+        const auto& raw = it->second._string;
+
+        if ( ( raw == "1" ) || ( raw == "true" ) ) {
+            return true;
+        }
+
+        if ( ( raw == "0" ) || ( raw == "false" ) ) {
+            return false;
+        }
+
+        log::warning()( "cvar \"{}\" value \"{}\" can not be converted to boolean, default value used", name, raw );
+
+        return false;
+    }
+
+    // Get a copy of the value string.
+    [[nodiscard]]
+    auto string( std::string_view name ) -> std::string {
+        const auto it = _cvars.find( std::string{ name } );
+
+        if ( it == _cvars.end() ) {
+            log::warning()( "no such cvar \"{}\", default value used", name );
+
+            return {};
+        }
+
+        return it->second._string;
     }
 
     // Get more data but not cached.
     [[nodiscard]]
-    auto varData( std::string_view varName ) -> std::tuple<std::string, CVarFlags, std::string> {
-        //
+    auto varData( std::string_view name ) -> std::optional<CVarSct> {
+        const auto it = _cvars.find( std::string{ name } );
+
+        if ( it == _cvars.end() ) {
+            log::warning()( "no such cvar \"{}\", no data returned", name );
+
+            return std::nullopt;
+        }
+
+        return it->second;
     }
 
-    auto replaceCallback( std::string_view varName, CVarCallbackType cb ) -> void {
-        //
+    auto replaceCallback( std::string_view name, CVarCallbackType cb ) -> void {
+        const auto it = _cvars.find( std::string{ name } );
+
+        if ( it == _cvars.end() ) {
+            log::warning()( "no such cvar \"{}\", callback not replaced", name );
+
+            return;
+        }
+
+        it->second._callback = std::move( cb );
+
+        if ( it->second._callback ) {
+            it->second._flags |= static_cast<uint32_t>( CVarFlags::CVAR_CALLBACK );
+        } else {
+            it->second._flags &= ~static_cast<uint32_t>( CVarFlags::CVAR_CALLBACK );
+        }
     }
 
 private:
-    std::unordered_map<std::string_view, CVarSct> _cvars{};
+    static auto parseFloat( const std::string& raw ) -> float {
+        auto out = float{};
+
+        const auto [ptr, ec] = std::from_chars( raw.data(), raw.data() + raw.size(), out );
+
+        if ( ( ec != std::errc{} ) || ( ptr != raw.data() + raw.size() ) ) {
+            return 0.0f;
+        }
+
+        return out;
+    }
+
+private:
+    std::unordered_map<std::string, CVarSct> _cvars{};
 };
 
 }  // namespace tire

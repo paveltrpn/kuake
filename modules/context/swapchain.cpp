@@ -16,7 +16,7 @@ module context : swapchain;
 import : context;
 import : depthimage;
 
-import config;
+import engcontrol;
 import log;
 
 namespace tire {
@@ -43,8 +43,8 @@ auto Context::makeSwapchain() -> void {
     // fraction of the vsync rate. In turn, reducing the performance of the application if
     // rendering is slower than vsync. Consider setting minImageCount to 3 to use
     // triple buffering to maximize performance in such cases.
-    // Skip all logic above, just use value from config
-    _framesCount = Config::instance().get<int>( "vid_frame_count" );
+    // Skip all logic above, just use value from cvar
+    _framesCount = EngControl::cvar()->integer( "vid_frame_count" );
 
     //if ( ( framesCount_ < surfaceCapabilities_.minImageCount ) ||
     //    ( framesCount_ > surfaceCapabilities_.maxImageCount ) ) {

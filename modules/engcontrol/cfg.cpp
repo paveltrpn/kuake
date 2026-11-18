@@ -10,7 +10,7 @@ module;
 #include <optional>
 #include <format>
 
-export module config : cfg;
+export module engcontrol : cfg;
 
 namespace tire {
 

@@ -13,7 +13,7 @@ module;
 
 export module program : bytecodesource;
 
-import config;
+import engcontrol;
 import log;
 import : definitions;
 import : programsource;
@@ -24,7 +24,7 @@ export struct BytecodeProgramSource final : ProgramSource {
 public:
     BytecodeProgramSource( std::string programName )
         : ProgramSource{ programName } {
-        const auto basePath = Config::instance().basePath();
+        const auto basePath = EngControl::basePath();
         const auto spirvPath = basePath / "shaders" / "spirv";
 
         // Obtain shader sources file names for given shader program with name "programName".

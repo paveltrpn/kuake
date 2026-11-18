@@ -39,8 +39,6 @@ export module client : client;
 
 import engcontrol;
 import context;
-import config;
-import event;
 import graph;
 import log;
 import mdl;
@@ -67,16 +65,10 @@ export struct KuakeClient final : tire::Servant {
         parseCmdLineArgs( argc, argv );
 
         // Initialize EngControl singleton.
-        tire::EngControl::init();
+        tire::EngControl::init( this );
 
-        // Initialize GlobalEventEmitter singleton.
-        tire::GlobalEventEmitter::init();
-
-        // Initialize Config singleton.
-        tire::Config::init( "assets/config.cfg" );
-
-        // Default id directory can only be resolved after Config init.
-        kDefaultIdPath = tire::Config::instance().basePath() / "id1";
+        // Default id directory can only be resolved after EngControl init.
+        kDefaultIdPath = tire::EngControl::basePath() / "id1";
 
         initGlfwContextAndRender();
     }
@@ -101,14 +93,14 @@ export struct KuakeClient final : tire::Servant {
         } );
 
         glfwWindowHint( GLFW_CLIENT_API, GLFW_NO_API );
-        glfwWindowHint( GLFW_RESIZABLE, GLFW_TRUE );
+        glfwWindowHint( GLFW_RESIZABLE, GLFW_FALSE );
 
-        const auto width = tire::Config::instance().get<int>( "vid_config_x" );
-        const auto height = tire::Config::instance().get<int>( "vid_config_y" );
-        const auto posx = tire::Config::instance().get<int>( "vid_window_x" );
-        const auto posy = tire::Config::instance().get<int>( "vid_window_y" );
+        const auto width = tire::EngControl::cvar()->integer( "vid_config_x" );
+        const auto height = tire::EngControl::cvar()->integer( "vid_config_y" );
+        const auto posx = tire::EngControl::cvar()->integer( "vid_window_x" );
+        const auto posy = tire::EngControl::cvar()->integer( "vid_window_y" );
 
-        const auto windowTitle = tire::Config::instance().get<std::string>( "_application_name" );
+        const auto windowTitle = tire::EngControl::cvar()->string( "_application_name" );
         _window = glfwCreateWindow( width, height, windowTitle.c_str(), nullptr, nullptr );
 
         if ( !_window ) {
@@ -137,71 +129,68 @@ export struct KuakeClient final : tire::Servant {
 
         // Initialize render object.
         _render = std::make_shared<tire::RenderVK>();
-        // Subscribe.
-        tire::GlobalEventEmitter::instance().attach( _render );
 
-        glfwSetWindowUserPointer( _window, _render.get() );
+        glfwSetWindowUserPointer( _window, this );
 
         glfwSetKeyCallback( _window, []( GLFWwindow* window, int key, int scancode, int action, int mods ) -> void {
-            const auto rndrHandle = static_cast<tire::RenderVK*>( glfwGetWindowUserPointer( window ) );
+            const auto client = static_cast<KuakeClient*>( glfwGetWindowUserPointer( window ) );
 
             if ( action == GLFW_PRESS ) {
-                auto event = std::make_shared<tire::EventKey>( tire::KeyAction::PRESS, key );
-                tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+                client->_isRun = false;
             }
 
-            if ( action == GLFW_RELEASE ) {
-                auto event = std::make_shared<tire::EventKey>( tire::KeyAction::RELEASE, key );
-                tire::GlobalEventEmitter::instance().notify( std::move( event ) );
-            }
+            // if ( action == GLFW_RELEASE ) {
+            //     auto event = std::make_shared<tire::EventKey>( tire::KeyAction::RELEASE, key );
+            //     tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+            // }
         } );
 
         glfwSetMouseButtonCallback( _window, []( GLFWwindow* window, int button, int action, int mods ) -> void {
-            // Only LEFT/MIDDLE/RIGHT (GLFW codes 0..2) are emitted, extra
-            // buttons are filtered out.
-            if ( ( button >= GLFW_MOUSE_BUTTON_LEFT ) && ( button <= GLFW_MOUSE_BUTTON_MIDDLE ) ) {
-                if ( action == GLFW_PRESS ) {
-                    auto event = std::make_shared<tire::EventMouse>( tire::KeyAction::PRESS,
-                                                                     static_cast<tire::MouseButton>( button ) );
-                    tire::GlobalEventEmitter::instance().notify( std::move( event ) );
-                }
+            // // Only LEFT/MIDDLE/RIGHT (GLFW codes 0..2) are emitted, extra
+            // // buttons are filtered out.
+            // if ( ( button >= GLFW_MOUSE_BUTTON_LEFT ) && ( button <= GLFW_MOUSE_BUTTON_MIDDLE ) ) {
+            //     if ( action == GLFW_PRESS ) {
+            //         auto event = std::make_shared<tire::EventMouse>( tire::KeyAction::PRESS,
+            //                                                          static_cast<tire::MouseButton>( button ) );
+            //         tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+            //     }
 
-                if ( action == GLFW_RELEASE ) {
-                    auto event = std::make_shared<tire::EventMouse>( tire::KeyAction::RELEASE,
-                                                                     static_cast<tire::MouseButton>( button ) );
-                    tire::GlobalEventEmitter::instance().notify( std::move( event ) );
-                }
-            }
+            //     if ( action == GLFW_RELEASE ) {
+            //         auto event = std::make_shared<tire::EventMouse>( tire::KeyAction::RELEASE,
+            //                                                          static_cast<tire::MouseButton>( button ) );
+            //         tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+            //     }
+            // }
         } );
 
         glfwSetWindowCloseCallback( _window, []( GLFWwindow* window ) -> void {
-            auto event = std::make_shared<tire::EventWindow>( tire::WindowEventEnum::SHOULD_CLOSE );
-            tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+            const auto client = static_cast<KuakeClient*>( glfwGetWindowUserPointer( window ) );
+            client->_isRun = false;
         } );
 
         glfwSetFramebufferSizeCallback( _window, []( GLFWwindow* window, int width, int height ) -> void {
-            auto event = std::make_shared<tire::EventWindow>( tire::WindowEventEnum::RESIZED, width, height );
-            tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+            // auto event = std::make_shared<tire::EventWindow>( tire::WindowEventEnum::RESIZED, width, height );
+            // tire::GlobalEventEmitter::instance().notify( std::move( event ) );
         } );
 
         glfwSetCursorPosCallback( _window, []( GLFWwindow* window, double posX, double posY ) -> void {
-            const auto rndrHandle = static_cast<tire::RenderVK*>( glfwGetWindowUserPointer( window ) );
+            // const auto rndrHandle = static_cast<tire::RenderVK*>( glfwGetWindowUserPointer( window ) );
 
-            if ( !rndrHandle->holdMouse() ) {
-                return;
-            }
+            // if ( !rndrHandle->holdMouse() ) {
+            //     return;
+            // }
 
-            int width{};
-            int height{};
+            // int width{};
+            // int height{};
 
-            glfwGetWindowSize( window, &width, &height );
+            // glfwGetWindowSize( window, &width, &height );
 
-            const auto centerX = static_cast<double>( width ) * 0.5;
-            const auto centerY = static_cast<double>( height ) * 0.5;
+            // const auto centerX = static_cast<double>( width ) * 0.5;
+            // const auto centerY = static_cast<double>( height ) * 0.5;
 
-            auto event = std::make_shared<tire::EventMouseOffset>( static_cast<float>( posX - centerX ),
-                                                                   static_cast<float>( centerY - posY ) );
-            tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+            // auto event = std::make_shared<tire::EventMouseOffset>( static_cast<float>( posX - centerX ),
+            //                                                        static_cast<float>( centerY - posY ) );
+            // tire::GlobalEventEmitter::instance().notify( std::move( event ) );
         } );
 
         glfwSetCursorEnterCallback( _window, []( GLFWwindow* window, int entered ) -> void {
@@ -239,7 +228,7 @@ export struct KuakeClient final : tire::Servant {
 
         _render->preLoop();
 
-        while ( _render->isRun() ) {
+        while ( _isRun ) {
             if ( _render->holdMouse() ) {
                 if ( !_cursorCaptured ) {
                     glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN );
@@ -495,6 +484,8 @@ private:
     }
 
 private:
+    bool _isRun{ true };
+
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};
 

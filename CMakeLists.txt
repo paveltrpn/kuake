@@ -75,18 +75,14 @@ kuake_module(io       DEPS log
 
 kuake_module(log)
 
-kuake_module(config       DEPS log)
-
 kuake_module(image         DEPS log
                                  algebra
 )
 
-kuake_module(event         DEPS log)
-
-kuake_module(context       DEPS log 
-                                config 
-                                image 
-                                vulkan
+kuake_module(context       DEPS log
+                                 engcontrol
+                                 image
+                                 vulkan
 )
 
 kuake_module(mesh         DEPS log 
@@ -99,9 +95,9 @@ kuake_module(ui           DEPS log
                                 image
 )
 
-kuake_module(program      DEPS log 
-                                config
-                                context
+kuake_module(program      DEPS log
+                                 engcontrol
+                                 context
                                 vulkan
                                 glslang
                                 glslang-default-resource-limits
@@ -128,10 +124,9 @@ kuake_module(graph        DEPS vkresources
                                 mdl
 )
 
-kuake_module(render       DEPS log 
-                                event
-                                config 
-                                vulkan 
+kuake_module(render       DEPS log
+                                 engcontrol
+                                 vulkan
                                 context 
                                 program 
                                 ui 
@@ -155,16 +150,14 @@ kuake_module(transport DEPS io
                               uv
 )
 
-kuake_module(engcontrol)
+kuake_module(engcontrol DEPS log)
 
 kuake_module(console)
 
 kuake_module(client       DEPS log
-                                engcontrol
-                                config 
-                                graph 
-                                event
-                                context
+                                 engcontrol
+                                 graph
+                                 context
                                 algebra
                                 mesh
                                 program

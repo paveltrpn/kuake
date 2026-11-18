@@ -34,14 +34,7 @@ auto RenderVK::preLoop() -> void {
 auto RenderVK::frame() -> void {
     auto& ctxHandle = Context::instance();
 
-    if ( _resizePending ) {
-        _resizePending = false;
-
-        if ( !ctxHandle.recreateSwapchain( _pendingWidth, _pendingHeight ) ) {
-            return;
-        }
-
-    } else if ( ctxHandle.swapchainOutdated() ) {
+    if ( ctxHandle.swapchainOutdated() ) {
         if ( !ctxHandle.recreateSwapchain() ) {
             return;
         }
