@@ -140,6 +140,12 @@ struct CVarManager {
         return it != _cvars.end();
     }
 
+    // void Cvar_Set( const char* var_name, const char* value );
+    // // equivelant to "<name> <variable>" typed at the console
+
+    // void Cvar_SetValue( const char* var_name, const float value );
+    // // expands value to a string and calls Cvar_Set
+
     // Set a new value through the string: the string is the source of truth,
     // the cached float is recomputed from it and CVAR_CHANGED is set.
     auto setString( std::string_view name, std::string_view value ) -> void {
@@ -177,8 +183,14 @@ struct CVarManager {
         log::warning()( "no such cvar \"{}\", can not describe", name );
     }
 
-    auto replaceCallback( std::string_view name, CVarCallbackType cb ) -> void {
-        //
+    auto setCallback( CVarSct* var, CVarCallbackType cb ) -> void {
+        var->_callback = cb;
+
+        if ( cb ) {
+            // var->flags |= CVAR_CALLBACK;
+        } else {
+            // var->flags &= ~CVAR_CALLBACK;
+        }
     }
 
 private:
