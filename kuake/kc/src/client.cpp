@@ -95,12 +95,12 @@ export struct KuakeClient final : tire::Servant {
         glfwWindowHint( GLFW_CLIENT_API, GLFW_NO_API );
         glfwWindowHint( GLFW_RESIZABLE, GLFW_FALSE );
 
-        const auto width = tire::EngControl::cvar()->integer( "vid_config_x" );
-        const auto height = tire::EngControl::cvar()->integer( "vid_config_y" );
-        const auto posx = tire::EngControl::cvar()->integer( "vid_window_x" );
-        const auto posy = tire::EngControl::cvar()->integer( "vid_window_y" );
+        const auto width = tire::EngControl::cvar()->_vid_config_x.asInteger();
+        const auto height = tire::EngControl::cvar()->_vid_config_y.asInteger();
+        const auto posx = tire::EngControl::cvar()->_vid_window_x.asInteger();
+        const auto posy = tire::EngControl::cvar()->_vid_window_y.asInteger();
 
-        const auto windowTitle = tire::EngControl::cvar()->string( "_application_name" );
+        const auto windowTitle = tire::EngControl::cvar()->_application_name._string;
         _window = glfwCreateWindow( width, height, windowTitle.c_str(), nullptr, nullptr );
 
         if ( !_window ) {

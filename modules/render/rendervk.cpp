@@ -62,7 +62,7 @@ private:
 };
 
 RenderVK::RenderVK()
-    : _mouseSensitivity{ EngControl::cvar()->value( "sensitivity" ) } {
+    : _mouseSensitivity{ EngControl::cvar()->_sensitivity._value } {
     try {
         _ui = std::make_shared<UiVK>();
 

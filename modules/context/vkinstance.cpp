@@ -94,13 +94,10 @@ auto vkDestroyDebugUtilsMessenger( VkInstance instance, VkDebugUtilsMessengerEXT
 }  // namespace
 
 VKInstance::VKInstance() {
-    const auto applicationName = EngControl::cvar()->string( "_application_name" );
-    const auto engineName = EngControl::cvar()->string( "_engine_name" );
-
     const VkApplicationInfo appInfo{ .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
-                                     .pApplicationName = applicationName.data(),
+                                     .pApplicationName = EngControl::cvar()->_application_name._string.data(),
                                      .applicationVersion = VK_MAKE_VERSION( 1, 0, 0 ),
-                                     .pEngineName = engineName.data(),
+                                     .pEngineName = EngControl::cvar()->_engine_name._string.data(),
                                      .engineVersion = VK_MAKE_VERSION( 1, 0, 0 ),
                                      .apiVersion = VK_API_VERSION_1_3 };
 
@@ -129,10 +126,10 @@ VKInstance::VKInstance() {
         */
 
     // Vulkan vlidation layers list to enable
-    if ( EngControl::cvar()->boolean( "vk_validation" ) ) {
+    if ( EngControl::cvar()->_vk_validation.asBoolean() ) {
         desiredValidationLayerList_.push_back( "VK_LAYER_KHRONOS_validation" );
 
-        if ( EngControl::cvar()->boolean( "vk_validation_extra" ) ) {
+        if ( EngControl::cvar()->_vk_validation_extra.asBoolean() ) {
             desiredValidationLayerList_.emplace_back( "VK_LAYER_KHRONOS_profiles" );
             desiredValidationLayerList_.emplace_back( "VK_LAYER_KHRONOS_shader_object" );
             desiredValidationLayerList_.emplace_back( "VK_LAYER_KHRONOS_synchronization2" );
@@ -149,7 +146,7 @@ VKInstance::VKInstance() {
 
         // NOTE: "VK_LAYER_RENDERDOC_Capture" must be available in system to use renderdoc
 
-        if ( EngControl::cvar()->boolean( "vk_api_dump" ) ) {
+        if ( EngControl::cvar()->_vk_api_dump.asBoolean() ) {
             desiredValidationLayerList_.emplace_back( "VK_LAYER_LUNARG_api_dump" );
         }
     }
@@ -181,7 +178,7 @@ VKInstance::VKInstance() {
         VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT |
         VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT );
 
-    if ( EngControl::cvar()->boolean( "vk_verbose" ) ) {
+    if ( EngControl::cvar()->_vk_verbose.asBoolean() ) {
         debugUtilsMessageTypeFlagBits = static_cast<VkDebugUtilsMessageTypeFlagBitsEXT>(
             VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT |
             VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT );
@@ -208,7 +205,7 @@ VKInstance::VKInstance() {
     // desiredInstanceExtensionsList.emplace_back( "VK_KHR_xlib_surface" );
     // desiredInstanceExtensionsList.emplace_back( "VK_KHR_wayland_surface" );
 
-    if ( EngControl::cvar()->boolean( "vk_validation" ) ) {
+    if ( EngControl::cvar()->_vk_validation.asBoolean() ) {
         desiredInstanceExtensionsList.emplace_back( VK_EXT_DEBUG_UTILS_EXTENSION_NAME );
     }
 
@@ -218,7 +215,7 @@ VKInstance::VKInstance() {
         .pApplicationInfo = &appInfo,
     };
 
-    if ( EngControl::cvar()->boolean( "vk_validation" ) ) {
+    if ( EngControl::cvar()->_vk_validation.asBoolean() ) {
         instanceCreateInfo.enabledLayerCount = static_cast<uint32_t>( desiredValidationLayerList_.size() );
         instanceCreateInfo.ppEnabledLayerNames = desiredValidationLayerList_.data();
         instanceCreateInfo.pNext = static_cast<VkDebugUtilsMessengerCreateInfoEXT*>( &debugUtilsMessengerCreateInfo );
@@ -253,7 +250,7 @@ VKInstance::VKInstance() {
     }
 
     // Create debug utils messanger
-    if ( EngControl::cvar()->boolean( "vk_validation" ) ) {
+    if ( EngControl::cvar()->_vk_validation.asBoolean() ) {
         if ( const auto err =
                  vkCreateDebugUtilsMessenger( vkInstance_, &debugUtilsMessengerCreateInfo, nullptr, &debugMessenger_ );
              err != VK_SUCCESS ) {

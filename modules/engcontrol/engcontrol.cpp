@@ -124,35 +124,6 @@ private:
         _cvarm = std::make_unique<CVarManager>();
         _cmdm = std::make_unique<CmdManager>();
 
-        // Register the initial cvar set one by one explicitly with defaults
-        // (mirrors assets/config.cfg).
-        const auto archive = static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE );
-
-        _cvarm->registerVar( "_application_name", "kuake", archive );
-        _cvarm->registerVar( "_engine_name", "kuake", archive );
-
-        _cvarm->registerVar( "vid_fullscreen", "0", archive );
-        _cvarm->registerVar( "vid_resizeable", "0", archive );
-        _cvarm->registerVar( "vid_config_x", "1200", archive );
-        _cvarm->registerVar( "vid_config_y", "800", archive );
-        _cvarm->registerVar( "vid_window_x", "300", archive );
-        _cvarm->registerVar( "vid_window_y", "300", archive );
-        _cvarm->registerVar( "vid_background_color", "#0c0c1c", archive );
-        _cvarm->registerVar( "vid_doublebuffer", "1", archive );
-        _cvarm->registerVar( "vid_frame_count", "3", archive );
-        _cvarm->registerVar( "vid_vsync", "1", archive );
-
-        _cvarm->registerVar( "sensitivity", "0.005", archive );
-
-        _cvarm->registerVar( "vk_debug_output", "0", archive );
-        _cvarm->registerVar( "vk_validation", "1", archive );
-        _cvarm->registerVar( "vk_validation_extra", "0", archive );
-        _cvarm->registerVar( "vk_api_dump", "0", archive );
-        _cvarm->registerVar( "vk_raytracing", "0", archive );
-        _cvarm->registerVar( "vk_verbose", "0", archive );
-
-        _cvarm->registerVar( "scr_uifont", "Consolas-1024-512-32-64-alpha.tga", archive );
-
         const auto path = std::filesystem::path{ _basePath / cfgRelPath };
 
         auto file = std::ifstream{ path };
@@ -203,7 +174,7 @@ private:
         for ( const auto& command : _pending ) {
             if ( _cvarm->exists( command._name ) ) {
                 if ( command._args.empty() ) {
-                    log::info()( "\"{}\" is: {}", command._name, _cvarm->string( command._name ) );
+                    _cvarm->describe( command._name );
                 } else {
                     _cvarm->setString( command._name, command._args.front() );
                 }

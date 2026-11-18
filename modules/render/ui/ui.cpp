@@ -52,7 +52,7 @@ public:
         }
 
         const auto basePath = EngControl::basePath().string();
-        const auto fontFile = EngControl::cvar()->string( "scr_uifont" );
+        const auto fontFile = EngControl::cvar()->_scr_uifont._string;
 
         try {
             _fontImage = std::make_shared<TextureImage>( Image{ basePath + "/assets/fonts/" + fontFile } );

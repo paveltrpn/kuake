@@ -6,7 +6,6 @@ module;
 #include <cstdint>
 #include <charconv>
 #include <functional>
-#include <optional>
 
 export module engcontrol : cvar;
 
@@ -33,6 +32,49 @@ enum class CVarFlags {
 using CVarCallbackType = std::function<void( Servant* )>;
 
 struct CVarSct {
+    CVarSct() = default;
+    CVarSct( std::string_view name, std::string_view value, uint32_t flags )
+        : _name{ name }, _string{ value }, _flags{ flags }, _value{ 0.0f }, _defaultString{ value } {
+        //
+    }
+    CVarSct( const CVarSct& rhs ) = default;
+    CVarSct( CVarSct&& rhs ) = default;
+    auto operator=( const CVarSct& rhs ) -> CVarSct& = default;
+    auto operator=( CVarSct&& rhs ) -> CVarSct& = default;
+    ~CVarSct() = default;
+
+    // Get integer parsed from the value string.
+    auto asInteger() const -> int {
+        auto out = int{};
+
+        const auto [ptr, ec] = std::from_chars( _string.data(), _string.data() + _string.size(), out );
+
+        if ( ( ec != std::errc{} ) || ( ptr != _string.data() + _string.size() ) ) {
+            log::warning()(
+                "cvar \"{}\" value \"{}\" can not be converted to integer, default value used", _name, _string );
+
+            return 0;
+        }
+
+        return out;
+    }
+
+    // Get boolean parsed from the value string.
+    auto asBoolean() const -> bool {
+        if ( ( _string == "1" ) || ( _string == "true" ) ) {
+            return true;
+        }
+
+        if ( ( _string == "0" ) || ( _string == "false" ) ) {
+            return false;
+        }
+
+        log::warning()(
+            "cvar \"{}\" value \"{}\" can not be converted to boolean, default value used", _name, _string );
+
+        return false;
+    }
+
     std::string _name;
     std::string _string;
     uint32_t _flags;
@@ -49,154 +91,99 @@ struct CVarSct {
 
 struct CVarManager {
     CVarManager() {
-        // TODO: init cvars, keep quake naming exaclty, all quake cvars must register here.
+        // Register all known cvars by pointer, keep quake naming exactly,
+        // all quake cvars must register here.
+        registerVar( &_application_name );
+        registerVar( &_engine_name );
+
+        registerVar( &_vid_fullscreen );
+        registerVar( &_vid_resizeable );
+        registerVar( &_vid_config_x );
+        registerVar( &_vid_config_y );
+        registerVar( &_vid_window_x );
+        registerVar( &_vid_window_y );
+        registerVar( &_vid_background_color );
+        registerVar( &_vid_doublebuffer );
+        registerVar( &_vid_frame_count );
+        registerVar( &_vid_vsync );
+
+        registerVar( &_sensitivity );
+
+        registerVar( &_vk_debug_output );
+        registerVar( &_vk_validation );
+        registerVar( &_vk_validation_extra );
+        registerVar( &_vk_api_dump );
+        registerVar( &_vk_raytracing );
+        registerVar( &_vk_verbose );
+
+        registerVar( &_scr_uifont );
     }
 
-    // Register a new cvar. If the name is already registered keep the existing
-    // var and warn (quake semantics). The default value string is the source
-    // of truth, the cached float value is parsed from it right away.
-    auto registerVar( std::string_view name, std::string_view defaultValue, uint32_t flags = 0 ) -> void {
-        const auto key = std::string{ name };
+    // Register a new cvar by a pointer to the manager member. If the name is
+    // already registered keep the existing var and warn (quake semantics).
+    // The value string is the source of truth, the cached float value is
+    // parsed from it right away.
+    auto registerVar( CVarSct* var ) -> void {
+        for ( const auto registered : _cvars ) {
+            if ( registered->_name == var->_name ) {
+                log::warning()( "cvar \"{}\" is already registered, keep the existing one", var->_name );
 
-        if ( _cvars.contains( key ) ) {
-            log::warning()( "cvar \"{}\" is already registered, keep the existing one", name );
-
-            return;
+                return;
+            }
         }
 
-        auto var = CVarSct{};
+        var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_REGISTERED );
+        var->_value = parseFloat( var->_string );
 
-        var._name = key;
-        var._string = std::string{ defaultValue };
-        var._defaultString = std::string{ defaultValue };
-        var._flags = flags | static_cast<uint32_t>( CVarFlags::CVAR_REGISTERED );
-        var._value = parseFloat( var._string );
-
-        _cvars.emplace( std::move( key ), std::move( var ) );
+        _cvars.push_front( var );
     }
 
     [[nodiscard]]
     auto exists( std::string_view name ) -> bool {
-        //
-        return _cvars.contains( std::string{ name } );
+        for ( const auto var : _cvars ) {
+            if ( var->_name == name ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Set a new value through the string: the string is the source of truth,
     // the cached float is recomputed from it and CVAR_CHANGED is set.
     auto setString( std::string_view name, std::string_view value ) -> void {
-        const auto it = _cvars.find( std::string{ name } );
+        for ( const auto var : _cvars ) {
+            if ( var->_name != name ) {
+                continue;
+            }
 
-        if ( it == _cvars.end() ) {
-            log::warning()( "no such cvar \"{}\", can not set", name );
+            if ( ( var->_flags & static_cast<uint32_t>( CVarFlags::CVAR_ROM ) ) != 0U ) {
+                log::warning()( "cvar \"{}\" is read only, can not set", name );
+
+                return;
+            }
+
+            var->_string = std::string{ value };
+            var->_value = parseFloat( var->_string );
+            var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_CHANGED );
 
             return;
         }
 
-        auto& var = it->second;
-
-        if ( ( var._flags & static_cast<uint32_t>( CVarFlags::CVAR_ROM ) ) != 0U ) {
-            log::warning()( "cvar \"{}\" is read only, can not set", name );
-
-            return;
-        }
-
-        var._string = std::string{ value };
-        var._value = parseFloat( var._string );
-        var._flags |= static_cast<uint32_t>( CVarFlags::CVAR_CHANGED );
+        log::warning()( "no such cvar \"{}\", can not set", name );
     }
 
-    // Get only cached value.
-    [[nodiscard]]
-    auto value( std::string_view name ) -> float {
-        const auto it = _cvars.find( std::string{ name } );
+    // Print the runtime value of a named cvar (config line without arguments).
+    auto describe( std::string_view name ) -> void {
+        for ( const auto var : _cvars ) {
+            if ( var->_name == name ) {
+                log::info()( "\"{}\" is: {}", name, var->_string );
 
-        if ( it == _cvars.end() ) {
-            log::warning()( "no such cvar \"{}\", default value used", name );
-
-            return 0.0f;
+                return;
+            }
         }
 
-        return it->second._value;
-    }
-
-    // Get integer parsed from the value string.
-    [[nodiscard]]
-    auto integer( std::string_view name ) -> int {
-        const auto it = _cvars.find( std::string{ name } );
-
-        if ( it == _cvars.end() ) {
-            log::warning()( "no such cvar \"{}\", default value used", name );
-
-            return 0;
-        }
-
-        const auto& raw = it->second._string;
-
-        auto out = int{};
-
-        const auto [ptr, ec] = std::from_chars( raw.data(), raw.data() + raw.size(), out );
-
-        if ( ( ec != std::errc{} ) || ( ptr != raw.data() + raw.size() ) ) {
-            log::warning()( "cvar \"{}\" value \"{}\" can not be converted to integer, default value used", name, raw );
-
-            return 0;
-        }
-
-        return out;
-    }
-
-    // Get boolean parsed from the value string.
-    [[nodiscard]]
-    auto boolean( std::string_view name ) -> bool {
-        const auto it = _cvars.find( std::string{ name } );
-
-        if ( it == _cvars.end() ) {
-            log::warning()( "no such cvar \"{}\", default value used", name );
-
-            return false;
-        }
-
-        const auto& raw = it->second._string;
-
-        if ( ( raw == "1" ) || ( raw == "true" ) ) {
-            return true;
-        }
-
-        if ( ( raw == "0" ) || ( raw == "false" ) ) {
-            return false;
-        }
-
-        log::warning()( "cvar \"{}\" value \"{}\" can not be converted to boolean, default value used", name, raw );
-
-        return false;
-    }
-
-    // Get a copy of the value string.
-    [[nodiscard]]
-    auto string( std::string_view name ) -> std::string {
-        const auto it = _cvars.find( std::string{ name } );
-
-        if ( it == _cvars.end() ) {
-            log::warning()( "no such cvar \"{}\", default value used", name );
-
-            return {};
-        }
-
-        return it->second._string;
-    }
-
-    // Get more data but not cached.
-    [[nodiscard]]
-    auto varData( std::string_view name ) -> std::optional<CVarSct> {
-        const auto it = _cvars.find( std::string{ name } );
-
-        if ( it == _cvars.end() ) {
-            log::warning()( "no such cvar \"{}\", no data returned", name );
-
-            return std::nullopt;
-        }
-
-        return it->second;
+        log::warning()( "no such cvar \"{}\", can not describe", name );
     }
 
     auto replaceCallback( std::string_view name, CVarCallbackType cb ) -> void {
@@ -217,7 +204,7 @@ private:
     }
 
 public:
-    // Application wide cvars list.
+    // Application wide cvars.
     CVarSct _application_name{ "_application_name", "kuake", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
     CVarSct _engine_name{ "_engine_name", "kuake", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
 
@@ -233,8 +220,21 @@ public:
     CVarSct _vid_frame_count{ "vid_frame_count", "3", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
     CVarSct _vid_vsync{ "vid_vsync", "1", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
 
+    CVarSct _sensitivity{ "sensitivity", "0.005", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+
+    CVarSct _vk_debug_output{ "vk_debug_output", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vk_validation{ "vk_validation", "1", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vk_validation_extra{ "vk_validation_extra", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vk_api_dump{ "vk_api_dump", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vk_raytracing{ "vk_raytracing", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vk_verbose{ "vk_verbose", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+
+    CVarSct _scr_uifont{ "scr_uifont", "Consolas-1024-512-32-64-alpha.tga",
+                         static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+
 private:
-    std::forward_list<CVarSct> _cvars{};
+    // Registered cvars list, pointers to the public members above.
+    std::forward_list<CVarSct*> _cvars{};
 };
 
 }  // namespace tire
