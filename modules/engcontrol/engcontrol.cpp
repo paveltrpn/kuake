@@ -1,11 +1,13 @@
 module;
 
+#include <cstddef>
 #include <print>
 #include <atomic>
 #include <mutex>
 #include <format>
 #include <filesystem>
 #include <memory>
+#include <string_view>
 
 export module engcontrol : engcontrol;
 
@@ -76,6 +78,33 @@ export struct EngControl final {
         ptr->dispath();
     }
 
+    static auto insertText( std::string_view text ) -> void {
+        //
+    }
+
+    static auto appendText( std::string_view text ) -> void {
+        //
+    }
+
+    static auto executeText( std::string_view text ) -> void {
+        //
+    }
+
+    static auto insertText( const std::string& text ) -> void {
+        //
+        insertText( text );
+    }
+
+    static auto appendText( const std::string& text ) -> void {
+        //
+        appendText( text );
+    }
+
+    static auto executeText( const std::string& text ) -> void {
+        //
+        executeText( text );
+    }
+
     // TODO: make static, work trough instance().
     [[nodiscard]]
     auto basePath() const -> std::filesystem::path {
@@ -84,13 +113,22 @@ export struct EngControl final {
     }
 
 private:
-    explicit EngControl()
+    explicit EngControl( std::optional<std::string> cfgPath = std::nullopt )
         : _basePath{ std::filesystem::canonical( "/proc/self/exe" ).parent_path().parent_path() } {
         //
 
-        // Initialize eplicetely, and consistent with other manager like classes.
+        // Initialize consistent with other manager like classes.
         _cvarm = std::make_unique<CVarManager>();
         _cmdm = std::make_unique<CmdManager>();
+
+        if ( cfgPath.has_value() ) {
+            // TODO: load a already readed cfg file into string,
+            // parse and execute.
+            //
+            // return
+        }
+
+        // If no cfg file provided create one based on already rgistered cvars and commans.
     }
 
     ~EngControl() = default;
