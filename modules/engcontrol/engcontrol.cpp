@@ -36,14 +36,20 @@ export struct EngControl final {
     }
 
     [[nodiscard]]
-    static auto instance() -> EngControl& {
+    static auto ptr() -> EngControl* {
         const auto ptr = _instance.load();
 
         if ( !ptr ) {
             throw std::runtime_error(
-                "EngControl singleton must be initialized via init() before calling getInstance()." );
+                "EngControl singleton must be initialized via init() before retrieving a instance." );
         }
-        return *ptr;
+
+        return ptr;
+    }
+
+    [[nodiscard]]
+    static auto instance() -> EngControl& {
+        return *EngControl::ptr();
     }
 
     [[nodiscard]]
@@ -55,6 +61,19 @@ export struct EngControl final {
     [[nodiscard]]
     static auto cmd() -> CmdManager* {
         return EngControl::instance()._cmdm.get();
+    }
+
+    static auto parseAndDispath() -> void {
+        //
+        auto ptr = EngControl::ptr();
+
+        // No incoming commands.
+        if ( ptr->_cbuf.empty() ) {
+            return;
+        }
+
+        ptr->parse();
+        ptr->dispath();
     }
 
     // TODO: make static, work trough instance().
@@ -76,6 +95,18 @@ private:
 
     ~EngControl() = default;
 
+    // Parse command buffer. There can be a whole freshly loaded
+    // config file or single command from console.
+    auto parse() -> void {
+        //
+    }
+
+    // Dispath exection to manager - change a particular cvar (and maybe do callback)
+    // or execute a command.
+    auto dispath() -> void {
+        //
+    }
+
 private:
     inline static std::atomic<EngControl*> _instance{ nullptr };
     inline static std::once_flag _initFlag;
@@ -83,6 +114,8 @@ private:
 
 private:
     std::filesystem::path _basePath{};
+
+    std::vector<char> _cbuf{};
 
     std::unique_ptr<CVarManager> _cvarm{};
     std::unique_ptr<CmdManager> _cmdm{};

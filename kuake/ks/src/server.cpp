@@ -39,6 +39,12 @@ export struct KuakeServer final : tire::Servant {
         // TODO: maybe initial suspend never?
         session.start();
 
+        // TODO: working cycle of server.
+        // while ( 1 ) {
+        //     // Do server stuff
+        //     tire::EngControl::parseAndDispath();
+        // }
+
         std::unique_lock lock{ completion._mutex };
         completion._condition.wait( lock, [&completion]() -> bool {
             //
