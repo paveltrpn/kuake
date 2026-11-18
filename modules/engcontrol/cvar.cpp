@@ -216,8 +216,8 @@ private:
         return out;
     }
 
-    // cvar list.
 public:
+    // Application wide cvars list.
     CVarSct _application_name{ "_application_name", "kuake", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
     CVarSct _engine_name{ "_engine_name", "kuake", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
 
