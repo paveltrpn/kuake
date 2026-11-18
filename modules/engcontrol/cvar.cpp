@@ -193,6 +193,10 @@ struct CVarManager {
         }
     }
 
+    auto setCallback( std::string_view varName, CVarCallbackType cb ) -> void {
+        // TODO
+    }
+
 private:
     static auto parseFloat( const std::string& raw ) -> float {
         auto out = float{};
