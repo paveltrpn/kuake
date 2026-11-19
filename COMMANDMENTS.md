@@ -84,6 +84,8 @@ Follow it and all will be ok.
   
 - Use most verbose switch statement syntax, all case branches must brace enclosed and content either brak or return.  
   
+- Comment line always starts with uppercase character and have trailing dot.  
+  
 ### Project specific
 - I place a quake 1 engine related facts and descriptions in `spec` directory, you can watch it when you struggle at implementation.
   

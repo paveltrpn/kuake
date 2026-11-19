@@ -7,6 +7,7 @@ module;
 #include <iterator>
 #include <memory>
 #include <print>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -14,7 +15,44 @@ export module engcontrol : cmd;
 
 namespace tire {
 
-using CmdCallbackType = std::function<void()>;
+// View over the tokenized command line. Valid only during the callback
+// invocation, dispatch is synchronous while EngControl's token storage is
+// alive, so callbacks must not store the span, copy tokens into std::string
+// if retention is needed. Kept as an aggregate, all five special members are
+// implicitly defaulted.
+export struct CmdArgs {
+    [[nodiscard]]
+    auto argc() const -> size_t {
+        //
+        return _argc;
+    }
+
+    // Returns an empty string_view for an out of range index, parity with
+    // EngControl::argv.
+    [[nodiscard]]
+    auto argv( size_t index ) const -> std::string_view {
+        if ( index >= _argv.size() ) {
+            return {};
+        }
+
+        return _argv[index];
+    }
+
+    [[nodiscard]]
+    auto args() const -> std::string_view {
+        //
+        return _args;
+    }
+
+    size_t _argc{};
+
+    // View into EngControl's token vector.
+    std::span<const std::string> _argv{};
+
+    std::string_view _args{};
+};
+
+export using CmdCallbackType = std::function<void( const CmdArgs& )>;
 
 export enum class CmdSource {
     CLIENT,   // came in over a net connection as a clc_stringcmd

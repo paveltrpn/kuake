@@ -176,23 +176,23 @@ private:
         // Built-in commands, registered through the facade.
         addCommandImpl(
             "wait",
-            [this]() -> void {
+            [this]( const CmdArgs& args ) -> void {
                 //
-                // _wait = true;
+                _wait = true;
             },
             CmdSource::COMMAND );
 
         addCommandImpl(
             "echo",
-            [this]() -> void {
+            []( const CmdArgs& args ) -> void {
                 auto message = std::string{};
 
-                for ( size_t i = 1; i < _argv.size(); ++i ) {
+                for ( size_t i = 1; i < args._argv.size(); ++i ) {
                     if ( i > 1 ) {
                         message.append( " " );
                     }
 
-                    message.append( _argv[i] );
+                    message.append( args._argv[i] );
                 }
 
                 // NOTE: info
@@ -428,7 +428,9 @@ private:
             }
         }
 
-        return ParsedToken{ ._token = data.substr( start, pos - start ), ._rest = data.substr( pos ) };
+        return ParsedToken{ //
+                            ._token = data.substr( start, pos - start ),
+                            ._rest = data.substr( pos ) };
     }
 
     // quake Cmd_ExecuteString parity: tokenize and dispatch one complete
@@ -438,12 +440,18 @@ private:
 
         tokenizeString( text );
 
-        // execute the command line
+        // Execute the command line.
         if ( _argv.empty() ) {
             return true;  // no tokens
         }
 
-        // check functions
+        // At this point command string already tokenized and command args are valid.
+        const auto cmdArgs = CmdArgs{ //
+                                      ._argc = _argv.size(),
+                                      ._argv = std::span{ _argv },
+                                      ._args = _args };
+
+        // Check functions.
         for ( const auto& command : _cmdm->commands() ) {
             if ( !iequals( _argv[0], command->_name ) ) {
                 continue;
@@ -465,7 +473,8 @@ private:
             }
 
             if ( command->_function ) {
-                command->_function();
+                // NOTE: Command callback call here!
+                command->_function( cmdArgs );
             } else {
                 // NOTE: warning
                 std::println( "command \"{}\" has no function bound", _argv[0] );
@@ -494,7 +503,7 @@ private:
         return true;
     }
 
-    // quake Cvar_Command parity: handles variable inspection and changing
+    // Cvar_Command, handles variable inspection and changing
     // from the console.
     auto cvarCommand() -> bool {
         const auto var = _cvarm->findVar( _argv[0] );
