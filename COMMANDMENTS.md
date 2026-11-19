@@ -103,7 +103,7 @@ float    = 32 bit single precision real (floating point)
   
 - When you need to rename a quake POD structure (that holds only data) into project nameing style you name it in same manner as for other structs (CamelCase) and add a `Sct` suffix at very end of the name - `cvar_s` or `cvar_t` -> `struct CVarSct {...}`.
 
-- Enum naming is `cvarflags_t` -> `enum class CVarFlags {...}`
+- Enum naming is `cvarflags_t` -> `enum CVarFlags {...}`; bit field flag enums are unscoped with a fixed underlying type, other enums stay `enum class`
 
 - For type alias use this rule `cvarcallback_t` -> `using CVarCallbackType = ...`
 

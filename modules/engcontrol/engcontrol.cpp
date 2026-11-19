@@ -22,6 +22,8 @@ import : cmd;
 
 namespace tire {
 
+constexpr auto kMaxArgs{ 80 };
+
 // ======================================================================================
 // ==================== EngControl ======================================================
 // ======================================================================================
@@ -143,9 +145,15 @@ private:
 
     ~EngControl() = default;
 
-    auto insertBuffer( std::string_view text ) -> void { _cbuf.insert( _cbuf.begin(), text.begin(), text.end() ); }
+    auto insertBuffer( std::string_view text ) -> void {
+        //
+        _cbuf.insert( _cbuf.begin(), text.begin(), text.end() );
+    }
 
-    auto appendBuffer( std::string_view text ) -> void { _cbuf.insert( _cbuf.end(), text.begin(), text.end() ); }
+    auto appendBuffer( std::string_view text ) -> void {
+        //
+        _cbuf.insert( _cbuf.end(), text.begin(), text.end() );
+    }
 
     // Parse command buffer. There can be a whole freshly loaded
     // config file or single command from console.

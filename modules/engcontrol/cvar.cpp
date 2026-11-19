@@ -17,7 +17,7 @@ import log;
 
 namespace tire {
 
-enum class CVarFlags {
+enum CVarFlags : uint32_t {
     CVAR_NONE = 0,
     CVAR_ARCHIVE = ( 1U << 0 ),     // if set, causes it to be saved to config
     CVAR_NOTIFY = ( 1U << 1 ),      // changes will be broadcasted to all players (q1)
@@ -126,7 +126,7 @@ struct CVarManager {
             }
         }
 
-        var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_REGISTERED );
+        var->_flags |= CVarFlags::CVAR_REGISTERED;
         var->_value = parseFloat( var->_string );
 
         _cvars.push_front( var );
@@ -147,7 +147,7 @@ struct CVarManager {
 
         var->_name = varName;
         var->_string = value;
-        var->_flags = static_cast<uint32_t>( CVarFlags::CVAR_USERDEFINED );
+        var->_flags = CVarFlags::CVAR_USERDEFINED;
 
         const auto raw = var.get();
 
@@ -161,9 +161,9 @@ struct CVarManager {
         var->_callback = std::move( cb );
 
         if ( var->_callback ) {
-            var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_CALLBACK );
+            var->_flags |= CVarFlags::CVAR_CALLBACK;
         } else {
-            var->_flags &= ~static_cast<uint32_t>( CVarFlags::CVAR_CALLBACK );
+            var->_flags &= ~CVarFlags::CVAR_CALLBACK;
         }
     }
 
@@ -203,14 +203,13 @@ struct CVarManager {
     // but are otherwise identical to the "non-Quick" versions.
     // the cvar MUST be registered.
     auto setQuick( CVarSct* var, std::string_view value ) -> void {
-        if ( ( var->_flags & ( static_cast<uint32_t>( CVarFlags::CVAR_ROM ) |
-                               static_cast<uint32_t>( CVarFlags::CVAR_LOCKED ) ) ) != 0U ) {
+        if ( ( var->_flags & ( CVarFlags::CVAR_ROM | CVarFlags::CVAR_LOCKED ) ) != 0U ) {
             log::warning()( "cvar \"{}\" is read only, can not set", var->_name );
 
             return;
         }
 
-        if ( ( var->_flags & static_cast<uint32_t>( CVarFlags::CVAR_REGISTERED ) ) == 0U ) {
+        if ( ( var->_flags & CVarFlags::CVAR_REGISTERED ) == 0U ) {
             log::warning()( "cvar \"{}\" is not registered, can not set", var->_name );
 
             return;
@@ -221,7 +220,7 @@ struct CVarManager {
         }
 
         var->_string = value;
-        var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_CHANGED );
+        var->_flags |= CVarFlags::CVAR_CHANGED;
         var->_value = parseFloat( var->_string );
 
         if ( var->_defaultString.empty() ) {
@@ -284,7 +283,7 @@ struct CVarManager {
             return;
         }
 
-        var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_LOCKED );
+        var->_flags |= CVarFlags::CVAR_LOCKED;
     }
 
     auto unlockVar( std::string_view varName ) -> void {
@@ -294,12 +293,12 @@ struct CVarManager {
             return;
         }
 
-        var->_flags &= ~static_cast<uint32_t>( CVarFlags::CVAR_LOCKED );
+        var->_flags &= ~CVarFlags::CVAR_LOCKED;
     }
 
     auto unlockAll() -> void {
         for ( const auto var : _cvars ) {
-            var->_flags &= ~static_cast<uint32_t>( CVarFlags::CVAR_LOCKED );
+            var->_flags &= ~CVarFlags::CVAR_LOCKED;
         }
     }
 
@@ -358,32 +357,32 @@ private:
 
 public:
     // Application wide cvars.
-    CVarSct _application_name{ "_application_name", "kuake", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _engine_name{ "_engine_name", "kuake", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _application_name{ "_application_name", "kuake", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _engine_name{ "_engine_name", "kuake", CVarFlags::CVAR_ARCHIVE };
 
-    CVarSct _vid_fullscreen{ "vid_fullscreen", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vid_resizeable{ "vid_resizeable", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vid_config_x{ "vid_config_x", "1200", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vid_config_y{ "vid_config_y", "800", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vid_window_x{ "vid_window_x", "300", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vid_window_y{ "vid_window_y", "300", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vid_fullscreen{ "vid_fullscreen", "0", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vid_resizeable{ "vid_resizeable", "0", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vid_config_x{ "vid_config_x", "1200", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vid_config_y{ "vid_config_y", "800", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vid_window_x{ "vid_window_x", "300", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vid_window_y{ "vid_window_y", "300", CVarFlags::CVAR_ARCHIVE };
     CVarSct _vid_background_color{ "vid_background_color", "#0c0c1c",
-                                   static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vid_doublebuffer{ "vid_doublebuffer", "1", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vid_frame_count{ "vid_frame_count", "3", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vid_vsync{ "vid_vsync", "1", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+                                   CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vid_doublebuffer{ "vid_doublebuffer", "1", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vid_frame_count{ "vid_frame_count", "3", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vid_vsync{ "vid_vsync", "1", CVarFlags::CVAR_ARCHIVE };
 
-    CVarSct _sensitivity{ "sensitivity", "0.005", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _sensitivity{ "sensitivity", "0.005", CVarFlags::CVAR_ARCHIVE };
 
-    CVarSct _vk_debug_output{ "vk_debug_output", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vk_validation{ "vk_validation", "1", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vk_validation_extra{ "vk_validation_extra", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vk_api_dump{ "vk_api_dump", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vk_raytracing{ "vk_raytracing", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
-    CVarSct _vk_verbose{ "vk_verbose", "0", static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+    CVarSct _vk_debug_output{ "vk_debug_output", "0", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vk_validation{ "vk_validation", "1", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vk_validation_extra{ "vk_validation_extra", "0", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vk_api_dump{ "vk_api_dump", "0", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vk_raytracing{ "vk_raytracing", "0", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vk_verbose{ "vk_verbose", "0", CVarFlags::CVAR_ARCHIVE };
 
     CVarSct _scr_uifont{ "scr_uifont", "Consolas-1024-512-32-64-alpha.tga",
-                         static_cast<uint32_t>( CVarFlags::CVAR_ARCHIVE ) };
+                         CVarFlags::CVAR_ARCHIVE };
 
 private:
     // Registered cvars list, pointers to the builtins and allocated.

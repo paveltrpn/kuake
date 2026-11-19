@@ -16,10 +16,10 @@ namespace tire {
 using CmdCallbackType = std::function<void( Servant* )>;
 
 enum class CmdSource {
-    src_client,  // came in over a net connection as a clc_stringcmd
+    SRC_CLIENT,  // came in over a net connection as a clc_stringcmd
     // host_client will be valid during this state.
-    src_command,  // from the command buffer
-    src_server    // from a svc_stufftext
+    SRC_COMMAND,  // from the command buffer
+    SRC_SERVER    // from a svc_stufftext
 };
 
 struct CmdFunctionSct {
@@ -39,7 +39,7 @@ struct CmdFunctionSct {
 struct CmdManager {
     // Register a new command. If the name is already registered keep the
     // first one and warn.
-    auto addCommand( std::string_view name, CmdCallbackType cb, CmdSource source = CmdSource::src_command ) -> void {
+    auto addCommand( std::string_view name, CmdCallbackType cb, CmdSource source = CmdSource::SRC_COMMAND ) -> void {
         const auto key = std::string{ name };
 
         for ( const auto& command : _commands ) {
