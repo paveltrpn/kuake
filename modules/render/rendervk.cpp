@@ -19,7 +19,15 @@ namespace tire {
 // ============================================================================
 
 export struct Render final {
-    explicit Render();
+    explicit Render() {
+        try {
+            _ui = std::make_shared<UiVK>();
+            _testBox = std::make_shared<TestBox>();
+            _testBox->setPosition( 0.0f, 0.0f, -2.5f );
+        } catch ( const std::runtime_error& e ) {
+            log::fatal()( "Exception thrown while creating render:\n{}", e.what() );
+        }
+    }
 
     Render( const Render& other ) = delete;
     Render( Render&& other ) = delete;
@@ -36,14 +44,15 @@ export struct Render final {
     auto frame() -> void;
     auto postLoop() -> void;
 
-    auto attachScene( std::shared_ptr<Scene> scene ) -> void;
+    auto attachScene( std::shared_ptr<Scene> scene ) -> void {
+        if ( _scene.get() ) {
+            log::fatal()( "Can not attach scene twice!" );
+        }
 
-    [[nodiscard]]
-    auto holdMouse() const -> bool;
+        _scene = std::move( scene );
+    }
 
 private:
-    bool _run{};
-
     uint32_t _currentFrame{ 0 };
 
     // Scene.
@@ -57,31 +66,5 @@ private:
 
     Timer _timer{};
 };
-
-Render::Render() {
-    try {
-        _ui = std::make_shared<UiVK>();
-
-        _testBox = std::make_shared<TestBox>();
-        _testBox->setPosition( 0.0f, 0.0f, -2.5f );
-
-        _run = true;
-    } catch ( const std::runtime_error& e ) {
-        log::fatal()( "Exception thrown while creating render:\n{}", e.what() );
-    }
-}
-
-auto Render::isRun() -> bool {
-    //
-    return _run;
-}
-
-auto Render::attachScene( std::shared_ptr<Scene> scene ) -> void {
-    if ( _scene.get() ) {
-        log::fatal()( "Can not attach scene twice!" );
-    }
-
-    _scene = std::move( scene );
-}
 
 }  // namespace tire

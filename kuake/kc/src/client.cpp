@@ -361,12 +361,6 @@ private:
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};
 
-    // window properties
-    int _posx{};
-    int _posy{};
-    int _width{ 1024 };
-    int _height{ 1024 };
-
     std::unique_ptr<tire::Input> _input{};
     std::unique_ptr<tire::Render> _render{};
 
