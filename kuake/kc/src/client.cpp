@@ -13,6 +13,7 @@ module;
 #include <string>
 #include <string_view>
 #include <vector>
+#include <functional>
 
 #include <signal.h>
 #include <uv.h>
@@ -66,6 +67,11 @@ export struct KuakeClient final : tire::Servant {
 
         // Initialize EngControl singleton.
         tire::EngControl::init();
+
+        tire::EngControl::addCommand( "quit", [this]() -> void {
+            //
+            _isRun = false;
+        } );
 
         // Default id directory can only be resolved after EngControl init.
         kDefaultIdPath = tire::EngControl::basePath() / "id1";
@@ -133,16 +139,14 @@ export struct KuakeClient final : tire::Servant {
         glfwSetWindowUserPointer( _window, this );
 
         glfwSetKeyCallback( _window, []( GLFWwindow* window, int key, int scancode, int action, int mods ) -> void {
-            const auto client = static_cast<KuakeClient*>( glfwGetWindowUserPointer( window ) );
-
             if ( action == GLFW_PRESS ) {
                 switch ( key ) {
                     case GLFW_KEY_ESCAPE: {
-                        client->_isRun = false;
+                        tire::EngControl::executeString( "quit", tire::CmdSource::COMMAND );
                         break;
                     }
                     case GLFW_KEY_E: {
-                        tire::EngControl::executeString( "echo hello", tire::CmdSource::CLIENT );
+                        tire::EngControl::executeString( "echo hello", tire::CmdSource::COMMAND );
                         break;
                     }
                     default: {
