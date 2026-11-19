@@ -42,7 +42,7 @@ export struct KuakeServer final : tire::Servant {
         // TODO: working cycle of server.
         // while ( 1 ) {
         //     // Do server stuff
-        //     tire::EngControl::parseAndDispath();
+        //     tire::EngControl::execute();
         // }
 
         std::unique_lock lock{ completion._mutex };

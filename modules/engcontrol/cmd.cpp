@@ -1,29 +1,46 @@
 module;
 
 #include <algorithm>
-#include <iterator>
-#include <string>
-#include <string_view>
+#include <cctype>
 #include <forward_list>
 #include <functional>
+#include <iterator>
 #include <memory>
+#include <string>
+#include <string_view>
 
 export module engcontrol : cmd;
 
 import log;
 
-import : servant;
-
 namespace tire {
 
-using CmdCallbackType = std::function<void( Servant* )>;
+using CmdCallbackType = std::function<void()>;
 
 enum class CmdSource {
-    SRC_CLIENT,  // came in over a net connection as a clc_stringcmd
-    // host_client will be valid during this state.
-    SRC_COMMAND,  // from the command buffer
-    SRC_SERVER    // from a svc_stufftext
+    CLIENT,   // came in over a net connection as a clc_stringcmd
+              // host_client will be valid during this state.
+    COMMAND,  // from the command buffer
+    SERVER    // from a svc_stufftext
 };
+
+// ASCII case-insensitive comparison, quake q_strcasecmp parity.
+auto iequals( std::string_view lhs, std::string_view rhs ) -> bool {
+    if ( lhs.size() != rhs.size() ) {
+        return false;
+    }
+
+    for ( size_t i = 0; i < lhs.size(); ++i ) {
+        const auto a = std::tolower( static_cast<unsigned char>( lhs[i] ) );
+        const auto b = std::tolower( static_cast<unsigned char>( rhs[i] ) );
+
+        if ( a != b ) {
+            return false;
+        }
+    }
+
+    return true;
+}
 
 struct CmdFunctionSct {
     // struct cmd_function_s* next; // not used in this design
@@ -41,8 +58,8 @@ struct CmdFunctionSct {
 
 struct CmdManager {
     // Register a new command. If the name is already registered keep the
-    // first one and warn.
-    auto addCommand( std::string_view name, CmdCallbackType cb, CmdSource source = CmdSource::SRC_COMMAND )
+    // first one and warn. Entries are inserted in alphabetical order.
+    auto addCommand( std::string_view name, CmdCallbackType cb, CmdSource source = CmdSource::COMMAND )
         -> CmdFunctionSct* {
         const auto key = std::string{ name };
 
@@ -54,29 +71,39 @@ struct CmdManager {
             }
         }
 
-        auto function = CmdFunctionSct{
-            ._name = key,
-            ._function = std::move( cb ),
-            ._srctype = source,
-            ._dynamic = false,
-            ._qcinterceptable = false,
-        };
+        // insert each entry in alphabetical order
+        auto prev = _commands.before_begin();
 
-        _commands.push_front( std::make_unique<CmdFunctionSct>( std::move( function ) ) );
+        for ( auto it = _commands.begin(); it != _commands.end(); ++it ) {
+            if ( ( *it )->_name < key ) {
+                prev = it;
+            } else {
+                break;
+            }
+        }
 
-        return _commands.front().get();
+        const auto inserted = _commands.insert_after(
+            prev, std::make_unique<CmdFunctionSct>( CmdFunctionSct{
+                      ._name = key,
+                      ._function = std::move( cb ),
+                      ._srctype = source,
+                      ._dynamic = false,
+                      ._qcinterceptable = false,
+                  } ) );
+
+        return inserted->get();
     }
 
     auto addCommandClient( std::string_view name, CmdCallbackType cb ) -> CmdFunctionSct* {
-        return addCommand( name, std::move( cb ), CmdSource::SRC_CLIENT );
+        return addCommand( name, std::move( cb ), CmdSource::CLIENT );
     }
 
     auto addCommandServer( std::string_view name, CmdCallbackType cb ) -> CmdFunctionSct* {
-        return addCommand( name, std::move( cb ), CmdSource::SRC_SERVER );
+        return addCommand( name, std::move( cb ), CmdSource::SERVER );
     }
 
     auto addCommandConsole( std::string_view name, CmdCallbackType cb ) -> CmdFunctionSct* {
-        return addCommand( name, std::move( cb ), CmdSource::SRC_COMMAND );
+        return addCommand( name, std::move( cb ), CmdSource::COMMAND );
     }
 
     auto removeCommand( std::string_view name ) -> bool {
@@ -102,7 +129,7 @@ struct CmdManager {
     auto findCommand( std::string_view name ) -> CmdFunctionSct* {
         const auto it = std::find_if( _commands.begin(), _commands.end(), [name]( const auto& command ) -> bool {
             //
-            return command->_name == name;
+            return iequals( name, command->_name );
         } );
 
         if ( it == _commands.end() ) {
@@ -117,9 +144,11 @@ struct CmdManager {
         return findCommand( name ) != nullptr;
     }
 
-    // Callback invocation part is ignored in this implementation.
-    auto execute( std::string_view name ) -> void {
+    // Read-only access to the command table, used by the dispatch scan.
+    [[nodiscard]]
+    auto commands() const -> const std::forward_list<std::unique_ptr<CmdFunctionSct>>& {
         //
+        return _commands;
     }
 
 private:

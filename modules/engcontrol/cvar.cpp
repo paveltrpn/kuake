@@ -12,27 +12,26 @@ module;
 
 export module engcontrol : cvar;
 
-import : servant;
 import log;
 
 namespace tire {
 
 enum CVarFlags : uint32_t {
-    CVAR_NONE = 0,
-    CVAR_ARCHIVE = ( 1U << 0 ),     // if set, causes it to be saved to config
-    CVAR_NOTIFY = ( 1U << 1 ),      // changes will be broadcasted to all players (q1)
-    CVAR_SERVERINFO = ( 1U << 2 ),  // added to serverinfo will be sent to clients (q1/net_dgrm.c and qwsv)
-    CVAR_USERINFO = ( 1U << 3 ),    // added to userinfo, will be sent to server (qwcl)
-    CVAR_CHANGED = ( 1U << 4 ),
-    CVAR_ROM = ( 1U << 6 ),
-    CVAR_LOCKED = ( 1U << 8 ),        // locked temporarily
-    CVAR_REGISTERED = ( 1U << 10 ),   // the var is added to the list of variables
-    CVAR_CALLBACK = ( 1U << 16 ),     // var has a callback
-    CVAR_USERDEFINED = ( 1U << 17 ),  // cvar was created by the user/mod, and needs to be saved a bit differently.
-    CVAR_AUTOCVAR = ( 1U << 18 ),     // cvar changes need to feed back to qc global changes.
+    NONE = 0,
+    ARCHIVE = ( 1U << 0 ),     // if set, causes it to be saved to config
+    NOTIFY = ( 1U << 1 ),      // changes will be broadcasted to all players (q1)
+    SERVERINFO = ( 1U << 2 ),  // added to serverinfo will be sent to clients (q1/net_dgrm.c and qwsv)
+    USERINFO = ( 1U << 3 ),    // added to userinfo, will be sent to server (qwcl)
+    CHANGED = ( 1U << 4 ),
+    ROM = ( 1U << 6 ),
+    LOCKED = ( 1U << 8 ),        // locked temporarily
+    REGISTERED = ( 1U << 10 ),   // the var is added to the list of variables
+    CALLBACK = ( 1U << 16 ),     // var has a callback
+    USERDEFINED = ( 1U << 17 ),  // cvar was created by the user/mod, and needs to be saved a bit differently.
+    AUTOCVAR = ( 1U << 18 ),     // cvar changes need to feed back to qc global changes.
 };
 
-using CVarCallbackType = std::function<void( Servant* )>;
+using CVarCallbackType = std::function<void()>;
 
 struct CVarSct {
     // Get integer parsed from the value string.
@@ -84,9 +83,11 @@ struct CVarSct {
 // ======================================================================================
 
 struct CVarManager {
-    CVarManager() {
-        // Register all known cvars by pointer, keep quake naming exactly,
-        // all quake cvars must register here.
+    CVarManager() = default;
+
+    // Register all known cvars by pointer, keep quake naming exactly,
+    // all quake cvars must register here.
+    auto init() -> void {
         registerVariable( &_application_name );
         registerVariable( &_engine_name );
 
@@ -116,7 +117,7 @@ struct CVarManager {
     // Register a new cvar by a pointer to the manager member. If the name is
     // already registered keep the existing var and warn (quake semantics).
     // The value string is the source of truth, the cached float value is
-    // parsed from it right away.
+    // parsed from it right away. Entries are inserted in alphabetical order.
     auto registerVariable( CVarSct* var ) -> void {
         for ( const auto registered : _cvars ) {
             if ( registered->_name == var->_name ) {
@@ -126,28 +127,52 @@ struct CVarManager {
             }
         }
 
-        var->_flags |= CVarFlags::CVAR_REGISTERED;
-        var->_value = parseFloat( var->_string );
+        // insert each entry in alphabetical order
+        auto prev = _cvars.before_begin();
 
-        _cvars.push_front( var );
+        for ( auto it = _cvars.begin(); it != _cvars.end(); ++it ) {
+            if ( ( *it )->_name < var->_name ) {
+                prev = it;
+            } else {
+                break;
+            }
+        }
+
+        _cvars.insert_after( prev, var );
+
+        var->_flags |= CVarFlags::REGISTERED;
+
+        // copy the value off, because future sets will overwrite it
+        const auto value = var->_string;
+
+        var->_string.clear();
+
+        // set it through the function to be consistent
+        const auto setRom = ( var->_flags & CVarFlags::ROM ) != 0U;
+
+        var->_flags &= ~CVarFlags::ROM;
+
+        setQuick( var, value );
+
+        if ( setRom ) {
+            var->_flags |= CVarFlags::ROM;
+        }
     }
 
     // Creates and registers a user defined cvar, otherwise just returns it.
     // If the name is already registered the existing var is returned.
-    // The reference Cmd_Exists conflict check is omitted, CVarManager has
-    // no access to CmdManager.
     auto create( std::string_view varName, const char* value ) -> CVarSct* {
-        for ( const auto var : _cvars ) {
-            if ( var->_name == varName ) {
-                return var;
-            }
+        const auto existing = findVar( varName );
+
+        if ( existing != nullptr ) {
+            return existing;
         }
 
         auto var = std::make_unique<CVarSct>();
 
         var->_name = varName;
         var->_string = value;
-        var->_flags = CVarFlags::CVAR_USERDEFINED;
+        var->_flags = CVarFlags::USERDEFINED;
 
         const auto raw = var.get();
 
@@ -161,9 +186,9 @@ struct CVarManager {
         var->_callback = std::move( cb );
 
         if ( var->_callback ) {
-            var->_flags |= CVarFlags::CVAR_CALLBACK;
+            var->_flags |= CVarFlags::CALLBACK;
         } else {
-            var->_flags &= ~CVarFlags::CVAR_CALLBACK;
+            var->_flags &= ~CVarFlags::CALLBACK;
         }
     }
 
@@ -203,13 +228,13 @@ struct CVarManager {
     // but are otherwise identical to the "non-Quick" versions.
     // the cvar MUST be registered.
     auto setQuick( CVarSct* var, std::string_view value ) -> void {
-        if ( ( var->_flags & ( CVarFlags::CVAR_ROM | CVarFlags::CVAR_LOCKED ) ) != 0U ) {
+        if ( ( var->_flags & ( CVarFlags::ROM | CVarFlags::LOCKED ) ) != 0U ) {
             log::warning()( "cvar \"{}\" is read only, can not set", var->_name );
 
             return;
         }
 
-        if ( ( var->_flags & CVarFlags::CVAR_REGISTERED ) == 0U ) {
+        if ( ( var->_flags & CVarFlags::REGISTERED ) == 0U ) {
             log::warning()( "cvar \"{}\" is not registered, can not set", var->_name );
 
             return;
@@ -220,7 +245,7 @@ struct CVarManager {
         }
 
         var->_string = value;
-        var->_flags |= CVarFlags::CVAR_CHANGED;
+        var->_flags |= CVarFlags::CHANGED;
         var->_value = parseFloat( var->_string );
 
         if ( var->_defaultString.empty() ) {
@@ -228,7 +253,9 @@ struct CVarManager {
             var->_defaultString = var->_string;
         }
 
-        // TODO: deferred, callback invocation.
+        if ( var->_callback ) {
+            var->_callback();
+        }
     }
 
     auto setValueQuick( CVarSct* var, const float value ) -> void {
@@ -250,7 +277,7 @@ struct CVarManager {
     auto findVarAfter( std::string_view prevVarName, uint32_t withFlags ) -> CVarSct* {
         auto it = _cvars.begin();
 
-        if ( prevVarName[0] != '\0' ) {
+        if ( !prevVarName.empty() ) {
             it = std::find_if( _cvars.begin(), _cvars.end(), [prevVarName]( const auto var ) -> bool {
                 //
                 return var->_name == prevVarName;
@@ -276,6 +303,17 @@ struct CVarManager {
         return nullptr;
     }
 
+    [[nodiscard]]
+    auto variableString( std::string_view varName ) -> std::string_view {
+        const auto var = findVar( varName );
+
+        if ( var == nullptr ) {
+            return {};
+        }
+
+        return var->_string;
+    }
+
     auto lockVar( std::string_view varName ) -> void {
         const auto var = findVar( varName );
 
@@ -283,7 +321,7 @@ struct CVarManager {
             return;
         }
 
-        var->_flags |= CVarFlags::CVAR_LOCKED;
+        var->_flags |= CVarFlags::LOCKED;
     }
 
     auto unlockVar( std::string_view varName ) -> void {
@@ -293,12 +331,12 @@ struct CVarManager {
             return;
         }
 
-        var->_flags &= ~CVarFlags::CVAR_LOCKED;
+        var->_flags &= ~CVarFlags::LOCKED;
     }
 
     auto unlockAll() -> void {
         for ( const auto var : _cvars ) {
-            var->_flags &= ~CVarFlags::CVAR_LOCKED;
+            var->_flags &= ~CVarFlags::LOCKED;
         }
     }
 
@@ -310,19 +348,6 @@ struct CVarManager {
         } );
 
         return it != _cvars.end();
-    }
-
-    // Print the runtime value of a named cvar (config line without arguments).
-    auto describe( std::string_view name ) -> void {
-        for ( const auto var : _cvars ) {
-            if ( var->_name == name ) {
-                log::info()( "\"{}\" is: {}", name, var->_string );
-
-                return;
-            }
-        }
-
-        log::warning()( "no such cvar \"{}\", can not describe", name );
     }
 
 private:
@@ -357,32 +382,30 @@ private:
 
 public:
     // Application wide cvars.
-    CVarSct _application_name{ "_application_name", "kuake", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _engine_name{ "_engine_name", "kuake", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _application_name{ "_application_name", "kuake", CVarFlags::ARCHIVE };
+    CVarSct _engine_name{ "_engine_name", "kuake", CVarFlags::ARCHIVE };
 
-    CVarSct _vid_fullscreen{ "vid_fullscreen", "0", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vid_resizeable{ "vid_resizeable", "0", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vid_config_x{ "vid_config_x", "1200", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vid_config_y{ "vid_config_y", "800", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vid_window_x{ "vid_window_x", "300", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vid_window_y{ "vid_window_y", "300", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vid_background_color{ "vid_background_color", "#0c0c1c",
-                                   CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vid_doublebuffer{ "vid_doublebuffer", "1", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vid_frame_count{ "vid_frame_count", "3", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vid_vsync{ "vid_vsync", "1", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vid_fullscreen{ "vid_fullscreen", "0", CVarFlags::ARCHIVE };
+    CVarSct _vid_resizeable{ "vid_resizeable", "0", CVarFlags::ARCHIVE };
+    CVarSct _vid_config_x{ "vid_config_x", "1200", CVarFlags::ARCHIVE };
+    CVarSct _vid_config_y{ "vid_config_y", "800", CVarFlags::ARCHIVE };
+    CVarSct _vid_window_x{ "vid_window_x", "300", CVarFlags::ARCHIVE };
+    CVarSct _vid_window_y{ "vid_window_y", "300", CVarFlags::ARCHIVE };
+    CVarSct _vid_background_color{ "vid_background_color", "#0c0c1c", CVarFlags::ARCHIVE };
+    CVarSct _vid_doublebuffer{ "vid_doublebuffer", "1", CVarFlags::ARCHIVE };
+    CVarSct _vid_frame_count{ "vid_frame_count", "3", CVarFlags::ARCHIVE };
+    CVarSct _vid_vsync{ "vid_vsync", "1", CVarFlags::ARCHIVE };
 
-    CVarSct _sensitivity{ "sensitivity", "0.005", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _sensitivity{ "sensitivity", "0.005", CVarFlags::ARCHIVE };
 
-    CVarSct _vk_debug_output{ "vk_debug_output", "0", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vk_validation{ "vk_validation", "1", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vk_validation_extra{ "vk_validation_extra", "0", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vk_api_dump{ "vk_api_dump", "0", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vk_raytracing{ "vk_raytracing", "0", CVarFlags::CVAR_ARCHIVE };
-    CVarSct _vk_verbose{ "vk_verbose", "0", CVarFlags::CVAR_ARCHIVE };
+    CVarSct _vk_debug_output{ "vk_debug_output", "0", CVarFlags::ARCHIVE };
+    CVarSct _vk_validation{ "vk_validation", "1", CVarFlags::ARCHIVE };
+    CVarSct _vk_validation_extra{ "vk_validation_extra", "0", CVarFlags::ARCHIVE };
+    CVarSct _vk_api_dump{ "vk_api_dump", "0", CVarFlags::ARCHIVE };
+    CVarSct _vk_raytracing{ "vk_raytracing", "0", CVarFlags::ARCHIVE };
+    CVarSct _vk_verbose{ "vk_verbose", "0", CVarFlags::ARCHIVE };
 
-    CVarSct _scr_uifont{ "scr_uifont", "Consolas-1024-512-32-64-alpha.tga",
-                         CVarFlags::CVAR_ARCHIVE };
+    CVarSct _scr_uifont{ "scr_uifont", "Consolas-1024-512-32-64-alpha.tga", CVarFlags::ARCHIVE };
 
 private:
     // Registered cvars list, pointers to the builtins and allocated.

@@ -252,7 +252,7 @@ export struct KuakeClient final : tire::Servant {
 
             pumpServerLoop();
 
-            tire::EngControl::parseAndDispath();
+            tire::EngControl::execute();
 
             _render->frame();
         }
