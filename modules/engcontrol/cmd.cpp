@@ -41,7 +41,8 @@ struct CmdFunctionSct {
 struct CmdManager {
     // Register a new command. If the name is already registered keep the
     // first one and warn.
-    auto addCommand( std::string_view name, CmdCallbackType cb, CmdSource source = CmdSource::SRC_COMMAND ) -> CmdFunctionSct* {
+    auto addCommand( std::string_view name, CmdCallbackType cb, CmdSource source = CmdSource::SRC_COMMAND )
+        -> CmdFunctionSct* {
         const auto key = std::string{ name };
 
         for ( const auto& command : _commands ) {
@@ -52,15 +53,15 @@ struct CmdManager {
             }
         }
 
-        auto function = CmdFunctionSct{};
+        const auto function = CmdFunctionSct{
+            ._name = key,
+            ._function = std::move( cb ),
+            ._srctype = source,
+            ._dynamic = false,
+            ._qcinterceptable = false,
+        };
 
-        function._name = key;
-        function._function = std::move( cb );
-        function._srctype = source;
-        function._dynamic = false;
-        function._qcinterceptable = false;
-
-        _commands.push_front( std::move( function ) );
+        _commands.push_front( function );
 
         return &_commands.front();
     }
