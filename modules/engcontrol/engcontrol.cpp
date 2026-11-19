@@ -80,37 +80,53 @@ export struct EngControl final {
     }
 
     // Adds command text at the end of the buffer (quake Cbuf_AddText parity).
-    static auto addText( std::string_view text ) -> void { EngControl::ptr()->addTextImpl( text ); }
+    static auto addText( std::string_view text ) -> void {
+        //
+        EngControl::ptr()->addTextImpl( text );
+    }
 
     // Adds command text at the front of the buffer with a newline appended
     // (quake Cbuf_InsertText parity).
-    static auto insertText( std::string_view text ) -> void { EngControl::ptr()->insertTextImpl( text ); }
+    static auto insertText( std::string_view text ) -> void {
+        //
+        EngControl::ptr()->insertTextImpl( text );
+    }
 
     // Drains the command buffer line by line until it is empty or a wait
     // command was hit (quake Cbuf_Execute parity).
-    static auto execute() -> void { EngControl::ptr()->executeImpl(); }
+    static auto execute() -> void {
+        //
+        EngControl::ptr()->executeImpl();
+    }
 
     // Executes one complete command line with the given source.
     static auto executeString( std::string_view text, CmdSource source ) -> bool {
+        //
         return EngControl::ptr()->executeStringImpl( text, source );
     }
 
     // Blessed command registration path with the cvar name-conflict check.
     static auto addCommand( std::string_view name, CmdCallbackType cb, CmdSource source = CmdSource::COMMAND )
         -> CmdFunctionSct* {
+        //
         return EngControl::ptr()->addCommandImpl( name, std::move( cb ), source );
     }
 
     // Blessed cvar registration path with the command name-conflict check.
-    static auto registerVariable( CVarSct* var ) -> void { EngControl::ptr()->registerVariableImpl( var ); }
+    static auto registerVariable( CVarSct* var ) -> void {
+        //
+        EngControl::ptr()->registerVariableImpl( var );
+    }
 
     // Blessed user defined cvar creation path with the command name-conflict check.
     static auto create( std::string_view name, const char* value ) -> CVarSct* {
+        //
         return EngControl::ptr()->createImpl( name, value );
     }
 
     [[nodiscard]]
     static auto argc() -> size_t {
+        //
         return EngControl::ptr()->_argv.size();
     }
 
@@ -125,6 +141,7 @@ export struct EngControl final {
 
     [[nodiscard]]
     static auto args() -> std::string_view {
+        //
         return EngControl::ptr()->_args;
     }
 
@@ -150,32 +167,37 @@ export struct EngControl final {
 private:
     explicit EngControl( const std::string& cfgRelPath = "assets/config.cfg" )
         : _basePath{ std::filesystem::canonical( "/proc/self/exe" ).parent_path().parent_path() } {
-        //
-
         // Initialize consistent with other manager like classes.
         _cvarm = std::make_unique<CVarManager>();
         _cvarm->init();
+
         _cmdm = std::make_unique<CmdManager>();
 
         // Built-in commands, registered through the facade.
-        addCommandImpl( "wait", [this]() -> void {
-            //
-            _wait = true;
-        }, CmdSource::COMMAND );
+        addCommandImpl(
+            "wait",
+            [this]() -> void {
+                //
+                // _wait = true;
+            },
+            CmdSource::COMMAND );
 
-        addCommandImpl( "echo", [this]() -> void {
-            auto message = std::string{};
+        addCommandImpl(
+            "echo",
+            [this]() -> void {
+                auto message = std::string{};
 
-            for ( size_t i = 1; i < _argv.size(); ++i ) {
-                if ( i > 1 ) {
-                    message.append( " " );
+                for ( size_t i = 1; i < _argv.size(); ++i ) {
+                    if ( i > 1 ) {
+                        message.append( " " );
+                    }
+
+                    message.append( _argv[i] );
                 }
 
-                message.append( _argv[i] );
-            }
-
-            log::info()( "{}", message );
-        }, CmdSource::COMMAND );
+                log::info()( "{}", message );
+            },
+            CmdSource::COMMAND );
 
         const auto path = std::filesystem::path{ _basePath / cfgRelPath };
 
@@ -335,8 +357,8 @@ private:
             if ( ( pos + 1 < data.size() ) && ( data[pos] == '/' ) && ( data[pos + 1] == '*' ) ) {
                 pos += 2;
 
-                while ( ( pos < data.size() )
-                        && !( ( data[pos] == '*' ) && ( pos + 1 < data.size() ) && ( data[pos + 1] == '/' ) ) ) {
+                while ( ( pos < data.size() ) &&
+                        !( ( data[pos] == '*' ) && ( pos + 1 < data.size() ) && ( data[pos + 1] == '/' ) ) ) {
                     ++pos;
                 }
 

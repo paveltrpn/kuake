@@ -136,7 +136,18 @@ export struct KuakeClient final : tire::Servant {
             const auto client = static_cast<KuakeClient*>( glfwGetWindowUserPointer( window ) );
 
             if ( action == GLFW_PRESS ) {
-                client->_isRun = false;
+                switch ( key ) {
+                    case GLFW_KEY_ESCAPE: {
+                        client->_isRun = false;
+                        break;
+                    }
+                    case GLFW_KEY_E: {
+                        tire::EngControl::executeString( "echo hello", tire::CmdSource::CLIENT );
+                        break;
+                    }
+                    default: {
+                    }
+                }
             }
 
             // if ( action == GLFW_RELEASE ) {

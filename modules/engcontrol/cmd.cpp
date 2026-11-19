@@ -17,7 +17,7 @@ namespace tire {
 
 using CmdCallbackType = std::function<void()>;
 
-enum class CmdSource {
+export enum class CmdSource {
     CLIENT,   // came in over a net connection as a clc_stringcmd
               // host_client will be valid during this state.
     COMMAND,  // from the command buffer
@@ -82,14 +82,13 @@ struct CmdManager {
             }
         }
 
-        const auto inserted = _commands.insert_after(
-            prev, std::make_unique<CmdFunctionSct>( CmdFunctionSct{
-                      ._name = key,
-                      ._function = std::move( cb ),
-                      ._srctype = source,
-                      ._dynamic = false,
-                      ._qcinterceptable = false,
-                  } ) );
+        const auto inserted = _commands.insert_after( prev, std::make_unique<CmdFunctionSct>( CmdFunctionSct{
+                                                                ._name = key,
+                                                                ._function = std::move( cb ),
+                                                                ._srctype = source,
+                                                                ._dynamic = false,
+                                                                ._qcinterceptable = false,
+                                                            } ) );
 
         return inserted->get();
     }
