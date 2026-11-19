@@ -144,6 +144,10 @@ export struct KuakeClient final : tire::Servant {
 
     auto initWindowCallbacks() -> void {
         glfwSetKeyCallback( _window, []( GLFWwindow* window, int key, int scancode, int action, int mods ) -> void {
+            const auto client = static_cast<KuakeClient*>( glfwGetWindowUserPointer( window ) );
+
+            client->_input->eventWithKeycode( key, action == GLFW_PRESS, scancode );
+
             if ( action == GLFW_PRESS ) {
                 switch ( key ) {
                     case GLFW_KEY_ESCAPE: {
