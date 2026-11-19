@@ -6,12 +6,11 @@ module;
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <print>
 #include <string>
 #include <string_view>
 
 export module engcontrol : cmd;
-
-import log;
 
 namespace tire {
 
@@ -65,7 +64,8 @@ struct CmdManager {
 
         for ( const auto& command : _commands ) {
             if ( command->_name == key ) {
-                log::warning()( "cmd \"{}\" is already registered, keep the first one", name );
+                // NOTE: warning
+                std::println( "cmd \"{}\" is already registered, keep the first one", name );
 
                 return nullptr;
             }
@@ -112,7 +112,8 @@ struct CmdManager {
         } );
 
         if ( it == _commands.end() ) {
-            log::warning()( "no such cmd \"{}\", can not remove", name );
+            // NOTE: warning
+            std::println( "no such cmd \"{}\", can not remove", name );
 
             return false;
         }

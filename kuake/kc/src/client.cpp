@@ -142,7 +142,7 @@ export struct KuakeClient final : tire::Servant {
             if ( action == GLFW_PRESS ) {
                 switch ( key ) {
                     case GLFW_KEY_ESCAPE: {
-                        tire::EngControl::executeString( "quit", tire::CmdSource::COMMAND );
+                        tire::EngControl::executeString( "quit quit_pressed", tire::CmdSource::COMMAND );
                         break;
                     }
                     case GLFW_KEY_E: {

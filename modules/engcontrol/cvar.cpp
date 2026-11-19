@@ -9,10 +9,9 @@ module;
 #include <format>
 #include <functional>
 #include <memory>
+#include <print>
 
 export module engcontrol : cvar;
-
-import log;
 
 namespace tire {
 
@@ -42,8 +41,9 @@ struct CVarSct {
         const auto [ptr, ec] = std::from_chars( _string.data(), _string.data() + _string.size(), out );
 
         if ( ( ec != std::errc{} ) || ( ptr != _string.data() + _string.size() ) ) {
-            log::warning()( "cvar \"{}\" value \"{}\" can not be converted to integer, default value used", _name,
-                            _string );
+            // NOTE: warning
+            std::println( "cvar \"{}\" value \"{}\" can not be converted to integer, default value used", _name,
+                          _string );
 
             return 0;
         }
@@ -62,8 +62,9 @@ struct CVarSct {
             return false;
         }
 
-        log::warning()( "cvar \"{}\" value \"{}\" can not be converted to boolean, default value used", _name,
-                        _string );
+        // NOTE: warning
+        std::println( "cvar \"{}\" value \"{}\" can not be converted to boolean, default value used", _name,
+                      _string );
 
         return false;
     }
@@ -121,7 +122,8 @@ struct CVarManager {
     auto registerVariable( CVarSct* var ) -> void {
         for ( const auto registered : _cvars ) {
             if ( registered->_name == var->_name ) {
-                log::warning()( "cvar \"{}\" is already registered, keep the existing one", var->_name );
+                // NOTE: warning
+                std::println( "cvar \"{}\" is already registered, keep the existing one", var->_name );
 
                 return;
             }
@@ -201,7 +203,8 @@ struct CVarManager {
             }
         }
 
-        log::warning()( "no such cvar \"{}\", can not set callback", varName );
+        // NOTE: warning
+        std::println( "no such cvar \"{}\", can not set callback", varName );
     }
 
     // Equivalent to "<name> <variable>" typed at the console
@@ -209,7 +212,8 @@ struct CVarManager {
         const auto var = findVar( varName );
 
         if ( var == nullptr ) {
-            log::warning()( "no such cvar \"{}\", can not set", varName );
+            // NOTE: warning
+            std::println( "no such cvar \"{}\", can not set", varName );
 
             return;
         }
@@ -229,13 +233,15 @@ struct CVarManager {
     // the cvar MUST be registered.
     auto setQuick( CVarSct* var, std::string_view value ) -> void {
         if ( ( var->_flags & ( CVarFlags::ROM | CVarFlags::LOCKED ) ) != 0U ) {
-            log::warning()( "cvar \"{}\" is read only, can not set", var->_name );
+            // NOTE: warning
+            std::println( "cvar \"{}\" is read only, can not set", var->_name );
 
             return;
         }
 
         if ( ( var->_flags & CVarFlags::REGISTERED ) == 0U ) {
-            log::warning()( "cvar \"{}\" is not registered, can not set", var->_name );
+            // NOTE: warning
+            std::println( "cvar \"{}\" is not registered, can not set", var->_name );
 
             return;
         }

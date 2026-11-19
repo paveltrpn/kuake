@@ -7,6 +7,7 @@ module;
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <print>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -14,8 +15,6 @@ module;
 #include <vector>
 
 export module engcontrol : engcontrol;
-
-import log;
 
 import : cvar;
 import : cmd;
@@ -42,7 +41,8 @@ export struct EngControl final {
 
     static auto init( const std::string& cfgRelPath = "assets/config.cfg" ) -> void {
         if ( _initSuccess ) {
-            log::warning()( "Warning: Singleton already initialized. Ignoring new arguments." );
+            // NOTE: warning
+            std::println( "Warning: Singleton already initialized. Ignoring new arguments." );
         }
 
         std::call_once( _initFlag, [&]() -> void {
@@ -195,7 +195,8 @@ private:
                     message.append( _argv[i] );
                 }
 
-                log::info()( "{}", message );
+                // NOTE: info
+                std::println( "{}", message );
             },
             CmdSource::COMMAND );
 
@@ -212,7 +213,8 @@ private:
 
             executeImpl();
         } else {
-            log::warning()( "config file not found: {}, default cvar values used", path.string() );
+            // NOTE: warning
+            std::println( "config file not found: {}, default cvar values used", path.string() );
         }
 
         // TODO: in later add code to create a default config from existing cvars.
@@ -448,7 +450,8 @@ private:
             }
 
             if ( ( source == CmdSource::CLIENT ) && ( command->_srctype != CmdSource::CLIENT ) ) {
-                log::debug()( "client tried to {}", text );
+                // NOTE: debug
+                std::println( "client tried to {}", text );
 
                 return true;
             }
@@ -464,14 +467,16 @@ private:
             if ( command->_function ) {
                 command->_function();
             } else {
-                log::warning()( "command \"{}\" has no function bound", _argv[0] );
+                // NOTE: warning
+                std::println( "command \"{}\" has no function bound", _argv[0] );
             }
 
             return true;
         }
 
         if ( source == CmdSource::CLIENT ) {
-            log::debug()( "client tried to {}", text );
+            // NOTE: debug
+            std::println( "client tried to {}", text );
 
             return false;
         }
@@ -482,7 +487,8 @@ private:
 
         // check cvars
         if ( !cvarCommand() ) {
-            log::warning()( "unknown command \"{}\"", _argv[0] );
+            // NOTE: warning
+            std::println( "unknown command \"{}\"", _argv[0] );
         }
 
         return true;
@@ -500,11 +506,14 @@ private:
         // perform a variable print or set
         if ( _argv.size() == 1 ) {
             if ( var->_defaultString.empty() ) {
-                log::info()( "\"{}\" is \"{}\"", var->_name, var->_string );
+                // NOTE: info
+                std::println( "\"{}\" is \"{}\"", var->_name, var->_string );
             } else if ( var->_string == var->_defaultString ) {
-                log::info()( "\"{}\" is \"{}\" (default)", var->_name, var->_string );
+                // NOTE: info
+                std::println( "\"{}\" is \"{}\" (default)", var->_name, var->_string );
             } else {
-                log::info()( "\"{}\" is \"{}\" (default: \"{}\")", var->_name, var->_string, var->_defaultString );
+                // NOTE: info
+                std::println( "\"{}\" is \"{}\" (default: \"{}\")", var->_name, var->_string, var->_defaultString );
             }
 
             return true;
@@ -518,7 +527,8 @@ private:
     auto addCommandImpl( std::string_view name, CmdCallbackType cb, CmdSource source ) -> CmdFunctionSct* {
         // fail if the command is a variable name
         if ( !_cvarm->variableString( name ).empty() ) {
-            log::warning()( "cmd \"{}\" is already defined as a var", name );
+            // NOTE: warning
+            std::println( "cmd \"{}\" is already defined as a var", name );
 
             return nullptr;
         }
@@ -529,7 +539,8 @@ private:
     auto registerVariableImpl( CVarSct* var ) -> void {
         // check for overlap with a command
         if ( _cmdm->exists( var->_name ) ) {
-            log::warning()( "cvar \"{}\" is a command", var->_name );
+            // NOTE: warning
+            std::println( "cvar \"{}\" is a command", var->_name );
 
             return;
         }
@@ -539,7 +550,8 @@ private:
 
     auto createImpl( std::string_view name, const char* value ) -> CVarSct* {
         if ( _cmdm->exists( name ) ) {
-            log::warning()( "cvar \"{}\" is a command", name );
+            // NOTE: warning
+            std::println( "cvar \"{}\" is a command", name );
 
             return nullptr;
         }

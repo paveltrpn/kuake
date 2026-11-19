@@ -12,6 +12,7 @@ module;
 #include <mutex>
 #include <new>
 #include <optional>
+#include <print>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -21,8 +22,6 @@ module;
 #include <uv.h>
 
 export module io : scheduler;
-
-import log;
 
 namespace tire {
 
@@ -169,7 +168,8 @@ Scheduler::Scheduler()
 
         const auto closeStatus = uv_loop_close( _loop );
         if ( closeStatus != 0 ) {
-            log::error()( "Failed to close libuv loop: {}", uv_strerror( closeStatus ) );
+            // NOTE: error
+            std::println( "Failed to close libuv loop: {}", uv_strerror( closeStatus ) );
         }
     } );
 
@@ -217,7 +217,8 @@ auto Scheduler::asyncCallback( uv_async_t* handle ) -> void {
         try {
             ( *item )( context->_loop );
         } catch ( const std::exception& exception ) {
-            log::error()( "Scheduled libuv job failed: {}", exception.what() );
+            // NOTE: error
+            std::println( "Scheduled libuv job failed: {}", exception.what() );
         }
     }
 }

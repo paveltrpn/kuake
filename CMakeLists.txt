@@ -69,8 +69,7 @@ endfunction()
 
 kuake_module(algebra)
 
-kuake_module(io       DEPS log
-                            uv
+kuake_module(io       DEPS uv
 )
 
 kuake_module(log)
@@ -150,7 +149,7 @@ kuake_module(transport DEPS io
                               uv
 )
 
-kuake_module(engcontrol DEPS log)
+kuake_module(engcontrol)
 
 kuake_module(console)
 
