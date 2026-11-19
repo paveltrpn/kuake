@@ -136,16 +136,16 @@ struct CVarManager {
     // If the name is already registered the existing var is returned.
     // The reference Cmd_Exists conflict check is omitted, CVarManager has
     // no access to CmdManager.
-    auto create( const char* name, const char* value ) -> CVarSct* {
+    auto create( std::string_view varName, const char* value ) -> CVarSct* {
         for ( const auto var : _cvars ) {
-            if ( var->_name == name ) {
+            if ( var->_name == varName ) {
                 return var;
             }
         }
 
         auto var = std::make_unique<CVarSct>();
 
-        var->_name = name;
+        var->_name = varName;
         var->_string = value;
         var->_flags = static_cast<uint32_t>( CVarFlags::CVAR_USERDEFINED );
 
@@ -180,7 +180,7 @@ struct CVarManager {
     }
 
     // Equivalent to "<name> <variable>" typed at the console
-    auto set( const char* varName, const char* value ) -> void {
+    auto set( std::string_view varName, std::string_view value ) -> void {
         const auto var = findVar( varName );
 
         if ( var == nullptr ) {
@@ -193,7 +193,7 @@ struct CVarManager {
     }
 
     // Expands value to a string and calls set
-    auto setValue( const char* varName, const float value ) -> void {
+    auto setValue( std::string_view varName, const float value ) -> void {
         const auto text = formatFloatValue( value );
 
         set( varName, text.c_str() );
@@ -202,7 +202,7 @@ struct CVarManager {
     // setQuick and setValueQuick accept a cvar pointer instead of a var name,
     // but are otherwise identical to the "non-Quick" versions.
     // the cvar MUST be registered.
-    auto setQuick( CVarSct* var, const char* value ) -> void {
+    auto setQuick( CVarSct* var, std::string_view value ) -> void {
         if ( ( var->_flags & ( static_cast<uint32_t>( CVarFlags::CVAR_ROM ) |
                                static_cast<uint32_t>( CVarFlags::CVAR_LOCKED ) ) ) != 0U ) {
             log::warning()( "cvar \"{}\" is read only, can not set", var->_name );
@@ -238,7 +238,7 @@ struct CVarManager {
         setQuick( var, text.c_str() );
     }
 
-    auto findVar( const char* varName ) -> CVarSct* {
+    auto findVar( std::string_view varName ) -> CVarSct* {
         for ( const auto var : _cvars ) {
             if ( var->_name == varName ) {
                 return var;
@@ -277,7 +277,7 @@ struct CVarManager {
         return nullptr;
     }
 
-    auto lockVar( const char* varName ) -> void {
+    auto lockVar( std::string_view varName ) -> void {
         const auto var = findVar( varName );
 
         if ( var == nullptr ) {
@@ -287,7 +287,7 @@ struct CVarManager {
         var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_LOCKED );
     }
 
-    auto unlockVar( const char* varName ) -> void {
+    auto unlockVar( std::string_view varName ) -> void {
         const auto var = findVar( varName );
 
         if ( var == nullptr ) {
@@ -339,7 +339,7 @@ private:
         return out;
     }
 
-    static auto formatFloatValue( const float value ) -> std::string {
+    static auto formatFloatValue( float value ) -> std::string {
         auto text = std::string{};
 
         if ( value == static_cast<float>( static_cast<int>( value ) ) ) {
