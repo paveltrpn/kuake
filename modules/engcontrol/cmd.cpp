@@ -4,14 +4,14 @@ module;
 #include <iterator>
 #include <string>
 #include <string_view>
-#include <cstdint>
 #include <forward_list>
 #include <functional>
 
 export module engcontrol : cmd;
 
-import : servant;
 import log;
+
+import : servant;
 
 namespace tire {
 
@@ -66,12 +66,17 @@ struct CmdManager {
         return &_commands.front();
     }
 
-    // TODO: implement add command aliases as memebers
-    // #define Cmd_AddCommand_ClientCommand( cmdname, func ) \
-    //     Cmd_AddCommand2( cmdname, func, src_client, false )  //command is meant to be safe for anyone to execute.
-    // #define Cmd_AddCommand_ServerCommand( cmdname, func ) \
-    //     Cmd_AddCommand2( cmdname, func, src_server, false )  //command came from a server
-    // #define Cmd_AddCommand_Console Cmd_AddCommand            //to make the disabiguation more obvious
+    auto addCommandClient( std::string_view name, CmdCallbackType cb ) -> CmdFunctionSct* {
+        return addCommand( name, std::move( cb ), CmdSource::SRC_CLIENT );
+    }
+
+    auto addCommandServer( std::string_view name, CmdCallbackType cb ) -> CmdFunctionSct* {
+        return addCommand( name, std::move( cb ), CmdSource::SRC_SERVER );
+    }
+
+    auto addCommandConsole( std::string_view name, CmdCallbackType cb ) -> CmdFunctionSct* {
+        return addCommand( name, std::move( cb ), CmdSource::SRC_COMMAND );
+    }
 
     auto removeCommand( std::string_view name ) -> bool {
         const auto it = std::find_if( _commands.begin(), _commands.end(), [name]( const auto& command ) -> bool {
