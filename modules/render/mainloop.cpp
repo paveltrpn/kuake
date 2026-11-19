@@ -19,11 +19,12 @@ import context;
 import log;
 import program;
 import graph;
-import : rendervk;
+
+import : render;
 
 namespace tire {
 
-auto RenderVK::preLoop() -> void {
+auto Render::preLoop() -> void {
     if ( !_scene.get() ) {
         log::fatal()( "No scene attached!!!" );
     }
@@ -31,7 +32,7 @@ auto RenderVK::preLoop() -> void {
     log::notice()( "Render loop starts here..." );
 }
 
-auto RenderVK::frame() -> void {
+auto Render::frame() -> void {
     auto& ctxHandle = Context::instance();
 
     if ( ctxHandle.swapchainOutdated() ) {
@@ -95,7 +96,7 @@ auto RenderVK::frame() -> void {
     _currentFrame = ( _currentFrame + 1 ) % ctxHandle.framesCount();
 };
 
-auto RenderVK::postLoop() -> void {
+auto Render::postLoop() -> void {
     log::info()( "wait device idle..." );
 
     // We should wait for the logical device to finish operations

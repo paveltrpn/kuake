@@ -2,11 +2,12 @@ module;
 
 #include <memory>
 
-export module render : rendervk;
+export module render : render;
 
 import engcontrol;
 import graph;
 import log;
+
 import : timer;
 import : uivk;
 import : testbox;
@@ -14,19 +15,19 @@ import : testbox;
 namespace tire {
 
 // ============================================================================
-// =================== RenderVK ===============================================
+// =================== Render =================================================
 // ============================================================================
 
-export struct RenderVK final {
-    explicit RenderVK();
+export struct Render final {
+    explicit Render();
 
-    RenderVK( const RenderVK& other ) = delete;
-    RenderVK( RenderVK&& other ) = delete;
+    Render( const Render& other ) = delete;
+    Render( Render&& other ) = delete;
 
-    auto operator=( const RenderVK& other ) -> RenderVK& = delete;
-    auto operator=( RenderVK&& other ) -> RenderVK& = delete;
+    auto operator=( const Render& other ) -> Render& = delete;
+    auto operator=( Render&& other ) -> Render& = delete;
 
-    ~RenderVK() = default;
+    ~Render() = default;
 
     [[nodiscard]]
     auto isRun() -> bool;
@@ -57,7 +58,7 @@ private:
     Timer _timer{};
 };
 
-RenderVK::RenderVK() {
+Render::Render() {
     try {
         _ui = std::make_shared<UiVK>();
 
@@ -70,12 +71,12 @@ RenderVK::RenderVK() {
     }
 }
 
-auto RenderVK::isRun() -> bool {
+auto Render::isRun() -> bool {
     //
     return _run;
 }
 
-auto RenderVK::attachScene( std::shared_ptr<Scene> scene ) -> void {
+auto Render::attachScene( std::shared_ptr<Scene> scene ) -> void {
     if ( _scene.get() ) {
         log::fatal()( "Can not attach scene twice!" );
     }

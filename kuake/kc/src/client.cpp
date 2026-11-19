@@ -80,7 +80,7 @@ export struct KuakeClient final : tire::Servant {
 
         // Initialize RenderVK object. At this point vulkan context
         // must exist.
-        _render = std::make_unique<tire::RenderVK>();
+        _render = std::make_unique<tire::Render>();
 
         initWindowCallbacks();
     }
@@ -368,7 +368,7 @@ private:
     int _height{ 1024 };
 
     std::unique_ptr<tire::Input> _input{};
-    std::unique_ptr<tire::RenderVK> _render{};
+    std::unique_ptr<tire::Render> _render{};
 
     std::string kDefaultIdPath{};
 
