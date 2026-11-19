@@ -1,125 +1,346 @@
-static inline int IN_SDL2_ScancodeToQuakeKey(SDL_Scancode scancode)
-{
-	switch (scancode)
-	{
-	case SDL_SCANCODE_TAB: return K_TAB;
-	case SDL_SCANCODE_RETURN: return K_ENTER;
-	case SDL_SCANCODE_RETURN2: return K_ENTER;
-	case SDL_SCANCODE_ESCAPE: return K_ESCAPE;
-	case SDL_SCANCODE_SPACE: return K_SPACE;
+module;
 
-	case SDL_SCANCODE_A: return 'a';
-	case SDL_SCANCODE_B: return 'b';
-	case SDL_SCANCODE_C: return 'c';
-	case SDL_SCANCODE_D: return 'd';
-	case SDL_SCANCODE_E: return 'e';
-	case SDL_SCANCODE_F: return 'f';
-	case SDL_SCANCODE_G: return 'g';
-	case SDL_SCANCODE_H: return 'h';
-	case SDL_SCANCODE_I: return 'i';
-	case SDL_SCANCODE_J: return 'j';
-	case SDL_SCANCODE_K: return 'k';
-	case SDL_SCANCODE_L: return 'l';
-	case SDL_SCANCODE_M: return 'm';
-	case SDL_SCANCODE_N: return 'n';
-	case SDL_SCANCODE_O: return 'o';
-	case SDL_SCANCODE_P: return 'p';
-	case SDL_SCANCODE_Q: return 'q';
-	case SDL_SCANCODE_R: return 'r';
-	case SDL_SCANCODE_S: return 's';
-	case SDL_SCANCODE_T: return 't';
-	case SDL_SCANCODE_U: return 'u';
-	case SDL_SCANCODE_V: return 'v';
-	case SDL_SCANCODE_W: return 'w';
-	case SDL_SCANCODE_X: return 'x';
-	case SDL_SCANCODE_Y: return 'y';
-	case SDL_SCANCODE_Z: return 'z';
+#include <GLFW/glfw3.h>
+#include <optional>
 
-	case SDL_SCANCODE_1: return '1';
-	case SDL_SCANCODE_2: return '2';
-	case SDL_SCANCODE_3: return '3';
-	case SDL_SCANCODE_4: return '4';
-	case SDL_SCANCODE_5: return '5';
-	case SDL_SCANCODE_6: return '6';
-	case SDL_SCANCODE_7: return '7';
-	case SDL_SCANCODE_8: return '8';
-	case SDL_SCANCODE_9: return '9';
-	case SDL_SCANCODE_0: return '0';
+export module client : glfw;
 
-	case SDL_SCANCODE_MINUS: return '-';
-	case SDL_SCANCODE_EQUALS: return '=';
-	case SDL_SCANCODE_LEFTBRACKET: return '[';
-	case SDL_SCANCODE_RIGHTBRACKET: return ']';
-	case SDL_SCANCODE_BACKSLASH: return '\\';
-	case SDL_SCANCODE_NONUSHASH: return '#';
-	case SDL_SCANCODE_SEMICOLON: return ';';
-	case SDL_SCANCODE_APOSTROPHE: return '\'';
-	case SDL_SCANCODE_GRAVE: return '`';
-	case SDL_SCANCODE_COMMA: return ',';
-	case SDL_SCANCODE_PERIOD: return '.';
-	case SDL_SCANCODE_SLASH: return '/';
-	case SDL_SCANCODE_NONUSBACKSLASH: return '\\';
+import input;
 
-	case SDL_SCANCODE_BACKSPACE: return K_BACKSPACE;
-	case SDL_SCANCODE_UP: return K_UPARROW;
-	case SDL_SCANCODE_DOWN: return K_DOWNARROW;
-	case SDL_SCANCODE_LEFT: return K_LEFTARROW;
-	case SDL_SCANCODE_RIGHT: return K_RIGHTARROW;
+// Convert a GLFW key code to a quake key code, nullopt for keys quake does not know.
+export auto glfwKeyToKeyCode( int key ) -> std::optional<tire::KeyCode> {
+    switch ( key ) {
+        case GLFW_KEY_TAB: {
+            return tire::KeyCode::TAB;
+        }
+        case GLFW_KEY_ENTER: {
+            return tire::KeyCode::ENTER;
+        }
+        case GLFW_KEY_ESCAPE: {
+            return tire::KeyCode::ESCAPE;
+        }
+        case GLFW_KEY_SPACE: {
+            return tire::KeyCode::SPACE;
+        }
 
-	case SDL_SCANCODE_LALT: return K_ALT;
-	case SDL_SCANCODE_RALT: return K_ALT;
-	case SDL_SCANCODE_LCTRL: return K_CTRL;
-	case SDL_SCANCODE_RCTRL: return K_CTRL;
-	case SDL_SCANCODE_LSHIFT: return K_SHIFT;
-	case SDL_SCANCODE_RSHIFT: return K_SHIFT;
+        // Normal keys should be passed as lowercased ascii.
 
-	case SDL_SCANCODE_F1: return K_F1;
-	case SDL_SCANCODE_F2: return K_F2;
-	case SDL_SCANCODE_F3: return K_F3;
-	case SDL_SCANCODE_F4: return K_F4;
-	case SDL_SCANCODE_F5: return K_F5;
-	case SDL_SCANCODE_F6: return K_F6;
-	case SDL_SCANCODE_F7: return K_F7;
-	case SDL_SCANCODE_F8: return K_F8;
-	case SDL_SCANCODE_F9: return K_F9;
-	case SDL_SCANCODE_F10: return K_F10;
-	case SDL_SCANCODE_F11: return K_F11;
-	case SDL_SCANCODE_F12: return K_F12;
-	case SDL_SCANCODE_INSERT: return K_INS;
-	case SDL_SCANCODE_DELETE: return K_DEL;
-	case SDL_SCANCODE_PAGEDOWN: return K_PGDN;
-	case SDL_SCANCODE_PAGEUP: return K_PGUP;
-	case SDL_SCANCODE_HOME: return K_HOME;
-	case SDL_SCANCODE_END: return K_END;
+        case GLFW_KEY_A: {
+            return tire::KeyCode{ 'a' };
+        }
+        case GLFW_KEY_B: {
+            return tire::KeyCode{ 'b' };
+        }
+        case GLFW_KEY_C: {
+            return tire::KeyCode{ 'c' };
+        }
+        case GLFW_KEY_D: {
+            return tire::KeyCode{ 'd' };
+        }
+        case GLFW_KEY_E: {
+            return tire::KeyCode{ 'e' };
+        }
+        case GLFW_KEY_F: {
+            return tire::KeyCode{ 'f' };
+        }
+        case GLFW_KEY_G: {
+            return tire::KeyCode{ 'g' };
+        }
+        case GLFW_KEY_H: {
+            return tire::KeyCode{ 'h' };
+        }
+        case GLFW_KEY_I: {
+            return tire::KeyCode{ 'i' };
+        }
+        case GLFW_KEY_J: {
+            return tire::KeyCode{ 'j' };
+        }
+        case GLFW_KEY_K: {
+            return tire::KeyCode{ 'k' };
+        }
+        case GLFW_KEY_L: {
+            return tire::KeyCode{ 'l' };
+        }
+        case GLFW_KEY_M: {
+            return tire::KeyCode{ 'm' };
+        }
+        case GLFW_KEY_N: {
+            return tire::KeyCode{ 'n' };
+        }
+        case GLFW_KEY_O: {
+            return tire::KeyCode{ 'o' };
+        }
+        case GLFW_KEY_P: {
+            return tire::KeyCode{ 'p' };
+        }
+        case GLFW_KEY_Q: {
+            return tire::KeyCode{ 'q' };
+        }
+        case GLFW_KEY_R: {
+            return tire::KeyCode{ 'r' };
+        }
+        case GLFW_KEY_S: {
+            return tire::KeyCode{ 's' };
+        }
+        case GLFW_KEY_T: {
+            return tire::KeyCode{ 't' };
+        }
+        case GLFW_KEY_U: {
+            return tire::KeyCode{ 'u' };
+        }
+        case GLFW_KEY_V: {
+            return tire::KeyCode{ 'v' };
+        }
+        case GLFW_KEY_W: {
+            return tire::KeyCode{ 'w' };
+        }
+        case GLFW_KEY_X: {
+            return tire::KeyCode{ 'x' };
+        }
+        case GLFW_KEY_Y: {
+            return tire::KeyCode{ 'y' };
+        }
+        case GLFW_KEY_Z: {
+            return tire::KeyCode{ 'z' };
+        }
 
-	case SDL_SCANCODE_NUMLOCKCLEAR: return K_KP_NUMLOCK;
-	case SDL_SCANCODE_KP_DIVIDE: return K_KP_SLASH;
-	case SDL_SCANCODE_KP_MULTIPLY: return K_KP_STAR;
-	case SDL_SCANCODE_KP_MINUS: return K_KP_MINUS;
-	case SDL_SCANCODE_KP_7: return K_KP_HOME;
-	case SDL_SCANCODE_KP_8: return K_KP_UPARROW;
-	case SDL_SCANCODE_KP_9: return K_KP_PGUP;
-	case SDL_SCANCODE_KP_PLUS: return K_KP_PLUS;
-	case SDL_SCANCODE_KP_4: return K_KP_LEFTARROW;
-	case SDL_SCANCODE_KP_5: return K_KP_5;
-	case SDL_SCANCODE_KP_6: return K_KP_RIGHTARROW;
-	case SDL_SCANCODE_KP_1: return K_KP_END;
-	case SDL_SCANCODE_KP_2: return K_KP_DOWNARROW;
-	case SDL_SCANCODE_KP_3: return K_KP_PGDN;
-	case SDL_SCANCODE_KP_ENTER: return K_KP_ENTER;
-	case SDL_SCANCODE_KP_0: return K_KP_INS;
-	case SDL_SCANCODE_KP_PERIOD: return K_KP_DEL;
+        case GLFW_KEY_1: {
+            return tire::KeyCode{ '1' };
+        }
+        case GLFW_KEY_2: {
+            return tire::KeyCode{ '2' };
+        }
+        case GLFW_KEY_3: {
+            return tire::KeyCode{ '3' };
+        }
+        case GLFW_KEY_4: {
+            return tire::KeyCode{ '4' };
+        }
+        case GLFW_KEY_5: {
+            return tire::KeyCode{ '5' };
+        }
+        case GLFW_KEY_6: {
+            return tire::KeyCode{ '6' };
+        }
+        case GLFW_KEY_7: {
+            return tire::KeyCode{ '7' };
+        }
+        case GLFW_KEY_8: {
+            return tire::KeyCode{ '8' };
+        }
+        case GLFW_KEY_9: {
+            return tire::KeyCode{ '9' };
+        }
+        case GLFW_KEY_0: {
+            return tire::KeyCode{ '0' };
+        }
 
-	case SDL_SCANCODE_LGUI: return K_COMMAND;
-	case SDL_SCANCODE_RGUI: return K_COMMAND;
+        case GLFW_KEY_MINUS: {
+            return tire::KeyCode{ '-' };
+        }
+        case GLFW_KEY_EQUAL: {
+            return tire::KeyCode{ '=' };
+        }
+        case GLFW_KEY_LEFT_BRACKET: {
+            return tire::KeyCode{ '[' };
+        }
+        case GLFW_KEY_RIGHT_BRACKET: {
+            return tire::KeyCode{ ']' };
+        }
+        case GLFW_KEY_BACKSLASH: {
+            return tire::KeyCode{ '\\' };
+        }
+        case GLFW_KEY_WORLD_1: {
+            return tire::KeyCode{ '#' };
+        }
+        case GLFW_KEY_SEMICOLON: {
+            return tire::KeyCode{ ';' };
+        }
+        case GLFW_KEY_APOSTROPHE: {
+            return tire::KeyCode{ '\'' };
+        }
+        case GLFW_KEY_GRAVE_ACCENT: {
+            return tire::KeyCode{ '`' };
+        }
+        case GLFW_KEY_COMMA: {
+            return tire::KeyCode{ ',' };
+        }
+        case GLFW_KEY_PERIOD: {
+            return tire::KeyCode{ '.' };
+        }
+        case GLFW_KEY_SLASH: {
+            return tire::KeyCode{ '/' };
+        }
+        case GLFW_KEY_WORLD_2: {
+            return tire::KeyCode{ '\\' };
+        }
 
-	case SDL_SCANCODE_CAPSLOCK: return K_CAPSLOCK;
-	case SDL_SCANCODE_SCROLLLOCK: return K_SCROLLLOCK;
+        case GLFW_KEY_BACKSPACE: {
+            return tire::KeyCode::BACKSPACE;
+        }
+        case GLFW_KEY_UP: {
+            return tire::KeyCode::UPARROW;
+        }
+        case GLFW_KEY_DOWN: {
+            return tire::KeyCode::DOWNARROW;
+        }
+        case GLFW_KEY_LEFT: {
+            return tire::KeyCode::LEFTARROW;
+        }
+        case GLFW_KEY_RIGHT: {
+            return tire::KeyCode::RIGHTARROW;
+        }
 
-	case SDL_SCANCODE_PRINTSCREEN: return K_PRINTSCREEN;
+        case GLFW_KEY_LEFT_ALT: {
+            return tire::KeyCode::ALT;
+        }
+        case GLFW_KEY_RIGHT_ALT: {
+            return tire::KeyCode::ALT;
+        }
+        case GLFW_KEY_LEFT_CONTROL: {
+            return tire::KeyCode::CTRL;
+        }
+        case GLFW_KEY_RIGHT_CONTROL: {
+            return tire::KeyCode::CTRL;
+        }
+        case GLFW_KEY_LEFT_SHIFT: {
+            return tire::KeyCode::SHIFT;
+        }
+        case GLFW_KEY_RIGHT_SHIFT: {
+            return tire::KeyCode::SHIFT;
+        }
 
-	case SDL_SCANCODE_PAUSE: return K_PAUSE;
+        case GLFW_KEY_F1: {
+            return tire::KeyCode::F1;
+        }
+        case GLFW_KEY_F2: {
+            return tire::KeyCode::F2;
+        }
+        case GLFW_KEY_F3: {
+            return tire::KeyCode::F3;
+        }
+        case GLFW_KEY_F4: {
+            return tire::KeyCode::F4;
+        }
+        case GLFW_KEY_F5: {
+            return tire::KeyCode::F5;
+        }
+        case GLFW_KEY_F6: {
+            return tire::KeyCode::F6;
+        }
+        case GLFW_KEY_F7: {
+            return tire::KeyCode::F7;
+        }
+        case GLFW_KEY_F8: {
+            return tire::KeyCode::F8;
+        }
+        case GLFW_KEY_F9: {
+            return tire::KeyCode::F9;
+        }
+        case GLFW_KEY_F10: {
+            return tire::KeyCode::F10;
+        }
+        case GLFW_KEY_F11: {
+            return tire::KeyCode::F11;
+        }
+        case GLFW_KEY_F12: {
+            return tire::KeyCode::F12;
+        }
+        case GLFW_KEY_INSERT: {
+            return tire::KeyCode::INS;
+        }
+        case GLFW_KEY_DELETE: {
+            return tire::KeyCode::DEL;
+        }
+        case GLFW_KEY_PAGE_DOWN: {
+            return tire::KeyCode::PGDN;
+        }
+        case GLFW_KEY_PAGE_UP: {
+            return tire::KeyCode::PGUP;
+        }
+        case GLFW_KEY_HOME: {
+            return tire::KeyCode::HOME;
+        }
+        case GLFW_KEY_END: {
+            return tire::KeyCode::END;
+        }
 
-	default: return 0;
-	}
+        case GLFW_KEY_NUM_LOCK: {
+            return tire::KeyCode::KP_NUMLOCK;
+        }
+        case GLFW_KEY_KP_DIVIDE: {
+            return tire::KeyCode::KP_SLASH;
+        }
+        case GLFW_KEY_KP_MULTIPLY: {
+            return tire::KeyCode::KP_STAR;
+        }
+        case GLFW_KEY_KP_SUBTRACT: {
+            return tire::KeyCode::KP_MINUS;
+        }
+        case GLFW_KEY_KP_7: {
+            return tire::KeyCode::KP_HOME;
+        }
+        case GLFW_KEY_KP_8: {
+            return tire::KeyCode::KP_UPARROW;
+        }
+        case GLFW_KEY_KP_9: {
+            return tire::KeyCode::KP_PGUP;
+        }
+        case GLFW_KEY_KP_ADD: {
+            return tire::KeyCode::KP_PLUS;
+        }
+        case GLFW_KEY_KP_4: {
+            return tire::KeyCode::KP_LEFTARROW;
+        }
+        case GLFW_KEY_KP_5: {
+            return tire::KeyCode::KP_5;
+        }
+        case GLFW_KEY_KP_6: {
+            return tire::KeyCode::KP_RIGHTARROW;
+        }
+        case GLFW_KEY_KP_1: {
+            return tire::KeyCode::KP_END;
+        }
+        case GLFW_KEY_KP_2: {
+            return tire::KeyCode::KP_DOWNARROW;
+        }
+        case GLFW_KEY_KP_3: {
+            return tire::KeyCode::KP_PGDN;
+        }
+        case GLFW_KEY_KP_ENTER: {
+            return tire::KeyCode::KP_ENTER;
+        }
+        case GLFW_KEY_KP_0: {
+            return tire::KeyCode::KP_INS;
+        }
+        case GLFW_KEY_KP_DECIMAL: {
+            return tire::KeyCode::KP_DEL;
+        }
+
+        case GLFW_KEY_LEFT_SUPER: {
+            return tire::KeyCode::COMMAND;
+        }
+        case GLFW_KEY_RIGHT_SUPER: {
+            return tire::KeyCode::COMMAND;
+        }
+
+        case GLFW_KEY_CAPS_LOCK: {
+            return tire::KeyCode::CAPSLOCK;
+        }
+        case GLFW_KEY_SCROLL_LOCK: {
+            return tire::KeyCode::SCROLLLOCK;
+        }
+
+        case GLFW_KEY_PRINT_SCREEN: {
+            return tire::KeyCode::PRINTSCREEN;
+        }
+
+        case GLFW_KEY_PAUSE: {
+            return tire::KeyCode::PAUSE;
+        }
+
+        default: {
+            return std::nullopt;
+        }
+    }
 }

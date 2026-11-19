@@ -16,7 +16,8 @@ export inline constexpr size_t maxCmdLine{ 256 };
 //
 // These are the key numbers that should be passed to Key_Event.
 //
-export enum class KeyCode : int32_t {
+// DEAR AGENT: leave it as simple enum.
+export enum KeyCode : int {
     TAB = 9,
     ENTER = 13,
     ESCAPE = 27,

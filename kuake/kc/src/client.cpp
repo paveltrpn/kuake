@@ -47,6 +47,7 @@ import input;
 
 import : session;
 import : testscene;
+import : glfw;
 
 // ============================================================================
 // ============== KuakeClient =================================================
@@ -144,10 +145,6 @@ export struct KuakeClient final : tire::Servant {
 
     auto initWindowCallbacks() -> void {
         glfwSetKeyCallback( _window, []( GLFWwindow* window, int key, int scancode, int action, int mods ) -> void {
-            const auto client = static_cast<KuakeClient*>( glfwGetWindowUserPointer( window ) );
-
-            client->_input->eventWithKeycode( key, action == GLFW_PRESS, scancode );
-
             if ( action == GLFW_PRESS ) {
                 switch ( key ) {
                     case GLFW_KEY_ESCAPE: {
@@ -163,10 +160,14 @@ export struct KuakeClient final : tire::Servant {
                 }
             }
 
-            // if ( action == GLFW_RELEASE ) {
-            //     auto event = std::make_shared<tire::EventKey>( tire::KeyAction::RELEASE, key );
-            //     tire::GlobalEventEmitter::instance().notify( std::move( event ) );
-            // }
+            const auto client = static_cast<KuakeClient*>( glfwGetWindowUserPointer( window ) );
+
+            auto mappedKey = glfwKeyToKeyCode( key );
+            if ( !mappedKey.has_value() ) {
+                return;
+            }
+            // NOTE: zeroed scanacode, it may be useful...
+            client->_input->eventWithKeycode( mappedKey.value(), action == GLFW_PRESS, 0 );
         } );
 
         glfwSetMouseButtonCallback( _window, []( GLFWwindow* window, int button, int action, int mods ) -> void {
