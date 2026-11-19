@@ -73,7 +73,16 @@ export struct KuakeClient final : tire::Servant {
         // Default id directory can only be resolved after EngControl init.
         kDefaultIdPath = tire::EngControl::basePath() / "id1";
 
-        initGlfwContextAndRender();
+        // Initialize Input object.
+        _input = std::make_unique<tire::Input>();
+
+        initWindowAndContext();
+
+        // Initialize RenderVK object. At this point vulkan context
+        // must exist.
+        _render = std::make_unique<tire::RenderVK>();
+
+        initWindowCallbacks();
     }
 
     ~KuakeClient() {
@@ -85,7 +94,7 @@ export struct KuakeClient final : tire::Servant {
         glfwTerminate();
     }
 
-    auto initGlfwContextAndRender() -> void {
+    auto initWindowAndContext() -> void {
         if ( glfwInit() != GLFW_TRUE ) {
             tire::log::fatal()( "glfw init faild!" );
         }
@@ -130,14 +139,10 @@ export struct KuakeClient final : tire::Servant {
         tire::Context::init( width, height, display, surface );
 #endif
 
-        // Initialize render object.
-        _input = std::make_unique<tire::Input>();
-
-        // Initialize render object.
-        _render = std::make_unique<tire::RenderVK>();
-
         glfwSetWindowUserPointer( _window, this );
+    }
 
+    auto initWindowCallbacks() -> void {
         glfwSetKeyCallback( _window, []( GLFWwindow* window, int key, int scancode, int action, int mods ) -> void {
             if ( action == GLFW_PRESS ) {
                 switch ( key ) {
