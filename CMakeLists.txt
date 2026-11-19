@@ -161,6 +161,7 @@ kuake_module(client       DEPS log
                                  engcontrol
                                  graph
                                  context
+                                 input
                                 algebra
                                 mesh
                                 program

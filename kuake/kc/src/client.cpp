@@ -43,6 +43,7 @@ import pak;
 import program;
 import render;
 import transport;
+import input;
 
 import : session;
 import : testscene;
@@ -130,7 +131,10 @@ export struct KuakeClient final : tire::Servant {
 #endif
 
         // Initialize render object.
-        _render = std::make_shared<tire::RenderVK>();
+        _input = std::make_unique<tire::Input>();
+
+        // Initialize render object.
+        _render = std::make_unique<tire::RenderVK>();
 
         glfwSetWindowUserPointer( _window, this );
 
@@ -371,7 +375,8 @@ private:
     int _width{ 1024 };
     int _height{ 1024 };
 
-    std::shared_ptr<tire::RenderVK> _render;
+    std::unique_ptr<tire::Input> _input{};
+    std::unique_ptr<tire::RenderVK> _render{};
 
     bool _cursorCaptured{ false };
 

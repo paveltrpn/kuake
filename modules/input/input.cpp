@@ -4,7 +4,7 @@ export module input : input;
 
 namespace tire {
 
-struct Input final {
+export struct Input final {
 private:
 };
 
