@@ -1,11 +1,26 @@
 module;
 
-#include <GLFW/glfw3.h>
 #include <optional>
+
+#define SURFACE_X11
+// #define SURFACE_WAYLAND
+
+#include <GLFW/glfw3.h>
+
+#ifdef SURFACE_X11
+#define GLFW_EXPOSE_NATIVE_X11
+#include <GLFW/glfw3native.h>
+#elifdef SURFACE_WAYLAND
+#define GLFW_EXPOSE_NATIVE_WAYLAND
+#include <GLFW/glfw3native.h>
+#include <wayland-client.h>
+#endif
 
 export module client : glfw;
 
 import input;
+
+import : client;
 
 // Convert a GLFW key code to a quake key code, nullopt for keys quake does not know.
 export auto glfwKeyToKeyCode( int key ) -> std::optional<tire::KeyCode> {
@@ -23,7 +38,7 @@ export auto glfwKeyToKeyCode( int key ) -> std::optional<tire::KeyCode> {
             return tire::KeyCode::SPACE;
         }
 
-        // Normal keys should be passed as lowercased ascii.
+            // Normal keys should be passed as lowercased ascii.
 
         case GLFW_KEY_A: {
             return tire::KeyCode{ 'a' };
@@ -343,4 +358,145 @@ export auto glfwKeyToKeyCode( int key ) -> std::optional<tire::KeyCode> {
             return std::nullopt;
         }
     }
+}
+
+auto KuakeClient::pollEvents() -> void {
+    glfwPollEvents();
+}
+
+auto KuakeClient::windowShouldClose() -> void {
+    glfwSetWindowShouldClose( _window, GLFW_TRUE );
+}
+
+auto KuakeClient::terminateWindow() -> void {
+    glfwDestroyWindow( _window );
+    glfwTerminate();
+}
+
+auto KuakeClient::initWindowAndContext() -> void {
+    if ( glfwInit() != GLFW_TRUE ) {
+        tire::log::fatal()( "glfw init faild!" );
+    }
+
+    glfwSetErrorCallback( []( int, const char* err_str ) -> void {
+        //
+        tire::log::error()( "GLFW Error: {}", err_str );
+    } );
+
+    glfwWindowHint( GLFW_CLIENT_API, GLFW_NO_API );
+    glfwWindowHint( GLFW_RESIZABLE, GLFW_FALSE );
+
+    const auto width = tire::EngControl::cvar()->_vid_config_x.asInteger();
+    const auto height = tire::EngControl::cvar()->_vid_config_y.asInteger();
+    const auto posx = tire::EngControl::cvar()->_vid_window_x.asInteger();
+    const auto posy = tire::EngControl::cvar()->_vid_window_y.asInteger();
+
+    const auto windowTitle = tire::EngControl::cvar()->_application_name._string;
+    _window = glfwCreateWindow( width, height, windowTitle.c_str(), nullptr, nullptr );
+
+    if ( !_window ) {
+        tire::log::fatal()( "glfw window create faild!" );
+    }
+
+#ifdef SURFACE_X11
+    tire::log::info()( "glfw platform X11 is used!" );
+
+    const auto display = glfwGetX11Display();
+    const auto window = glfwGetX11Window( _window );
+
+    // Initialize Context sinleton.
+    tire::Context::init( width, height, display, window );
+
+    glfwSetWindowPos( _window, posx, posy );
+#elifdef SURFACE_WAYLAND
+    tire::log::info()( "glfw platform WAYLAND is used!" );
+
+    const auto display = glfwGetWaylandDisplay();
+    const auto surface = glfwGetWaylandWindow( window_ );
+
+    // Initialize Context sinleton.
+    tire::Context::init( width, height, display, surface );
+#endif
+
+    glfwSetWindowUserPointer( _window, this );
+}
+
+auto KuakeClient::initWindowCallbacks() -> void {
+    glfwSetKeyCallback( _window, []( GLFWwindow* window, int key, int scancode, int action, int mods ) -> void {
+        if ( action == GLFW_PRESS ) {
+            switch ( key ) {
+                case GLFW_KEY_ESCAPE: {
+                    tire::EngControl::executeString( "quit quit_pressed", tire::CmdSource::COMMAND );
+                    break;
+                }
+                case GLFW_KEY_E: {
+                    tire::EngControl::executeString( "echo hello", tire::CmdSource::COMMAND );
+                    break;
+                }
+                default: {
+                }
+            }
+        }
+
+        const auto client = static_cast<KuakeClient*>( glfwGetWindowUserPointer( window ) );
+
+        auto mappedKey = glfwKeyToKeyCode( key );
+        if ( !mappedKey.has_value() ) {
+            return;
+        }
+        // NOTE: zeroed scanacode, it may be useful...
+        client->_input->eventWithKeycode( mappedKey.value(), action == GLFW_PRESS, 0 );
+    } );
+
+    glfwSetMouseButtonCallback( _window, []( GLFWwindow* window, int button, int action, int mods ) -> void {
+        // // Only LEFT/MIDDLE/RIGHT (GLFW codes 0..2) are emitted, extra
+        // // buttons are filtered out.
+        // if ( ( button >= GLFW_MOUSE_BUTTON_LEFT ) && ( button <= GLFW_MOUSE_BUTTON_MIDDLE ) ) {
+        //     if ( action == GLFW_PRESS ) {
+        //         auto event = std::make_shared<tire::EventMouse>( tire::KeyAction::PRESS,
+        //                                                          static_cast<tire::MouseButton>( button ) );
+        //         tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+        //     }
+
+        //     if ( action == GLFW_RELEASE ) {
+        //         auto event = std::make_shared<tire::EventMouse>( tire::KeyAction::RELEASE,
+        //                                                          static_cast<tire::MouseButton>( button ) );
+        //         tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+        //     }
+        // }
+    } );
+
+    glfwSetWindowCloseCallback( _window, []( GLFWwindow* window ) -> void {
+        const auto client = static_cast<KuakeClient*>( glfwGetWindowUserPointer( window ) );
+        client->_isRun = false;
+    } );
+
+    glfwSetFramebufferSizeCallback( _window, []( GLFWwindow* window, int width, int height ) -> void {
+        // auto event = std::make_shared<tire::EventWindow>( tire::WindowEventEnum::RESIZED, width, height );
+        // tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+    } );
+
+    glfwSetCursorPosCallback( _window, []( GLFWwindow* window, double posX, double posY ) -> void {
+        // const auto rndrHandle = static_cast<tire::RenderVK*>( glfwGetWindowUserPointer( window ) );
+
+        // if ( !rndrHandle->holdMouse() ) {
+        //     return;
+        // }
+
+        // int width{};
+        // int height{};
+
+        // glfwGetWindowSize( window, &width, &height );
+
+        // const auto centerX = static_cast<double>( width ) * 0.5;
+        // const auto centerY = static_cast<double>( height ) * 0.5;
+
+        // auto event = std::make_shared<tire::EventMouseOffset>( static_cast<float>( posX - centerX ),
+        //                                                        static_cast<float>( centerY - posY ) );
+        // tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+    } );
+
+    glfwSetCursorEnterCallback( _window, []( GLFWwindow* window, int entered ) -> void {
+
+    } );
 }
