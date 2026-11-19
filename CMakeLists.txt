@@ -136,6 +136,9 @@ kuake_module(render       DEPS log
 )
 
 kuake_module(pak)
+
+kuake_module(input)
+
 kuake_module(mdl          DEPS log
                                 context
                                 pipeline
@@ -143,6 +146,7 @@ kuake_module(mdl          DEPS log
                                 image
                                 vkresources
 )
+
 kuake_module(level)
 
 kuake_module(transport DEPS io
