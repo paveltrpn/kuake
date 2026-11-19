@@ -13,6 +13,10 @@ export struct Input final {
         }
     }
 
+    auto mouseMotion( int dx, int dy ) -> void {
+        //
+    }
+
 private:
 };
 
