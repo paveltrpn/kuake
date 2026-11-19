@@ -6,6 +6,7 @@ module;
 #include <string_view>
 #include <forward_list>
 #include <functional>
+#include <memory>
 
 export module engcontrol : cmd;
 
@@ -46,14 +47,14 @@ struct CmdManager {
         const auto key = std::string{ name };
 
         for ( const auto& command : _commands ) {
-            if ( command._name == key ) {
+            if ( command->_name == key ) {
                 log::warning()( "cmd \"{}\" is already registered, keep the first one", name );
 
                 return nullptr;
             }
         }
 
-        const auto function = CmdFunctionSct{
+        auto function = CmdFunctionSct{
             ._name = key,
             ._function = std::move( cb ),
             ._srctype = source,
@@ -61,9 +62,9 @@ struct CmdManager {
             ._qcinterceptable = false,
         };
 
-        _commands.push_front( function );
+        _commands.push_front( std::make_unique<CmdFunctionSct>( std::move( function ) ) );
 
-        return &_commands.front();
+        return _commands.front().get();
     }
 
     auto addCommandClient( std::string_view name, CmdCallbackType cb ) -> CmdFunctionSct* {
@@ -81,7 +82,7 @@ struct CmdManager {
     auto removeCommand( std::string_view name ) -> bool {
         const auto it = std::find_if( _commands.begin(), _commands.end(), [name]( const auto& command ) -> bool {
             //
-            return command._name == name;
+            return command->_name == name;
         } );
 
         if ( it == _commands.end() ) {
@@ -101,14 +102,14 @@ struct CmdManager {
     auto findCommand( std::string_view name ) -> CmdFunctionSct* {
         const auto it = std::find_if( _commands.begin(), _commands.end(), [name]( const auto& command ) -> bool {
             //
-            return command._name == name;
+            return command->_name == name;
         } );
 
         if ( it == _commands.end() ) {
             return nullptr;
         }
 
-        return &*it;
+        return it->get();
     }
 
     [[nodiscard]]
@@ -122,8 +123,7 @@ struct CmdManager {
     }
 
 private:
-    // TODO: holds list of unique ptr instead of value.
-    std::forward_list<CmdFunctionSct> _commands{};
+    std::forward_list<std::unique_ptr<CmdFunctionSct>> _commands{};
 };
 
 }  // namespace tire
