@@ -55,14 +55,9 @@ private:
     std::shared_ptr<TestBox> _testBox{};
 
     Timer _timer{};
-
-    bool _holdMouse{ false };
-
-    float _mouseSensitivity{ 0.005f };
 };
 
-RenderVK::RenderVK()
-    : _mouseSensitivity{ EngControl::cvar()->_sensitivity._value } {
+RenderVK::RenderVK() {
     try {
         _ui = std::make_shared<UiVK>();
 
@@ -86,11 +81,6 @@ auto RenderVK::attachScene( std::shared_ptr<Scene> scene ) -> void {
     }
 
     _scene = std::move( scene );
-}
-
-auto RenderVK::holdMouse() const -> bool {
-    //
-    return _holdMouse;
 }
 
 }  // namespace tire

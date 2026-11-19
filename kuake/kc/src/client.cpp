@@ -224,6 +224,7 @@ export struct KuakeClient final : tire::Servant {
         startLocalServer( "" );
 
         _session = runNetSession( *_bridge, _sessionCompletion );
+        // TODO: maybe initial suspend never?
         _session.start();
 
         // All pak work happens here, before the render loop: every *.pak
@@ -249,24 +250,10 @@ export struct KuakeClient final : tire::Servant {
         _render->preLoop();
 
         while ( _isRun ) {
-            if ( _render->holdMouse() ) {
-                if ( !_cursorCaptured ) {
-                    glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN );
-                    _cursorCaptured = true;
-                }
-
-                int width{};
-                int height{};
-
-                glfwGetWindowSize( _window, &width, &height );
-
-                glfwSetCursorPos( _window, static_cast<double>( width ) * 0.5, static_cast<double>( height ) * 0.5 );
-            } else {
-                if ( _cursorCaptured ) {
-                    glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_NORMAL );
-                    _cursorCaptured = false;
-                }
-            }
+            // glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN );
+            // glfwGetWindowSize( _window, &width, &height );
+            // glfwSetCursorPos( _window, static_cast<double>( width ) * 0.5, static_cast<double>( height ) * 0.5 );
+            // glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_NORMAL );
 
             glfwPollEvents();
 
@@ -382,8 +369,6 @@ private:
 
     std::unique_ptr<tire::Input> _input{};
     std::unique_ptr<tire::RenderVK> _render{};
-
-    bool _cursorCaptured{ false };
 
     std::string kDefaultIdPath{};
 
