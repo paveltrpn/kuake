@@ -179,11 +179,25 @@ struct CVarManager {
         log::warning()( "no such cvar \"{}\", can not set callback", varName );
     }
 
-    // Equivelant to "<name> <variable>" typed at the console
-    auto set( const char* var_name, const char* value ) -> void {}
+    // Equivalent to "<name> <variable>" typed at the console
+    auto set( const char* varName, const char* value ) -> void {
+        const auto var = findVar( varName );
 
-    // Expands value to a string and calls Cvar_Set
-    auto setValue( const char* var_name, const float value ) -> void {};
+        if ( var == nullptr ) {
+            log::warning()( "no such cvar \"{}\", can not set", varName );
+
+            return;
+        }
+
+        setQuick( var, value );
+    }
+
+    // Expands value to a string and calls set
+    auto setValue( const char* varName, const float value ) -> void {
+        const auto text = formatFloatValue( value );
+
+        set( varName, text.c_str() );
+    }
 
     // setQuick and setValueQuick accept a cvar pointer instead of a var name,
     // but are otherwise identical to the "non-Quick" versions.
@@ -219,44 +233,74 @@ struct CVarManager {
     }
 
     auto setValueQuick( CVarSct* var, const float value ) -> void {
-        auto text = std::string{};
-
-        if ( value == static_cast<float>( static_cast<int>( value ) ) ) {
-            text = std::format( "{}", static_cast<int>( value ) );
-        } else {
-            text = std::format( "{:.6f}", value );
-
-            // kill trailing zeroes, never leave a trailing dot
-            while ( ( text.size() > 2 ) && ( text.back() == '0' ) && ( text[text.size() - 2] != '.' ) ) {
-                text.pop_back();
-            }
-        }
+        const auto text = formatFloatValue( value );
 
         setQuick( var, text.c_str() );
     }
 
-    // Set a new value through the string: the string is the source of truth,
-    // the cached float is recomputed from it and CVAR_CHANGED is set.
-    auto setString( std::string_view name, std::string_view value ) -> void {
+    auto findVar( const char* varName ) -> CVarSct* {
         for ( const auto var : _cvars ) {
-            if ( var->_name != name ) {
-                continue;
+            if ( var->_name == varName ) {
+                return var;
+            }
+        }
+
+        return nullptr;
+    }
+
+    auto findVarAfter( std::string_view prevVarName, uint32_t withFlags ) -> CVarSct* {
+        auto it = _cvars.begin();
+
+        if ( prevVarName[0] != '\0' ) {
+            it = std::find_if( _cvars.begin(), _cvars.end(), [prevVarName]( const auto var ) -> bool {
+                //
+                return var->_name == prevVarName;
+            } );
+
+            if ( it == _cvars.end() ) {
+                return nullptr;
             }
 
-            if ( ( var->_flags & static_cast<uint32_t>( CVarFlags::CVAR_ROM ) ) != 0U ) {
-                log::warning()( "cvar \"{}\" is read only, can not set", name );
+            ++it;
+        }
 
-                return;
+        while ( it != _cvars.end() ) {
+            const auto var = *it;
+
+            if ( ( ( var->_flags & withFlags ) != 0U ) || ( withFlags == 0U ) ) {
+                return var;
             }
 
-            var->_string = std::string{ value };
-            var->_value = parseFloat( var->_string );
-            var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_CHANGED );
+            ++it;
+        }
 
+        return nullptr;
+    }
+
+    auto lockVar( const char* varName ) -> void {
+        const auto var = findVar( varName );
+
+        if ( var == nullptr ) {
             return;
         }
 
-        log::warning()( "no such cvar \"{}\", can not set", name );
+        var->_flags |= static_cast<uint32_t>( CVarFlags::CVAR_LOCKED );
+    }
+
+    auto unlockVar( const char* varName ) -> void {
+        const auto var = findVar( varName );
+
+        if ( var == nullptr ) {
+            return;
+        }
+
+        var->_flags &= ~static_cast<uint32_t>( CVarFlags::CVAR_LOCKED );
+    }
+
+    auto unlockAll() -> void {
+        for ( const auto var : _cvars ) {
+            var->_flags &= ~static_cast<uint32_t>( CVarFlags::CVAR_LOCKED );
+        }
     }
 
     [[nodiscard]]
@@ -293,6 +337,23 @@ private:
         }
 
         return out;
+    }
+
+    static auto formatFloatValue( const float value ) -> std::string {
+        auto text = std::string{};
+
+        if ( value == static_cast<float>( static_cast<int>( value ) ) ) {
+            text = std::format( "{}", static_cast<int>( value ) );
+        } else {
+            text = std::format( "{:.6f}", value );
+
+            // kill trailing zeroes, never leave a trailing dot
+            while ( ( text.size() > 2 ) && ( text.back() == '0' ) && ( text[text.size() - 2] != '.' ) ) {
+                text.pop_back();
+            }
+        }
+
+        return text;
     }
 
 public:

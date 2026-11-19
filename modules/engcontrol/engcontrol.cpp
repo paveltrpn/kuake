@@ -169,7 +169,7 @@ private:
                 if ( command._args.empty() ) {
                     _cvarm->describe( command._name );
                 } else {
-                    _cvarm->setString( command._name, command._args.front() );
+                    _cvarm->set( command._name.c_str(), command._args.front().c_str() );
                 }
 
                 continue;
