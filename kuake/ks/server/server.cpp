@@ -16,7 +16,7 @@ import : session;
 // ============== KuakeServer =================================================
 // ============================================================================
 
-export struct KuakeServer final : tire::Servant {
+export struct KuakeServer final {
     KuakeServer( const KuakeServer& other ) = delete;
     KuakeServer( KuakeServer&& other ) = delete;
     auto operator=( const KuakeServer& other ) -> KuakeServer& = delete;

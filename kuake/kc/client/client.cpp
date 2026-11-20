@@ -40,7 +40,7 @@ import : testscene;
 // ============== KuakeClient =================================================
 // ============================================================================
 
-export struct KuakeClient final : tire::Servant {
+export struct KuakeClient final : tire::InputListener {
     KuakeClient( const KuakeClient& other ) = delete;
     KuakeClient( KuakeClient&& other ) = delete;
     auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
@@ -62,7 +62,7 @@ export struct KuakeClient final : tire::Servant {
         kDefaultIdPath = tire::EngControl::basePath() / "id1";
 
         // Initialize Input object.
-        _input = std::make_unique<tire::Input>();
+        _input = std::make_unique<tire::Input>( this );
 
         initWindowAndContext();
 
@@ -152,6 +152,11 @@ export struct KuakeClient final : tire::Servant {
     }
 
 private:
+    // Input listener interface.
+    auto onKeyboardPress( int key ) -> void override;
+    auto onMouseMove() -> void override;
+
+    // GLFW related.
     auto initWindowAndContext() -> void;
     auto initWindowCallbacks() -> void;
 

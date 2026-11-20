@@ -35,13 +35,13 @@ find_library(LIBUV_LIBRARIES NAMES uv libuv)
 # C++20 modules helper
 # =================================================
 function(kuake_module name)
-  cmake_parse_arguments(M "" "" "DEPS" ${ARGN})
+  cmake_parse_arguments(M "" "BASE_DIR" "DEPS" ${ARGN})
   file(GLOB_RECURSE srcs CONFIGURE_DEPENDS
-       "${CMAKE_CURRENT_SOURCE_DIR}/modules/${name}/*.cpp")
+       "${CMAKE_CURRENT_SOURCE_DIR}/${M_BASE_DIR}/${name}/*.cpp")
   add_library(${name} STATIC)
   target_sources(${name} PUBLIC
     FILE_SET CXX_MODULES TYPE CXX_MODULES
-      BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/modules"
+      BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/${M_BASE_DIR}"
       FILES ${srcs})
   target_compile_features(${name} PUBLIC cxx_std_26)
   if(M_DEPS)
@@ -67,130 +67,141 @@ endfunction()
 # Define modules
 # =================================================
 
-kuake_module(algebra)
+kuake_module(algebra BASE_DIR modules)
 
-kuake_module(io       DEPS uv
+kuake_module(io       BASE_DIR modules
+                      DEPS uv
 )
 
-kuake_module(log)
+kuake_module(log BASE_DIR modules)
 
-kuake_module(image         DEPS log
-                                 algebra
+kuake_module(image         BASE_DIR modules
+                           DEPS log
+                           algebra
 )
 
-kuake_module(context       DEPS log
-                                 engcontrol
-                                 image
-                                 vulkan
+kuake_module(context       BASE_DIR modules
+                           DEPS log
+                           engcontrol
+                           image
+                           vulkan
 )
 
-kuake_module(mesh         DEPS log 
-                                algebra 
-                                context
+kuake_module(mesh         BASE_DIR modules
+                          DEPS log
+                          algebra
+                          context
 )
 
-kuake_module(ui           DEPS log 
-                                algebra
-                                image
+kuake_module(ui           BASE_DIR modules
+                          DEPS log
+                          algebra
+                          image
 )
 
-kuake_module(program      DEPS log
-                                 engcontrol
-                                 context
-                                vulkan
-                                glslang
-                                glslang-default-resource-limits
-                                SPIRV-Tools-opt
-                                SPIRV-Tools
-                                SPIRV
+kuake_module(program      BASE_DIR modules
+                          DEPS log
+                          engcontrol
+                          context
+                          vulkan
+                          glslang
+                          glslang-default-resource-limits
+                          SPIRV-Tools-opt
+                          SPIRV-Tools
+                          SPIRV
 )
 
-kuake_module(vkresources  DEPS context
-                                image
+kuake_module(vkresources  BASE_DIR modules
+                          DEPS context
+                          image
 )
 
-kuake_module(pipeline     DEPS log
-                                context
-                                program
-                                algebra
+kuake_module(pipeline     BASE_DIR modules
+                          DEPS log
+                          context
+                          program
+                          algebra
 )
 
-kuake_module(graph        DEPS vkresources
-                                pipeline
-                                algebra
-                                mesh
-                                context
-                                mdl
+kuake_module(graph        BASE_DIR modules
+                          DEPS vkresources
+                          pipeline
+                          algebra
+                          mesh
+                          context
+                          mdl
 )
 
-kuake_module(render       DEPS log
-                                 engcontrol
-                                 vulkan
-                                context 
-                                program 
-                                ui 
-                                algebra
-                                vkresources 
-                                graph 
-                                pipeline
+kuake_module(render       BASE_DIR modules
+                          DEPS log
+                          engcontrol
+                          vulkan
+                          context
+                          program
+                          ui
+                          algebra
+                          vkresources
+                          graph
+                          pipeline
 )
 
-kuake_module(pak)
+kuake_module(pak BASE_DIR modules)
 
-kuake_module(input)
-
-kuake_module(mdl          DEPS log
-                                context
-                                pipeline
-                                algebra
-                                image
-                                vkresources
+kuake_module(mdl          BASE_DIR modules
+                          DEPS log
+                          context
+                          pipeline
+                          algebra
+                          image
+                          vkresources
 )
 
-kuake_module(level)
+kuake_module(level BASE_DIR modules)
 
-kuake_module(transport DEPS io
-                              uv
+kuake_module(transport BASE_DIR modules
+                       DEPS io
+                       uv
 )
 
-kuake_module(engcontrol)
+kuake_module(engcontrol BASE_DIR modules)
 
-kuake_module(console)
+kuake_module(console BASE_DIR modules)
 
-kuake_module(client       DEPS log
-                                 engcontrol
-                                 graph
-                                 context
-                                 input
-                                algebra
-                                mesh
-                                program
-                                pipeline
-                                render
-                                glfw
-                                vulkan
-                                pak
-                                level
-                                mdl
-                                image
-                                io
-                                transport
-                                uv
+kuake_module(input BASE_DIR kuake/kc)
+
+kuake_module(client       BASE_DIR kuake/kc
+                          DEPS log
+                          engcontrol
+                          graph
+                          context
+                          input
+                          algebra
+                          mesh
+                          program
+                          pipeline
+                          render
+                          glfw
+                          vulkan
+                          pak
+                          level
+                          mdl
+                          image
+                          io
+                          transport
+                          uv
 )
 
-kuake_module(server         DEPS log
-                                engcontrol
-                                io
-                                transport
+kuake_module(server         BASE_DIR kuake/ks
+                            DEPS log
+                            engcontrol
+                            io
+                            transport
 )
+
 
 # =================================================
 # kuake client executable
 # =================================================
-
-file(GLOB_RECURSE CLIENT_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/kc/src/*.cpp")
-target_sources(client PUBLIC FILE_SET CXX_MODULES TYPE CXX_MODULES
-  BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/kc" FILES ${CLIENT_SRC})
 
 add_executable(kc kuake/kc/main.cpp)
 target_compile_features(kc PRIVATE cxx_std_26)
@@ -199,10 +210,6 @@ target_link_libraries(kc PRIVATE client)
 # =================================================
 # kuake server executable
 # =================================================
-
-file(GLOB_RECURSE SERVER_SRC CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/ks/src/*.cpp")
-target_sources(server PUBLIC FILE_SET CXX_MODULES TYPE CXX_MODULES
-  BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/kuake/ks" FILES ${SERVER_SRC})
 
 add_executable(ks kuake/ks/main.cpp)
 target_compile_features(ks PRIVATE cxx_std_26)
