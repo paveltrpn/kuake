@@ -6,4 +6,5 @@ export import : glfw;
 export import : input;
 export import : keys;
 export import : session;
+export import : sessiondef;
 export import : testscene;
