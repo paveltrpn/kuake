@@ -7,9 +7,9 @@ export module render : render;
 import engcontrol;
 import graph;
 import log;
+import ui;
 
 import : timer;
-import : uivk;
 import : testbox;
 
 namespace tire {

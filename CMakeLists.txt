@@ -97,6 +97,12 @@ kuake_module(ui           BASE_DIR modules
                           DEPS log
                           algebra
                           image
+                          context
+                          engcontrol
+                          program
+                          pipeline
+                          vkresources
+                          vulkan
 )
 
 kuake_module(program      BASE_DIR modules

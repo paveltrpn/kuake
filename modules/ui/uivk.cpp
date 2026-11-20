@@ -14,17 +14,19 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-export module render : uivk;
+export module ui : uivk;
 
 import context;
 import engcontrol;
 import image;
 import log;
-import ui;
 import program;
 import pipeline;
 import vkresources;
 
+import : ui;
+import : label;
+import : billboard;
 import : uicomponentvisitor;
 import : uigeometrybuffer;
 

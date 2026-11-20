@@ -13,11 +13,13 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-export module render : uigeometrybuffer;
+export module ui : uigeometrybuffer;
 
 import context;
 import log;
-import ui;
+
+import : label;
+import : billboard;
 
 namespace tire {
 

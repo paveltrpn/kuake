@@ -3,10 +3,11 @@ module;
 #include <vulkan/vulkan.h>
 #include "vulkan/vulkan_core.h"
 
-export module render : uicomponentvisitor;
+export module ui : uicomponentvisitor;
 
 import : uigeometrybuffer;
-import ui;
+import : label;
+import : billboard;
 
 namespace tire {
 
