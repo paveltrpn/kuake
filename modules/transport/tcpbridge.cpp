@@ -397,13 +397,7 @@ auto TcpBridge::connect( std::string host, uint16_t port, TcpBridgeRetryOptions 
 }
 
 auto TcpBridge::read() -> Task<TcpBridgeMessage> {
-    enum class ReadState {
-        CHECK_SESSION,
-        AWAITING_DATA,
-        HANDLING_READ_RESULT,
-        DECODING,
-        COMPLETE
-    };
+    enum class ReadState { CHECK_SESSION, AWAITING_DATA, HANDLING_READ_RESULT, DECODING, COMPLETE };
 
     auto state{ ReadState::CHECK_SESSION };
     auto connection = std::shared_ptr<TcpConnection>{};
