@@ -6,8 +6,10 @@ module;
 
 export module server : server;
 
+import engcontrol;
 import transport;
 import log;
+
 import : session;
 
 // ============================================================================
@@ -15,12 +17,16 @@ import : session;
 // ============================================================================
 
 export struct KuakeServer final {
-    KuakeServer() = default;
-
     KuakeServer( const KuakeServer& other ) = delete;
     KuakeServer( KuakeServer&& other ) = delete;
     auto operator=( const KuakeServer& other ) -> KuakeServer& = delete;
     auto operator=( KuakeServer&& other ) -> KuakeServer& = delete;
+
+    KuakeServer() {
+        //
+        // Initialize EngControl singleton.
+        tire::EngControl::init();
+    };
 
     ~KuakeServer() = default;
 
@@ -32,6 +38,12 @@ export struct KuakeServer final {
 
         // TODO: maybe initial suspend never?
         session.start();
+
+        // TODO: working cycle of server.
+        // while ( 1 ) {
+        //     // Do server stuff
+        //     tire::EngControl::execute();
+        // }
 
         std::unique_lock lock{ completion._mutex };
         completion._condition.wait( lock, [&completion]() -> bool {

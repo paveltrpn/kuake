@@ -1,0 +1,267 @@
+module;
+
+#include <condition_variable>
+#include <cstdint>
+#include <cstdlib>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <print>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <uv.h>
+
+#include <GLFW/glfw3.h>
+
+#include <vulkan/vulkan.h>
+#include <vulkan/vulkan_core.h>
+#include <vulkan/vk_enum_string_helper.h>
+
+export module client : client;
+
+import engcontrol;
+import context;
+import graph;
+import log;
+import mdl;
+import pak;
+import program;
+import render;
+import transport;
+import input;
+
+import : session;
+import : testscene;
+
+// ============================================================================
+// ============== KuakeClient =================================================
+// ============================================================================
+
+export struct KuakeClient final : tire::InputListener {
+    KuakeClient( const KuakeClient& other ) = delete;
+    KuakeClient( KuakeClient&& other ) = delete;
+    auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
+    auto operator=( KuakeClient&& other ) -> KuakeClient& = delete;
+
+    KuakeClient( int argc, char** argv )
+        : _bridge{ std::make_unique<tire::TcpBridge>() } {
+        parseCmdLineArgs( argc, argv );
+
+        // Initialize EngControl singleton.
+        tire::EngControl::init();
+
+        tire::EngControl::addCommand( "quit", [this]( const tire::CmdArgs& args ) -> void {
+            //
+            _isRun = false;
+        } );
+
+        // Default id directory can only be resolved after EngControl init.
+        kDefaultIdPath = tire::EngControl::basePath() / "id1";
+
+        // Initialize Input object.
+        _input = std::make_unique<tire::Input>( this );
+
+        initWindowAndContext();
+
+        // Initialize RenderVK object. At this point vulkan context
+        // must exist.
+        _render = std::make_unique<tire::Render>();
+
+        initWindowCallbacks();
+    }
+
+    ~KuakeClient() {
+        _render.reset();
+
+        tire::Context::instance().releaseContext();
+
+        terminateWindow();
+    }
+
+    auto loop() -> void {
+        // Minimal usage example: spawn the default ks server with no
+        // arguments, the net session below absorbs its startup latency.
+        startLocalServer( "" );
+
+        _session = runNetSession( *_bridge, _sessionCompletion );
+        // TODO: maybe initial suspend never?
+        _session.start();
+
+        // All pak work happens here, before the render loop: every *.pak
+        // file from the id directory is loaded at startup and the mdl test
+        // scene is built from it. The id directory defaults to
+        // basePath()/id1 and can be overridden with --id_dir.
+        auto idDir = kDefaultIdPath;
+
+        if ( _id1Path.has_value() ) {
+            idDir = _id1Path.value();
+        }
+
+        auto paks = std::make_shared<tire::PakCollection>( idDir );
+
+        if ( _listPakEntries ) {
+            listPakEntries( paks );
+        }
+
+        auto scene = mdlScene( paks );
+
+        _render->attachScene( std::move( scene ) );
+
+        _render->preLoop();
+
+        while ( _isRun ) {
+            // glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN );
+            // glfwGetWindowSize( _window, &width, &height );
+            // glfwSetCursorPos( _window, static_cast<double>( width ) * 0.5, static_cast<double>( height ) * 0.5 );
+            // glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_NORMAL );
+
+            pollEvents();
+
+            pumpServerLoop();
+
+            tire::EngControl::execute();
+
+            _render->frame();
+        }
+
+        _render->postLoop();
+
+        _bridge->close();
+
+        windowShouldClose();
+
+        std::unique_lock lock{ _sessionCompletion._mutex };
+        _sessionCompletion._condition.wait( lock, [this]() -> bool {
+            //
+            return _sessionCompletion._finished;
+        } );
+        lock.unlock();
+
+        if ( _session.exception() ) {
+            tire::log::error()( "kc: network session terminated by exception" );
+        }
+
+        // Join the event loop thread before the completed session frame is
+        // destroyed by ~Task: the coroutine now runs to completion on that thread.
+        _bridge.reset();
+
+        killLocalServer();
+    }
+
+private:
+    // Input listener interface.
+    auto onKeyboardPress( int key ) -> void override;
+    auto onMouseMove() -> void override;
+
+    // GLFW related.
+    auto initWindowAndContext() -> void;
+    auto initWindowCallbacks() -> void;
+
+    auto pollEvents() -> void;
+    auto windowShouldClose() -> void;
+    auto terminateWindow() -> void;
+
+    // Spawn the ks server executable next to this executable as a child
+    // process on the libuv default loop. The argument string is tokenized on
+    // whitespace and appended to the server argv.
+    //
+    // Precondition - always call on start of client, assume that client process
+    // never been started before.
+    auto startLocalServer( std::string args ) -> void;
+
+    auto killLocalServer() -> void;
+
+    // Pump the server process loop: child exit callbacks fire here.
+    auto pumpServerLoop() -> void;
+
+    auto parseCmdLineArgs( int argc, char** argv ) -> void {
+        for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
+            const auto arg = std::string{ argv[i] };
+
+            if ( arg == "--help" ) {
+                printHelp();
+
+                std::exit( 0 );
+            }
+
+            if ( arg == "--id_dir" ) {
+                if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
+                    throw std::runtime_error( "client: --id_dir requires a path argument" );
+                }
+
+                ++i;
+
+                _id1Path = std::string{ argv[i] };
+
+                continue;
+            }
+
+            if ( arg == "--paklist" ) {
+                _listPakEntries = true;
+
+                continue;
+            }
+
+            tire::log::warning()( "client: unknown command line argument \"{}\"", arg );
+        }
+    }
+
+    auto printHelp() -> void {
+        std::println( "usage: kc [options]" );
+        std::println( "" );
+        std::println( "options:" );
+        std::println( "  --id_dir <path>  path to the id1 directory (default: <base_path>/id1)" );
+        std::println( "  --paklist        list all pak entries at startup, then run normally" );
+        std::println( "  --help           print this help and exit" );
+    }
+
+    auto listPakEntries( const std::shared_ptr<tire::PakCollection>& paks ) -> void {
+        for ( const auto& pak : paks->paks() ) {
+            const auto entries = pak->entries();
+
+            std::println( "pak: {} ({} entries)", pak->path().string(), entries.size() );
+
+            for ( const auto& entry : entries ) {
+                std::println( "  {} ({} bytes)", entry._name, entry._size );
+            }
+        }
+    }
+
+private:
+    bool _isRun{ true };
+
+    GLFWwindow* _window{};
+    GLFWmonitor* _monitor{};
+
+    std::unique_ptr<tire::Input> _input{};
+    std::unique_ptr<tire::Render> _render{};
+
+    std::string kDefaultIdPath{};
+
+    std::optional<std::string> _id1Path{ std::nullopt };
+    bool _listPakEntries{ false };
+
+    // Server conection bridge.
+    //
+    // The network session runs on the bridge's own libuv thread, the
+    // render loop below is untouched by it.
+    std::unique_ptr<tire::TcpBridge> _bridge{};
+    tire::Task<int> _session{};
+    ClientSessionCompletion _sessionCompletion{};
+
+    // Server child process state, driven on the libuv default loop.
+    uv_loop_t* _localServerloop = uv_default_loop();
+    uv_process_t _process{};
+    uv_timer_t _killTimer{};
+
+    bool _processValid{ false };
+    bool _killTimerValid{ false };
+    bool _serverRunning{ false };
+    bool _serverExited{ true };
+
+private:
+    static constexpr uint64_t kTerminateGraceMilliseconds{ 500 };
+};
