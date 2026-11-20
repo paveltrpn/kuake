@@ -167,6 +167,11 @@ kuake_module(engcontrol BASE_DIR modules)
 
 kuake_module(console BASE_DIR modules)
 
+kuake_module(process BASE_DIR modules
+             DEPS log
+             uv
+)
+
 kuake_module(client       BASE_DIR kuake/kc
                           DEPS log
                           engcontrol
@@ -183,6 +188,7 @@ kuake_module(client       BASE_DIR kuake/kc
                           level
                           mdl
                           image
+                          process
                           io
                           transport
                           uv

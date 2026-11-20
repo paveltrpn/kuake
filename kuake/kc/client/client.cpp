@@ -12,8 +12,6 @@ module;
 #include <string_view>
 #include <vector>
 
-#include <uv.h>
-
 #include <GLFW/glfw3.h>
 
 #include <vulkan/vulkan.h>
@@ -28,6 +26,7 @@ import graph;
 import log;
 import mdl;
 import pak;
+import process;
 import program;
 import render;
 import transport;
@@ -81,7 +80,9 @@ export struct KuakeClient final {
     auto loop() -> void {
         // Minimal usage example: spawn the default ks server with no
         // arguments, the net session below absorbs its startup latency.
-        startLocalServer( "" );
+        auto process = tire::Process{};
+
+        process.start( "" );
 
         _session = runNetSession( *_bridge, _sessionCompletion );
         // TODO: maybe initial suspend never?
@@ -117,7 +118,7 @@ export struct KuakeClient final {
 
             pollEvents();
 
-            pumpServerLoop();
+            process.pump();
 
             tire::EngControl::execute();
 
@@ -145,7 +146,7 @@ export struct KuakeClient final {
         // destroyed by ~Task: the coroutine now runs to completion on that thread.
         _bridge.reset();
 
-        killLocalServer();
+        process.kill();
     }
 
 private:
@@ -160,19 +161,6 @@ private:
     auto pollEvents() -> void;
     auto windowShouldClose() -> void;
     auto terminateWindow() -> void;
-
-    // Spawn the ks server executable next to this executable as a child
-    // process on the libuv default loop. The argument string is tokenized on
-    // whitespace and appended to the server argv.
-    //
-    // Precondition - always call on start of client, assume that client process
-    // never been started before.
-    auto startLocalServer( std::string args ) -> void;
-
-    auto killLocalServer() -> void;
-
-    // Pump the server process loop: child exit callbacks fire here.
-    auto pumpServerLoop() -> void;
 
     auto parseCmdLineArgs( int argc, char** argv ) -> void {
         for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
@@ -247,17 +235,4 @@ private:
     std::unique_ptr<tire::TcpBridge> _bridge{};
     tire::Task<int> _session{};
     ClientSessionCompletion _sessionCompletion{};
-
-    // Server child process state, driven on the libuv default loop.
-    uv_loop_t* _localServerloop = uv_default_loop();
-    uv_process_t _process{};
-    uv_timer_t _killTimer{};
-
-    bool _processValid{ false };
-    bool _killTimerValid{ false };
-    bool _serverRunning{ false };
-    bool _serverExited{ true };
-
-private:
-    static constexpr uint64_t kTerminateGraceMilliseconds{ 500 };
 };
