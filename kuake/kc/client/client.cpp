@@ -31,7 +31,7 @@ import pak;
 import program;
 import render;
 import transport;
-import input;
+import : keys;
 
 import : session;
 import : testscene;
@@ -40,7 +40,7 @@ import : testscene;
 // ============== KuakeClient =================================================
 // ============================================================================
 
-export struct KuakeClient final : tire::InputListener {
+export struct KuakeClient final {
     KuakeClient( const KuakeClient& other ) = delete;
     KuakeClient( KuakeClient&& other ) = delete;
     auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
@@ -60,9 +60,6 @@ export struct KuakeClient final : tire::InputListener {
 
         // Default id directory can only be resolved after EngControl init.
         kDefaultIdPath = tire::EngControl::basePath() / "id1";
-
-        // Initialize Input object.
-        _input = std::make_unique<tire::Input>( this );
 
         initWindowAndContext();
 
@@ -152,9 +149,9 @@ export struct KuakeClient final : tire::InputListener {
     }
 
 private:
-    // Input listener interface.
-    auto onKeyboardPress( int key ) -> void override;
-    auto onMouseMove() -> void override;
+    // Input entry points, called directly from the GLFW callbacks.
+    auto eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void;
+    auto mouseMotion( int dx, int dy ) -> void;
 
     // GLFW related.
     auto initWindowAndContext() -> void;
@@ -236,7 +233,6 @@ private:
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};
 
-    std::unique_ptr<tire::Input> _input{};
     std::unique_ptr<tire::Render> _render{};
 
     std::string kDefaultIdPath{};

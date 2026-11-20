@@ -167,14 +167,11 @@ kuake_module(engcontrol BASE_DIR modules)
 
 kuake_module(console BASE_DIR modules)
 
-kuake_module(input BASE_DIR kuake/kc)
-
 kuake_module(client       BASE_DIR kuake/kc
                           DEPS log
                           engcontrol
                           graph
                           context
-                          input
                           algebra
                           mesh
                           program

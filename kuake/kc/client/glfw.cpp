@@ -18,7 +18,7 @@ module;
 
 export module client : glfw;
 
-import input;
+import : keys;
 
 import : client;
 
@@ -445,7 +445,7 @@ auto KuakeClient::initWindowCallbacks() -> void {
             return;
         }
         // NOTE: zeroed scanacode, it may be useful...
-        client->_input->eventWithKeycode( mappedKey.value(), action == GLFW_PRESS, 0 );
+        client->eventWithKeycode( mappedKey.value(), action == GLFW_PRESS, 0 );
     } );
 
     glfwSetMouseButtonCallback( _window, []( GLFWwindow* window, int button, int action, int mods ) -> void {

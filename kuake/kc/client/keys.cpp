@@ -3,7 +3,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 
-export module input : keys;
+export module client : keys;
 
 namespace tire {
 
