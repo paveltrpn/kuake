@@ -35,8 +35,12 @@ export struct TimeoutAwaitable final : AwaitableState<TimeoutResult> {
     auto operator=( const TimeoutAwaitable& other ) -> TimeoutAwaitable& = delete;
     auto operator=( TimeoutAwaitable&& other ) -> TimeoutAwaitable& = delete;
 
-    [[nodiscard]] auto await_ready() const noexcept -> bool;
+    [[nodiscard]]
+    auto await_ready() const noexcept -> bool;
+
     auto await_suspend( std::coroutine_handle<> coroutine ) noexcept -> void;
+
+    [[nodiscard]]
     auto await_resume() const noexcept -> int;
 
 private:
