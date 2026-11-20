@@ -80,7 +80,7 @@ export struct KuakeClient final {
     }
 
     auto loop() -> void {
-        // Minimal usage example: spawn the default ks server with no
+        // Spawn the default ks server with no
         // arguments, the net session below absorbs its startup latency.
         auto process = tire::Process{};
         process.start( "" );
@@ -151,7 +151,7 @@ export struct KuakeClient final {
 
         // Join the event loop thread before the completed session frame is
         // destroyed by ~Task: the coroutine now runs to completion on that thread.
-        // _bridge.reset();
+        // bridge.close();
 
         process.kill();
     }
