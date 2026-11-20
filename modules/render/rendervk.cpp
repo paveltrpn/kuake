@@ -10,7 +10,6 @@ import log;
 import ui;
 
 import : timer;
-import : testbox;
 
 namespace tire {
 
@@ -22,8 +21,6 @@ export struct Render final {
     explicit Render() {
         try {
             _ui = std::make_shared<UiVK>();
-            _testBox = std::make_shared<TestBox>();
-            _testBox->setPosition( 0.0f, 0.0f, -2.5f );
         } catch ( const std::runtime_error& e ) {
             log::fatal()( "Exception thrown while creating render:\n{}", e.what() );
         }
@@ -60,9 +57,6 @@ private:
 
     // Ui.
     std::shared_ptr<UiVK> _ui{};
-
-    // Test box.
-    std::shared_ptr<TestBox> _testBox{};
 
     Timer _timer{};
 };

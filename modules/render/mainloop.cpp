@@ -85,7 +85,6 @@ auto Render::frame() -> void {
         renderScope.begin();
 
         _scene->walk( renderScope.buffer(), _timer.frameDuration<float>() );
-        // _testBox->draw( renderScope.buffer(), _timer.floatFrameDuration() );
         _ui->draw( renderScope.buffer(), _currentFrame );
 
         renderScope.end();
