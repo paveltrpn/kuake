@@ -165,6 +165,10 @@ private:
     auto windowShouldClose() -> void;
     auto terminateWindow() -> void;
 
+    // Runs alongside the render loop: connects to the ks server with retry,
+    // handshakes, then pings every fixed delay and logs each received pong.
+    auto runNetSession( tire::TcpBridge* bridge, ClientSessionCompletion* completion ) -> tire::Task<int>;
+
     auto parseCmdLineArgs( int argc, char** argv ) -> void {
         for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
             const auto arg = std::string{ argv[i] };
@@ -217,10 +221,6 @@ private:
             }
         }
     }
-
-    // Runs alongside the render loop: connects to the ks server with retry,
-    // handshakes, then pings every fixed delay and logs each received pong.
-    auto runNetSession( tire::TcpBridge* bridge, ClientSessionCompletion* completion ) -> tire::Task<int>;
 
 private:
     bool _isRun{ true };
