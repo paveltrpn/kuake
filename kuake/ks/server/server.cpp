@@ -16,112 +16,116 @@ import log;
 
 import : session;
 
-// ============================================================================
-// ============== KuakeServer =================================================
-// ============================================================================
+namespace tire {
 
-export struct KuakeServer final {
-    KuakeServer( const KuakeServer& other ) = delete;
-    KuakeServer( KuakeServer&& other ) = delete;
-    auto operator=( const KuakeServer& other ) -> KuakeServer& = delete;
-    auto operator=( KuakeServer&& other ) -> KuakeServer& = delete;
+    // ============================================================================
+    // ============== KuakeServer =================================================
+    // ============================================================================
 
-    KuakeServer()
-        : _bridge{ std::make_unique<tire::TcpBridge>() } {
-        //
-        // Initialize EngControl singleton.
-        tire::EngControl::init();
-    };
+    export struct KuakeServer final {
+        KuakeServer( const KuakeServer& other ) = delete;
+        KuakeServer( KuakeServer&& other ) = delete;
+        auto operator=( const KuakeServer& other ) -> KuakeServer& = delete;
+        auto operator=( KuakeServer&& other ) -> KuakeServer& = delete;
 
-    ~KuakeServer() = default;
-
-    auto run() -> int {
-        _session = serveClients();
-
-        // TODO: maybe initial suspend never?
-        _session.start();
-
-        // TODO: working cycle of server.
-        // while ( 1 ) {
-        //     // Do server stuff
-        //     tire::EngControl::execute();
-        // }
-
-        std::unique_lock lock{ _sessionCompletion._mutex };
-        _sessionCompletion._condition.wait( lock, [this]() -> bool {
+        KuakeServer()
+            : _bridge{ std::make_unique<tire::TcpBridge>() } {
             //
-            return _sessionCompletion._finished;
-        } );
+            // Initialize EngControl singleton.
+            tire::EngControl::init();
+        };
 
-        lock.unlock();
+        ~KuakeServer() = default;
 
-        _bridge->close();
+        auto run() -> int {
+            _session = serveClients();
 
-        // Join the event loop thread before the completed session frame is
-        // destroyed by ~Task: the coroutine now runs to completion on that thread.
-        _bridge.reset();
+            // TODO: maybe initial suspend never?
+            _session.start();
 
-        if ( _session.exception() ) {
-            tire::log::error()( "ks: session terminated by exception" );
+            // TODO: working cycle of server.
+            // while ( 1 ) {
+            //     // Do server stuff
+            //     tire::EngControl::execute();
+            // }
 
-            return 1;
+            std::unique_lock lock{ _sessionCompletion._mutex };
+            _sessionCompletion._condition.wait( lock, [this]() -> bool {
+                //
+                return _sessionCompletion._finished;
+            } );
+
+            lock.unlock();
+
+            _bridge->close();
+
+            // Join the event loop thread before the completed session frame is
+            // destroyed by ~Task: the coroutine now runs to completion on that thread.
+            _bridge.reset();
+
+            if ( _session.exception() ) {
+                tire::log::error()( "ks: session terminated by exception" );
+
+                return 1;
+            }
+
+            return _session.get();
         }
 
-        return _session.get();
-    }
+    private:
+        // Serves clients one after another on a single listener and gives up only on
+        // listen or accept failure; per-client errors just move on to the next client.
+        auto serveClients() -> tire::Task<int> {
+            auto& bridge = *_bridge;
+            auto& completion = _sessionCompletion;
 
-private:
-    // Serves clients one after another on a single listener and gives up only on
-    // listen or accept failure; per-client errors just move on to the next client.
-    auto serveClients() -> tire::Task<int> {
-        auto& bridge = *_bridge;
-        auto& completion = _sessionCompletion;
+            auto status = 0;
 
-        auto status = 0;
+            const auto listenStatus = co_await bridge.listen( std::string{ kServerHost }, kServerPort );
 
-        const auto listenStatus = co_await bridge.listen( std::string{ kServerHost }, kServerPort );
+            if ( listenStatus != 0 ) {
+                tire::log::error()( "ks: listen on {}:{} failed: {}", kServerHost, kServerPort, uv_strerror( listenStatus ) );
 
-        if ( listenStatus != 0 ) {
-            tire::log::error()( "ks: listen on {}:{} failed: {}", kServerHost, kServerPort, uv_strerror( listenStatus ) );
+                status = 1;
+            } else {
+                tire::log::info()( "ks: listening on {}:{}", kServerHost, kServerPort );
 
-            status = 1;
-        } else {
-            tire::log::info()( "ks: listening on {}:{}", kServerHost, kServerPort );
+                auto serving = true;
 
-            auto serving = true;
+                while ( serving ) {
+                    const auto clientStatus = co_await runClientSession( bridge );
 
-            while ( serving ) {
-                const auto clientStatus = co_await runClientSession( bridge );
+                    if ( clientStatus == 0 ) {
+                        tire::log::info()( "ks: waiting for the next client..." );
+                    } else {
+                        tire::log::warning()( "ks: client session failed, waiting for the next client..." );
+                    }
 
-                if ( clientStatus == 0 ) {
-                    tire::log::info()( "ks: waiting for the next client..." );
-                } else {
-                    tire::log::warning()( "ks: client session failed, waiting for the next client..." );
-                }
+                    const auto acceptStatus = co_await bridge.accept();
 
-                const auto acceptStatus = co_await bridge.accept();
+                    if ( acceptStatus != 0 ) {
+                        tire::log::error()( "ks: accept failed: {}", uv_strerror( acceptStatus ) );
 
-                if ( acceptStatus != 0 ) {
-                    tire::log::error()( "ks: accept failed: {}", uv_strerror( acceptStatus ) );
-
-                    serving = false;
-                    status = 1;
+                        serving = false;
+                        status = 1;
+                    }
                 }
             }
+
+            {
+                const std::scoped_lock lock{ completion._mutex };
+                completion._finished = true;
+            }
+
+            completion._condition.notify_all();
+
+            co_return status;
         }
 
-        {
-            const std::scoped_lock lock{ completion._mutex };
-            completion._finished = true;
-        }
+    private:
+        std::unique_ptr<tire::TcpBridge> _bridge{};
+        tire::Task<int> _session{};
+        SessionCompletion _sessionCompletion{};
+    };
 
-        completion._condition.notify_all();
-
-        co_return status;
-    }
-
-private:
-    std::unique_ptr<tire::TcpBridge> _bridge{};
-    tire::Task<int> _session{};
-    SessionCompletion _sessionCompletion{};
-};
+}  // namespace tire

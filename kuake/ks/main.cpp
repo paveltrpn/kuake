@@ -8,7 +8,7 @@ auto main( int argc, char** argv ) -> int {
     std::println( "start kuake server..." );
 
     try {
-        auto server = KuakeServer{};
+        auto server = tire::KuakeServer{};
 
         return server.run();
     } catch ( const std::exception& e ) {
