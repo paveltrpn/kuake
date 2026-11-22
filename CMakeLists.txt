@@ -138,19 +138,6 @@ kuake_module(graph        BASE_DIR modules
                           mdl
 )
 
-kuake_module(render       BASE_DIR modules
-                          DEPS log
-                          engcontrol
-                          vulkan
-                          context
-                          program
-                          ui
-                          algebra
-                          vkresources
-                          graph
-                          pipeline
-)
-
 kuake_module(pak BASE_DIR modules)
 
 kuake_module(mdl          BASE_DIR modules
@@ -187,7 +174,6 @@ kuake_module(client       BASE_DIR kuake/kc
                           mesh
                           program
                           pipeline
-                          render
                           glfw
                           vulkan
                           pak
@@ -198,6 +184,8 @@ kuake_module(client       BASE_DIR kuake/kc
                           io
                           transport
                           uv
+                          ui
+                          vkresources
 )
 
 kuake_module(server         BASE_DIR kuake/ks

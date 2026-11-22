@@ -1,6 +1,7 @@
 module;
 
 #include <format>
+#include <memory>
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>
@@ -13,27 +14,28 @@ module;
 #define CUBEPARAM_LABEL_POS_X 11.f
 #define CUBEPARAM_LABEL_POS_Y 39.0f
 
-module render : mainloop;
+module client : mainloop;
 
 import context;
 import log;
 import program;
 import graph;
+import ui;
 
+import : client;
+import : timer;
 import : render;
 
-namespace tire {
-
-auto Render::preLoop() -> void {
+auto KuakeClient::preLoop() -> void {
     if ( !_scene.get() ) {
-        log::fatal()( "No scene attached!!!" );
+        tire::log::fatal()( "No scene attached!!!" );
     }
 
-    log::notice()( "Render loop starts here..." );
+    tire::log::notice()( "Render loop starts here..." );
 }
 
-auto Render::frame() -> void {
-    auto& ctxHandle = Context::instance();
+auto KuakeClient::hostFrame() -> void {
+    auto& ctxHandle = tire::Context::instance();
 
     if ( ctxHandle.swapchainOutdated() ) {
         if ( !ctxHandle.recreateSwapchain() ) {
@@ -95,12 +97,18 @@ auto Render::frame() -> void {
     _currentFrame = ( _currentFrame + 1 ) % ctxHandle.framesCount();
 };
 
-auto Render::postLoop() -> void {
-    log::info()( "wait device idle..." );
+auto KuakeClient::postLoop() -> void {
+    tire::log::info()( "wait device idle..." );
 
     // We should wait for the logical device to finish operations
     // before exiting mainLoop and destroying the window.
-    vkDeviceWaitIdle( Context::instance().device() );
+    vkDeviceWaitIdle( tire::Context::instance().device() );
 };
 
-}  // namespace tire
+auto KuakeClient::attachScene( std::shared_ptr<tire::Scene> scene ) -> void {
+    if ( _scene.get() ) {
+        tire::log::fatal()( "Can not attach scene twice!" );
+    }
+
+    _scene = std::move( scene );
+}

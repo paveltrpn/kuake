@@ -7,7 +7,7 @@ module;
 
 #define TO_SECOND 0.000001
 
-export module render : timer;
+export module client : timer;
 
 namespace tire {
 

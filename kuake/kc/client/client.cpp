@@ -27,18 +27,20 @@ import mdl;
 import pak;
 import process;
 import program;
-import render;
 import transport;
+import ui;
 
 import : keys;
+import : render;
 import : testscene;
 import : sessiondef;
+import : timer;
 
 // ============================================================================
 // ============== KuakeClient =================================================
 // ============================================================================
 
-export struct KuakeClient final {
+export struct KuakeClient final : tire::Render {
     KuakeClient( const KuakeClient& other ) = delete;
     KuakeClient( KuakeClient&& other ) = delete;
     auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
@@ -60,15 +62,19 @@ export struct KuakeClient final {
 
         initWindowAndContext();
 
-        // Initialize RenderVK object. At this point vulkan context
+        // Initialize UiVK object. At this point vulkan context
         // must exist.
-        _render = std::make_unique<tire::Render>();
+        try {
+            _ui = std::make_shared<tire::UiVK>();
+        } catch ( const std::runtime_error& e ) {
+            tire::log::fatal()( "Exception thrown while creating ui:\n{}", e.what() );
+        }
 
         initWindowCallbacks();
     }
 
     ~KuakeClient() {
-        _render.reset();
+        _ui.reset();
 
         tire::Context::instance().releaseContext();
 
@@ -109,9 +115,9 @@ export struct KuakeClient final {
 
         auto scene = mdlScene( paks );
 
-        _render->attachScene( std::move( scene ) );
+        attachScene( std::move( scene ) );
 
-        _render->preLoop();
+        preLoop();
 
         while ( _isRun ) {
             // glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN );
@@ -125,10 +131,10 @@ export struct KuakeClient final {
 
             tire::EngControl::execute();
 
-            _render->frame();
+            hostFrame();
         }
 
-        _render->postLoop();
+        postLoop();
 
         bridge.close();
 
@@ -156,6 +162,12 @@ private:
     // Input entry points, called directly from the GLFW callbacks.
     auto eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void;
     auto mouseMotion( int dx, int dy ) -> void;
+
+    // Render interface entry points, implemented in the mainloop partition.
+    auto preLoop() -> void override;
+    auto hostFrame() -> void override;
+    auto postLoop() -> void override;
+    auto attachScene( std::shared_ptr<tire::Scene> scene ) -> void override;
 
     // GLFW related.
     auto initWindowAndContext() -> void;
@@ -228,7 +240,15 @@ private:
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};
 
-    std::unique_ptr<tire::Render> _render{};
+    uint32_t _currentFrame{ 0 };
+
+    // Scene.
+    std::shared_ptr<tire::Scene> _scene{};
+
+    // Ui.
+    std::shared_ptr<tire::UiVK> _ui{};
+
+    tire::Timer _timer{};
 
     std::optional<std::string> _id1Path{ std::nullopt };
     std::string kDefaultIdPath{};
