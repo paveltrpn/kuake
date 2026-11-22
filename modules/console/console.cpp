@@ -141,9 +141,6 @@ export struct Console
     // Rebuilds the ui component list from the data provided this frame.
     auto update() -> void {
         //
-        constexpr float kCubeParamLabelPosY{ 39.0f };
-        constexpr float kCubeParamLabelPosX{ 11.0f };
-        constexpr float kStringGap{ 3.2f };
 
         // Vertical offset of a page slot relative to the active page.
         const auto pageOffsetY = [this]( int page ) -> float {
@@ -158,15 +155,19 @@ export struct Console
             case ConsolePageTransitionState::START: {
                 _pageProgress = 0.0f;
                 _pageTransition = ConsolePageTransitionState::PENDING;
+
                 break;
             }
             case ConsolePageTransitionState::PENDING: {
                 _pageProgress += _frameDuration / kPageTransitionDuration;
+
                 if ( _pageProgress >= 1.0f ) {
                     _pageProgress = 1.0f;
                     _pageTransition = ConsolePageTransitionState::FINISHED;
                 }
+
                 _pageScrollOffset = static_cast<float>( _nextPage - _activePage ) * kPageHeight * _pageProgress;
+
                 break;
             }
             case ConsolePageTransitionState::FINISHED: {
@@ -175,6 +176,7 @@ export struct Console
                 _pageProgress = 0.0f;
                 _pageScrollOffset = 0.0f;
                 _pageTransition = ConsolePageTransitionState::IDLE;
+
                 break;
             }
         }
@@ -182,37 +184,52 @@ export struct Console
         // Console page.
         {
             const auto pageOffset = pageOffsetY( ConsolePagesList::CONSOLE );
-            createBillboard( kCubeParamLabelPosX - 1.5f, kCubeParamLabelPosY + 1.5f + pageOffset, 30.0f,
-                             kStringGap * 5.0f, 0.0f );
+
+            const auto consoleWidth = _viewportSize.x() * 2.0f;
+            const auto consoleHeight = _viewportSize.y() * 2.0f / 3.0f;
+
+            constexpr float kConsoleLabelMargin{ 2.0f };
+            createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f,
+                         ( _viewportSize.y() - consoleHeight ) + kConsoleLabelMargin * 2.0f + pageOffset, ":] " );
+
+            createBillboard( -_viewportSize.x(), _viewportSize.y() + pageOffset, consoleWidth, consoleHeight, 0.0f );
         }
 
         // PAGE_1: frame and camera.
         {
+            constexpr float kLookParamLabelPosY{ 39.0f };
+            constexpr float kLookParamLabelPosX{ 11.0f };
+            constexpr float kStringGap{ 3.2f };
+
             const auto pageOffset = pageOffsetY( ConsolePagesList::PAGE_1 );
-            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 0.0f + pageOffset,
+            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 0.0f + pageOffset,
                          std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ) );
 
-            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 1.0f + pageOffset,
+            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 1.0f + pageOffset,
                          std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ) );
 
-            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 2.0f + pageOffset,
+            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 2.0f + pageOffset,
                          std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() ) );
 
-            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 3.0f + pageOffset,
+            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 3.0f + pageOffset,
                          std::format( "frame duration: {:.3f}", _frameDuration ) );
 
-            createBillboard( kCubeParamLabelPosX - 1.5f, kCubeParamLabelPosY + 1.5f + pageOffset, 30.0f,
+            createBillboard( kLookParamLabelPosX - 1.5f, kLookParamLabelPosY + 1.5f + pageOffset, 30.0f,
                              kStringGap * 5.0f, 0.0f );
         }
 
         // PAGE_2: placeholder labels.
         {
+            constexpr float kBalnkParamLabelPosY{ 39.0f };
+            constexpr float kBlankParamLabelPosX{ 11.0f };
+            constexpr float kStringGap{ 3.2f };
+
             const auto pageOffset = pageOffsetY( ConsolePagesList::PAGE_2 );
-            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 0.0f + pageOffset, "page 2" );
+            createLabel( kBlankParamLabelPosX, kBalnkParamLabelPosY - kStringGap * 0.0f + pageOffset, "page 2" );
 
-            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 1.0f + pageOffset, "placeholder" );
+            createLabel( kBlankParamLabelPosX, kBalnkParamLabelPosY - kStringGap * 1.0f + pageOffset, "placeholder" );
 
-            createBillboard( kCubeParamLabelPosX - 1.5f, kCubeParamLabelPosY + 1.5f + pageOffset, 30.0f,
+            createBillboard( kBlankParamLabelPosX - 1.5f, kBalnkParamLabelPosY + 1.5f + pageOffset, 30.0f,
                              kStringGap * 5.0f, 0.0f );
         }
     }
