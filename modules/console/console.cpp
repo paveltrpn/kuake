@@ -4,6 +4,7 @@ module;
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <forward_list>
 #include <memory>
 #include <string>
@@ -34,7 +35,7 @@ import : uigeometrybuffer;
 
 namespace tire {
 
-export using UiComponent = std::variant<Label, Billboard>;
+using UiComponent = std::variant<Label, Billboard>;
 
 // ============================================================================
 // =================== Console ================================================
@@ -83,30 +84,6 @@ export struct Console
 
     ~Console() override { vkDestroySampler( Context::instance().device(), _fontSampler, nullptr ); }
 
-    auto label( float px, float py, const std::string& msg ) -> void {
-        auto l = Label{};
-
-        l.setColor( { "white" } );
-        l.setGlyphGap( 0.1f );
-        l.setPos( px, py );
-        l.draw( msg );
-
-        _componentsList.emplace_front( std::move( l ) );
-    }
-
-    auto billboard( float px, float py, float sx, float sy, float z ) -> void {
-        //
-        auto b = Billboard{};
-
-        b.setPos( px, py );
-        b.setSize( sx, sy );
-        b.setZ( z );
-        b.setColor( { "#b852ac33" } );
-        b.draw();
-
-        _componentsList.emplace_front( std::move( b ) );
-    }
-
     auto frameData( float frameDuration ) -> void override {
         //
         _frameDuration = frameDuration;
@@ -127,14 +104,32 @@ export struct Console
         _eyeVector = eye;
     }
 
-    auto upload( const VkCommandBuffer cb, uint32_t frameId ) -> void override {
+    // Rebuilds the ui component list from the data provided this frame.
+    auto update() -> void {
+        //
+        createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 0.0f,
+                     std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ) );
+
+        createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 1.0f,
+                     std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ) );
+
+        createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 2.0f,
+                     std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() ) );
+
+        createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 3.0f,
+                     std::format( "frame duration: {:.3f}", _frameDuration ) );
+
+        createBillboard( kCubeParamLabelPosX - 1.5f, kCubeParamLabelPosY + 1.5f, 30.0f, kStringGap * 5.0f, 0.0f );
+    }
+
+    auto uploadCmd( const VkCommandBuffer cb, uint32_t frameId ) -> void override {
         //
         for ( auto&& item : _componentsList ) {
             std::visit( UiComponentVisitor{ cb, _labelBuffers[frameId], _billboardBuffers[frameId] }, item );
         }
     }
 
-    auto draw( const VkCommandBuffer cb, uint32_t frameId ) -> void override {
+    auto drawCmd( const VkCommandBuffer cb, uint32_t frameId ) -> void override {
         vkCmdBindPipeline( cb, VK_PIPELINE_BIND_POINT_GRAPHICS, _pipeline->pipeline() );
 
         // =================================================================================
@@ -189,6 +184,35 @@ protected:
     std::forward_list<UiComponent> _componentsList{};
 
 private:
+    // Builds a text label with the standard ui font settings and appends it
+    // to the component list.
+    auto createLabel( float px, float py, const std::string& msg ) -> void {
+        //
+        auto l = Label{};
+
+        l.setColor( { "white" } );
+        l.setGlyphGap( 0.1f );
+        l.setPos( px, py );
+        l.draw( msg );
+
+        _componentsList.emplace_front( std::move( l ) );
+    }
+
+    // Builds a background billboard with the standard ui color and appends it
+    // to the component list.
+    auto createBillboard( float px, float py, float sx, float sy, float z ) -> void {
+        //
+        auto b = Billboard{};
+
+        b.setPos( px, py );
+        b.setSize( sx, sy );
+        b.setZ( z );
+        b.setColor( { "#b852ac33" } );
+        b.draw();
+
+        _componentsList.emplace_front( std::move( b ) );
+    }
+
     auto initDescriptorSets() -> void {
         auto pipelineDescSetLayouts = _pipeline->pipelineSescSetsLayout();
 
@@ -268,6 +292,12 @@ private:
     VkDescriptorSet _fontDescSet{};
 
 private:
+    static constexpr float kCubeParamLabelPosX{ 11.0f };
+
+    static constexpr float kCubeParamLabelPosY{ 39.0f };
+
+    static constexpr float kStringGap{ 3.2f };
+
     static constexpr int kOutputQuadsCount{ 128 * 2 };
 };
 

@@ -25,9 +25,9 @@ export struct ConsoleRender {
 
     virtual ~ConsoleRender() = default;
 
-    virtual auto upload( const VkCommandBuffer cb, uint32_t frameId ) -> void = 0;
+    virtual auto uploadCmd( const VkCommandBuffer cb, uint32_t frameId ) -> void = 0;
 
-    virtual auto draw( const VkCommandBuffer cb, uint32_t frameId ) -> void = 0;
+    virtual auto drawCmd( const VkCommandBuffer cb, uint32_t frameId ) -> void = 0;
 
     virtual auto flush( uint32_t frameId ) -> void = 0;
 };

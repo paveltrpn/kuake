@@ -1,18 +1,9 @@
 module;
 
-#include <format>
 #include <memory>
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>
-
-#define INFO_LABEL_POS_X -42.f
-#define INFO_LABEL_POS_Y 38.0f
-
-#define STRING_GAP 3.2f
-
-#define CUBEPARAM_LABEL_POS_X 11.f
-#define CUBEPARAM_LABEL_POS_Y 39.0f
 
 module client : hostframe;
 
@@ -59,20 +50,7 @@ auto KuakeClient::hostFrame() -> void {
     _console->cameraAnglesData( _scene->camera()->azimuth(), _scene->camera()->elevation() );
     _console->eyeVectorData( _scene->camera()->look() );
 
-    _console->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 0.0f,
-                std::format( "pos: {:.1f} {:.1f} {:.1f}", _scene->camera()->eye().x(), _scene->camera()->eye().y(),
-                             _scene->camera()->eye().z() ) );
-    _console->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 1.0f,
-                std::format( "look: {:.1f} {:.1f} {:.1f}", _scene->camera()->look().x(), _scene->camera()->look().y(),
-                             _scene->camera()->look().z() ) );
-    _console->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 2.0f,
-                std::format( "az: {:.1f} el: {:.1f}", _scene->camera()->azimuth(), _scene->camera()->elevation() ) );
-
-    const auto duration = _timer.frameDuration<float>();
-    _console->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 3.0f,
-                std::format( "frame duration: {:.3f}", duration ) );
-
-    _console->billboard( CUBEPARAM_LABEL_POS_X - 1.5f, CUBEPARAM_LABEL_POS_Y + 1.5f, 30.0f, STRING_GAP * 5.0f, 0.0f );
+    _console->update();
 
     auto uploadSemaphore = VkSemaphore{};
 
@@ -81,7 +59,7 @@ auto KuakeClient::hostFrame() -> void {
 
         uploadScope.begin();
 
-        _console->upload( uploadScope.buffer(), _currentFrame );
+        _console->uploadCmd( uploadScope.buffer(), _currentFrame );
 
         uploadSemaphore = uploadScope.semaphores().front();
 
@@ -94,7 +72,7 @@ auto KuakeClient::hostFrame() -> void {
         renderScope.begin();
 
         _scene->walk( renderScope.buffer(), _timer.frameDuration<float>() );
-        _console->draw( renderScope.buffer(), _currentFrame );
+        _console->drawCmd( renderScope.buffer(), _currentFrame );
 
         renderScope.end();
     }
