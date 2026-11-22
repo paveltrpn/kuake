@@ -46,6 +46,7 @@ export enum ConsolePagesList : int {
 export enum ConsolePageTransitionState : int {
     //
     IDLE,
+    START,
     PENDING,
     FINISHED
 };
@@ -153,6 +154,9 @@ export struct Console
 
         switch ( pageTransition ) {
             case ConsolePageTransitionState::IDLE: {
+                break;
+            }
+            case ConsolePageTransitionState::START: {
                 break;
             }
             case ConsolePageTransitionState::PENDING: {
