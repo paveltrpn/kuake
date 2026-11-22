@@ -31,6 +31,7 @@ import transport;
 import ui;
 
 import : keys;
+import : input;
 import : render;
 import : testscene;
 import : sessiondef;
@@ -40,7 +41,7 @@ import : timer;
 // ============== KuakeClient =================================================
 // ============================================================================
 
-export struct KuakeClient final : tire::Render {
+export struct KuakeClient final : tire::Render, tire::Input {
     KuakeClient( const KuakeClient& other ) = delete;
     KuakeClient( KuakeClient&& other ) = delete;
     auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
@@ -160,8 +161,13 @@ export struct KuakeClient final : tire::Render {
 
 private:
     // Input entry points, called directly from the GLFW callbacks.
-    auto eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void;
-    auto mouseMotion( int dx, int dy ) -> void;
+    auto eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void override {
+        //
+    }
+
+    auto mouseMotion( int dx, int dy ) -> void override {
+        //
+    }
 
     // Render interface entry points, implemented in the mainloop partition.
     auto preLoop() -> void override;
