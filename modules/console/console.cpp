@@ -491,6 +491,8 @@ private:
     float _pageProgress{ 0.0f };
     float _pageScrollOffset{ 0.0f };
 
+    std::vector<char> _consoleString{};
+
 private:
     static constexpr int kOutputQuadsCount{ 128 * 2 };
     static constexpr float kPageHeight{ 96.0f };
