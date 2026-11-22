@@ -86,7 +86,6 @@ export struct KuakeClient final
 private:
     // Input interface entry points, implemented in the inputhandling partition.
     auto eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void override;
-
     auto mouseMotion( int dx, int dy ) -> void override;
 
     // Render interface entry points, implemented in the hostframe partition.

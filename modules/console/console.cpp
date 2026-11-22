@@ -40,7 +40,9 @@ export using UiComponent = std::variant<Label, Billboard>;
 // =================== Console ================================================
 // ============================================================================
 
-export struct Console : ConsoleData, ConsoleRender {
+export struct Console
+    : ConsoleData
+    , ConsoleRender {
     Console() {
         //
         const auto framesCount = Context::instance().framesCount();
@@ -49,8 +51,8 @@ export struct Console : ConsoleData, ConsoleRender {
         _billboardBuffers.reserve( framesCount );
 
         for ( uint32_t i{ 0 }; i < framesCount; ++i ) {
-            _labelBuffers.emplace_back( OUTPUT_QUADS_COUNT );
-            _billboardBuffers.emplace_back( OUTPUT_QUADS_COUNT );
+            _labelBuffers.emplace_back( kOutputQuadsCount );
+            _billboardBuffers.emplace_back( kOutputQuadsCount );
         }
 
         const auto basePath = EngControl::basePath().string();
@@ -249,8 +251,7 @@ private:
         vkCreateSampler( Context::instance().device(), &info, nullptr, &_fontSampler );
     }
 
-    static constexpr int OUTPUT_QUADS_COUNT{ 128 * 2 };
-
+private:
     std::shared_ptr<PipelineUi> _pipeline{};
 
     // One geometry buffer set per frame in flight, indexed by frameId.
@@ -265,6 +266,9 @@ private:
     std::shared_ptr<tire::TextureImage> _fontImage;
     VkSampler _fontSampler{};
     VkDescriptorSet _fontDescSet{};
+
+private:
+    static constexpr int kOutputQuadsCount{ 128 * 2 };
 };
 
 }  // namespace tire
