@@ -75,14 +75,15 @@ export struct Console
     }
 
     Console( const Console& other ) = delete;
-
     Console( Console&& other ) = delete;
 
     auto operator=( const Console& other ) -> Console& = delete;
-
     auto operator=( Console&& other ) -> Console& = delete;
 
-    ~Console() override { vkDestroySampler( Context::instance().device(), _fontSampler, nullptr ); }
+    ~Console() override {
+        //
+        vkDestroySampler( Context::instance().device(), _fontSampler, nullptr );
+    }
 
     auto frameData( float frameDuration ) -> void override {
         //
@@ -293,11 +294,8 @@ private:
 
 private:
     static constexpr float kCubeParamLabelPosX{ 11.0f };
-
     static constexpr float kCubeParamLabelPosY{ 39.0f };
-
     static constexpr float kStringGap{ 3.2f };
-
     static constexpr int kOutputQuadsCount{ 128 * 2 };
 };
 
