@@ -160,14 +160,10 @@ export struct KuakeClient final : tire::Render, tire::Input {
     }
 
 private:
-    // Input entry points, called directly from the GLFW callbacks.
-    auto eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void override {
-        //
-    }
+    // Input interface entry points, implemented in the inputhandling partition.
+    auto eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void override;
 
-    auto mouseMotion( int dx, int dy ) -> void override {
-        //
-    }
+    auto mouseMotion( int dx, int dy ) -> void override;
 
     // Render interface entry points, implemented in the mainloop partition.
     auto preLoop() -> void override;
