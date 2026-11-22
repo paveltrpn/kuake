@@ -125,6 +125,10 @@ export struct Console
     // Rebuilds the ui component list from the data provided this frame.
     auto update() -> void {
         //
+        constexpr float kCubeParamLabelPosY{ 39.0f };
+        constexpr float kCubeParamLabelPosX{ 11.0f };
+        constexpr float kStringGap{ 3.2f };
+
         createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 0.0f,
                      std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ) );
 
@@ -344,10 +348,10 @@ private:
     algebra::vector2f _viewportSize{ 48.0f, 48.0f };
     TextureUsage _textureUsage{ TextureUsage::DISABLED };
 
+    // 0 - console commands panel page.
+    int _activePageIndex{};
+
 private:
-    static constexpr float kCubeParamLabelPosX{ 11.0f };
-    static constexpr float kCubeParamLabelPosY{ 39.0f };
-    static constexpr float kStringGap{ 3.2f };
     static constexpr int kOutputQuadsCount{ 128 * 2 };
 };
 

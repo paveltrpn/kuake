@@ -44,7 +44,7 @@ public:
         return _camera;
     }
 
-    auto walk( const VkCommandBuffer cb, float dt ) -> void {
+    auto traverse( const VkCommandBuffer cb, float dt ) -> void {
         const auto [width, height] = Context::instance().currentExtent();
 
         if ( height > 0 ) {
