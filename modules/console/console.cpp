@@ -145,6 +145,25 @@ export struct Console
         constexpr float kStringGap{ 3.2f };
 
         float pageOffset{};
+        ConsolePageTransitionState pageTransition{};
+
+        if ( page != _activePage ) {
+            pageTransition = ConsolePageTransitionState::PENDING;
+        }
+
+        switch ( pageTransition ) {
+            case ConsolePageTransitionState::IDLE: {
+                break;
+            }
+            case ConsolePageTransitionState::PENDING: {
+                break;
+            }
+            case ConsolePageTransitionState::FINISHED: {
+                _activePage = page;
+                pageTransition = ConsolePageTransitionState::IDLE;
+                break;
+            }
+        }
 
         // Console page.
         {
@@ -379,7 +398,6 @@ private:
     int _activePage{ 1 };
     int _prevPage{ 1 };
     int _nextPage{ -1 };
-    ConsolePageTransitionState _pageTransition{};
 
 private:
     static constexpr int kOutputQuadsCount{ 128 * 2 };
