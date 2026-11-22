@@ -573,10 +573,10 @@ private:
 
     // Typed input character cap so the ":] " prompt plus the input stays
     // within the label fixed quad limit.
-    static constexpr size_t kConsoleInputMaxChars{ 61 };
+    static constexpr size_t kConsoleInputMaxChars{ 64 };
 
     // Stored console backlog lines, the oldest one is dropped when over cap.
-    static constexpr size_t kConsoleBacklogMaxLines{ 5 };
+    static constexpr size_t kConsoleBacklogMaxLines{ 8 };
 };
 
 }  // namespace tire
