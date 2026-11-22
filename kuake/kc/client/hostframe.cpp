@@ -28,91 +28,91 @@ import : render;
 
 namespace tire {
 
-    auto KuakeClient::preLoop() -> void {
-        if ( !_scene.get() ) {
-            tire::log::fatal()( "No scene attached!!!" );
-        }
-
-        tire::log::notice()( "Render loop starts here..." );
+auto KuakeClient::preLoop() -> void {
+    if ( !_scene.get() ) {
+        tire::log::fatal()( "No scene attached!!!" );
     }
 
-    auto KuakeClient::hostFrame() -> void {
-        auto& ctxHandle = tire::Context::instance();
+    tire::log::notice()( "Render loop starts here..." );
+}
 
-        if ( ctxHandle.swapchainOutdated() ) {
-            if ( !ctxHandle.recreateSwapchain() ) {
-                return;
-            }
-        }
+auto KuakeClient::hostFrame() -> void {
+    auto& ctxHandle = tire::Context::instance();
 
-        // Acquire swapchain image before any submit. On failure nothing is
-        // acquired and no semaphore will be signaled — skip the whole frame.
-        if ( !ctxHandle.acquireImage( _currentFrame ) ) {
+    if ( ctxHandle.swapchainOutdated() ) {
+        if ( !ctxHandle.recreateSwapchain() ) {
             return;
         }
-
-        // Update global timer
-        _timer.update();
-
-        _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 0.0f,
-                    std::format( "pos: {:.1f} {:.1f} {:.1f}", _scene->camera()->eye().x(), _scene->camera()->eye().y(),
-                                 _scene->camera()->eye().z() ) );
-        _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 1.0f,
-                    std::format( "look: {:.1f} {:.1f} {:.1f}", _scene->camera()->look().x(), _scene->camera()->look().y(),
-                                 _scene->camera()->look().z() ) );
-        _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 2.0f,
-                    std::format( "az: {:.1f} el: {:.1f}", _scene->camera()->azimuth(), _scene->camera()->elevation() ) );
-
-        const auto duration = _timer.frameDuration<float>();
-        _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 3.0f,
-                    std::format( "frame duration: {:.3f}", duration ) );
-
-        _ui->billboard( CUBEPARAM_LABEL_POS_X - 1.5f, CUBEPARAM_LABEL_POS_Y + 1.5f, 30.0f, STRING_GAP * 5.0f, 0.0f );
-
-        auto uploadSemaphore = VkSemaphore{};
-
-        {
-            auto uploadScope = ctxHandle.uploadCommandScope( _currentFrame );
-
-            uploadScope.begin();
-
-            _ui->upload( uploadScope.buffer(), _currentFrame );
-
-            uploadSemaphore = uploadScope.semaphores().front();
-
-            uploadScope.end();
-        }
-
-        {
-            auto renderScope = ctxHandle.renderCommandScope( _currentFrame, uploadSemaphore );
-
-            renderScope.begin();
-
-            _scene->walk( renderScope.buffer(), _timer.frameDuration<float>() );
-            _ui->draw( renderScope.buffer(), _currentFrame );
-
-            renderScope.end();
-        }
-
-        _ui->flush( _currentFrame );
-
-        _currentFrame = ( _currentFrame + 1 ) % ctxHandle.framesCount();
-    };
-
-    auto KuakeClient::postLoop() -> void {
-        tire::log::info()( "wait device idle..." );
-
-        // We should wait for the logical device to finish operations
-        // before exiting mainLoop and destroying the window.
-        vkDeviceWaitIdle( tire::Context::instance().device() );
-    };
-
-    auto KuakeClient::attachScene( std::shared_ptr<tire::Scene> scene ) -> void {
-        if ( _scene.get() ) {
-            tire::log::fatal()( "Can not attach scene twice!" );
-        }
-
-        _scene = std::move( scene );
     }
+
+    // Acquire swapchain image before any submit. On failure nothing is
+    // acquired and no semaphore will be signaled — skip the whole frame.
+    if ( !ctxHandle.acquireImage( _currentFrame ) ) {
+        return;
+    }
+
+    // Update global timer
+    _timer.update();
+
+    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 0.0f,
+                std::format( "pos: {:.1f} {:.1f} {:.1f}", _scene->camera()->eye().x(), _scene->camera()->eye().y(),
+                             _scene->camera()->eye().z() ) );
+    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 1.0f,
+                std::format( "look: {:.1f} {:.1f} {:.1f}", _scene->camera()->look().x(), _scene->camera()->look().y(),
+                             _scene->camera()->look().z() ) );
+    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 2.0f,
+                std::format( "az: {:.1f} el: {:.1f}", _scene->camera()->azimuth(), _scene->camera()->elevation() ) );
+
+    const auto duration = _timer.frameDuration<float>();
+    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 3.0f,
+                std::format( "frame duration: {:.3f}", duration ) );
+
+    _ui->billboard( CUBEPARAM_LABEL_POS_X - 1.5f, CUBEPARAM_LABEL_POS_Y + 1.5f, 30.0f, STRING_GAP * 5.0f, 0.0f );
+
+    auto uploadSemaphore = VkSemaphore{};
+
+    {
+        auto uploadScope = ctxHandle.uploadCommandScope( _currentFrame );
+
+        uploadScope.begin();
+
+        _ui->upload( uploadScope.buffer(), _currentFrame );
+
+        uploadSemaphore = uploadScope.semaphores().front();
+
+        uploadScope.end();
+    }
+
+    {
+        auto renderScope = ctxHandle.renderCommandScope( _currentFrame, uploadSemaphore );
+
+        renderScope.begin();
+
+        _scene->walk( renderScope.buffer(), _timer.frameDuration<float>() );
+        _ui->draw( renderScope.buffer(), _currentFrame );
+
+        renderScope.end();
+    }
+
+    _ui->flush( _currentFrame );
+
+    _currentFrame = ( _currentFrame + 1 ) % ctxHandle.framesCount();
+};
+
+auto KuakeClient::postLoop() -> void {
+    tire::log::info()( "wait device idle..." );
+
+    // We should wait for the logical device to finish operations
+    // before exiting mainLoop and destroying the window.
+    vkDeviceWaitIdle( tire::Context::instance().device() );
+};
+
+auto KuakeClient::attachScene( std::shared_ptr<tire::Scene> scene ) -> void {
+    if ( _scene.get() ) {
+        tire::log::fatal()( "Can not attach scene twice!" );
+    }
+
+    _scene = std::move( scene );
+}
 
 }  // namespace tire

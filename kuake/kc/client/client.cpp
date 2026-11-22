@@ -34,149 +34,151 @@ import : timer;
 
 namespace tire {
 
-    // ============================================================================
-    // ============== KuakeClient =================================================
-    // ============================================================================
+// ============================================================================
+// ============== KuakeClient =================================================
+// ============================================================================
 
-    export struct KuakeClient final : tire::Render, tire::Input {
-        KuakeClient( const KuakeClient& other ) = delete;
-        KuakeClient( KuakeClient&& other ) = delete;
-        auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
-        auto operator=( KuakeClient&& other ) -> KuakeClient& = delete;
+export struct KuakeClient final
+    : tire::Render
+    , tire::Input {
+    KuakeClient( const KuakeClient& other ) = delete;
+    KuakeClient( KuakeClient&& other ) = delete;
+    auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
+    auto operator=( KuakeClient&& other ) -> KuakeClient& = delete;
 
-        KuakeClient( int argc, char** argv ) {
-            parseCmdLineArgs( argc, argv );
+    KuakeClient( int argc, char** argv ) {
+        parseCmdLineArgs( argc, argv );
 
-            // Initialize EngControl singleton.
-            tire::EngControl::init();
+        // Initialize EngControl singleton.
+        tire::EngControl::init();
 
-            tire::EngControl::addCommand( "quit", [this]( const tire::CmdArgs& args ) -> void {
-                //
-                _isRun = false;
-            } );
+        tire::EngControl::addCommand( "quit", [this]( const tire::CmdArgs& args ) -> void {
+            //
+            _isRun = false;
+        } );
 
-            // Default id directory can only be resolved after EngControl init.
-            kDefaultIdPath = tire::EngControl::basePath() / "id1";
+        // Default id directory can only be resolved after EngControl init.
+        kDefaultIdPath = tire::EngControl::basePath() / "id1";
 
-            initWindowAndContext();
+        initWindowAndContext();
 
-            // Initialize UiVK object. At this point vulkan context
-            // must exist.
-            try {
-                _ui = std::make_shared<tire::UiVK>();
-            } catch ( const std::runtime_error& e ) {
-                tire::log::fatal()( "Exception thrown while creating ui:\n{}", e.what() );
+        // Initialize UiVK object. At this point vulkan context
+        // must exist.
+        try {
+            _ui = std::make_shared<tire::UiVK>();
+        } catch ( const std::runtime_error& e ) {
+            tire::log::fatal()( "Exception thrown while creating ui:\n{}", e.what() );
+        }
+
+        initWindowCallbacks();
+    }
+
+    ~KuakeClient() {
+        _ui.reset();
+
+        tire::Context::instance().releaseContext();
+
+        terminateWindow();
+    }
+
+    auto loop() -> void;
+
+private:
+    // Input interface entry points, implemented in the inputhandling partition.
+    auto eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void override;
+
+    auto mouseMotion( int dx, int dy ) -> void override;
+
+    // Render interface entry points, implemented in the hostframe partition.
+    auto preLoop() -> void override;
+    auto hostFrame() -> void override;
+    auto postLoop() -> void override;
+    auto attachScene( std::shared_ptr<tire::Scene> scene ) -> void override;
+
+    // GLFW related.
+    auto initWindowAndContext() -> void;
+    auto initWindowCallbacks() -> void;
+
+    auto pollEvents() -> void;
+    auto windowShouldClose() -> void;
+    auto terminateWindow() -> void;
+
+    // Runs alongside the render loop: connects to the ks server with retry,
+    // handshakes, then pings every fixed delay and logs each received pong.
+    auto runNetSession( tire::TcpBridge* bridge, ClientSessionCompletion* completion ) -> tire::Task<int>;
+
+    auto parseCmdLineArgs( int argc, char** argv ) -> void {
+        for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
+            const auto arg = std::string{ argv[i] };
+
+            if ( arg == "--help" ) {
+                printHelp();
+
+                std::exit( 0 );
             }
 
-            initWindowCallbacks();
+            if ( arg == "--id_dir" ) {
+                if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
+                    throw std::runtime_error( "client: --id_dir requires a path argument" );
+                }
+
+                ++i;
+
+                _id1Path = std::string{ argv[i] };
+
+                continue;
+            }
+
+            if ( arg == "--paklist" ) {
+                _listPakEntries = true;
+
+                continue;
+            }
+
+            tire::log::warning()( "client: unknown command line argument \"{}\"", arg );
         }
+    }
 
-        ~KuakeClient() {
-            _ui.reset();
+    auto printHelp() -> void {
+        std::println( "usage: kc [options]" );
+        std::println( "" );
+        std::println( "options:" );
+        std::println( "  --id_dir <path>  path to the id1 directory (default: <base_path>/id1)" );
+        std::println( "  --paklist        list all pak entries at startup, then run normally" );
+        std::println( "  --help           print this help and exit" );
+    }
 
-            tire::Context::instance().releaseContext();
+    auto listPakEntries( const std::shared_ptr<tire::PakCollection>& paks ) -> void {
+        for ( const auto& pak : paks->paks() ) {
+            const auto entries = pak->entries();
 
-            terminateWindow();
-        }
+            std::println( "pak: {} ({} entries)", pak->path().string(), entries.size() );
 
-        auto loop() -> void;
-
-    private:
-        // Input interface entry points, implemented in the inputhandling partition.
-        auto eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void override;
-
-        auto mouseMotion( int dx, int dy ) -> void override;
-
-        // Render interface entry points, implemented in the hostframe partition.
-        auto preLoop() -> void override;
-        auto hostFrame() -> void override;
-        auto postLoop() -> void override;
-        auto attachScene( std::shared_ptr<tire::Scene> scene ) -> void override;
-
-        // GLFW related.
-        auto initWindowAndContext() -> void;
-        auto initWindowCallbacks() -> void;
-
-        auto pollEvents() -> void;
-        auto windowShouldClose() -> void;
-        auto terminateWindow() -> void;
-
-        // Runs alongside the render loop: connects to the ks server with retry,
-        // handshakes, then pings every fixed delay and logs each received pong.
-        auto runNetSession( tire::TcpBridge* bridge, ClientSessionCompletion* completion ) -> tire::Task<int>;
-
-        auto parseCmdLineArgs( int argc, char** argv ) -> void {
-            for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
-                const auto arg = std::string{ argv[i] };
-
-                if ( arg == "--help" ) {
-                    printHelp();
-
-                    std::exit( 0 );
-                }
-
-                if ( arg == "--id_dir" ) {
-                    if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
-                        throw std::runtime_error( "client: --id_dir requires a path argument" );
-                    }
-
-                    ++i;
-
-                    _id1Path = std::string{ argv[i] };
-
-                    continue;
-                }
-
-                if ( arg == "--paklist" ) {
-                    _listPakEntries = true;
-
-                    continue;
-                }
-
-                tire::log::warning()( "client: unknown command line argument \"{}\"", arg );
+            for ( const auto& entry : entries ) {
+                std::println( "  {} ({} bytes)", entry._name, entry._size );
             }
         }
+    }
 
-        auto printHelp() -> void {
-            std::println( "usage: kc [options]" );
-            std::println( "" );
-            std::println( "options:" );
-            std::println( "  --id_dir <path>  path to the id1 directory (default: <base_path>/id1)" );
-            std::println( "  --paklist        list all pak entries at startup, then run normally" );
-            std::println( "  --help           print this help and exit" );
-        }
+private:
+    bool _isRun{ true };
 
-        auto listPakEntries( const std::shared_ptr<tire::PakCollection>& paks ) -> void {
-            for ( const auto& pak : paks->paks() ) {
-                const auto entries = pak->entries();
+    GLFWwindow* _window{};
+    GLFWmonitor* _monitor{};
 
-                std::println( "pak: {} ({} entries)", pak->path().string(), entries.size() );
+    uint32_t _currentFrame{ 0 };
 
-                for ( const auto& entry : entries ) {
-                    std::println( "  {} ({} bytes)", entry._name, entry._size );
-                }
-            }
-        }
+    // Scene.
+    std::shared_ptr<tire::Scene> _scene{};
 
-    private:
-        bool _isRun{ true };
+    // Ui.
+    std::shared_ptr<tire::UiVK> _ui{};
 
-        GLFWwindow* _window{};
-        GLFWmonitor* _monitor{};
+    tire::Timer _timer{};
 
-        uint32_t _currentFrame{ 0 };
-
-        // Scene.
-        std::shared_ptr<tire::Scene> _scene{};
-
-        // Ui.
-        std::shared_ptr<tire::UiVK> _ui{};
-
-        tire::Timer _timer{};
-
-        std::optional<std::string> _id1Path{ std::nullopt };
-        std::string kDefaultIdPath{};
-        bool _listPakEntries{ false };
-    };
+    std::optional<std::string> _id1Path{ std::nullopt };
+    std::string kDefaultIdPath{};
+    bool _listPakEntries{ false };
+};
 
 }  // namespace tire
