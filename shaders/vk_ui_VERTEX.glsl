@@ -7,9 +7,10 @@ layout (location = 2) in vec4 clr;
 layout( location = 0 ) out vec2 TexCoord;
 layout( location = 1 ) out vec4 Color;
 
-// Used first two values for width, height.
-layout( push_constant ) uniform Constants {
+// All four view components drive the ortho box left, right, top, bottom.
+layout( push_constant ) uniform PushConstants {
     vec4 view;
+    ivec4 textureFlag;
 } constants;
 
 void main() {

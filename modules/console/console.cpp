@@ -38,6 +38,23 @@ namespace tire {
 using UiComponent = std::variant<Label, Billboard>;
 
 // ============================================================================
+// =================== UiPushConstants ========================================
+// ============================================================================
+
+// Packed ui push constant block sourced by both per-stage vkCmdPushConstants
+// calls: vertex stage reads _view, fragment stage reads _textureFlag.
+struct UiPushConstants {
+    std::array<float, 4> _view{};
+    std::array<int32_t, 4> _textureFlag{};
+};
+
+enum class TextureUsage {
+    //
+    DISABLED,
+    ENABLED
+};
+
+// ============================================================================
 // =================== Console ================================================
 // ============================================================================
 
@@ -141,15 +158,9 @@ export struct Console
 
         // =================================================================================
 
-        // Pass viewport size. vec4 - aka "view".
-        const auto v = std::array<float, 4>{ 48, 48, 48, 48 };
-        vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof( float ) * 4, &v );
-
         {
-            // Pass disable texture flag.
-            const auto f = std::array<uint32_t, 4>{ 0, 0, 0, 0 };
-            vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_FRAGMENT_BIT, sizeof( float ) * 4,
-                                sizeof( uint32_t ) * 4, &f );
+            setTextureUsage( TextureUsage::DISABLED );
+            pushConstants( cb );
 
             const auto vertexBuffers = _billboardBuffers[frameId].deviceBuffers();
             const auto offsets = _billboardBuffers[frameId].deviceOffsets();
@@ -160,10 +171,8 @@ export struct Console
         }
 
         {
-            // Pass enable texture flag.
-            const auto f = std::array<uint32_t, 4>{ 1, 0, 0, 0 };
-            vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_FRAGMENT_BIT, sizeof( float ) * 4,
-                                sizeof( uint32_t ) * 4, &f );
+            setTextureUsage( TextureUsage::ENABLED );
+            pushConstants( cb );
 
             const auto vertexBuffers = _labelBuffers[frameId].deviceBuffers();
             const auto offsets = _labelBuffers[frameId].deviceOffsets();
@@ -179,6 +188,28 @@ export struct Console
         _labelBuffers[frameId].reset();
         _billboardBuffers[frameId].reset();
         _componentsList.clear();
+    }
+
+    auto setViewportSize( float width, float height ) -> void {
+        //
+        _viewportSize = algebra::vector2f{ width, height };
+    }
+
+    [[nodiscard]]
+    auto viewportSize() const -> algebra::vector2f {
+        //
+        return _viewportSize;
+    }
+
+    auto setTextureUsage( TextureUsage usage ) -> void {
+        //
+        _textureUsage = usage;
+    }
+
+    [[nodiscard]]
+    auto textureUsage() const -> TextureUsage {
+        //
+        return _textureUsage;
     }
 
 protected:
@@ -276,6 +307,24 @@ private:
         vkCreateSampler( Context::instance().device(), &info, nullptr, &_fontSampler );
     }
 
+    // Packs the current viewport size and texture usage into one push
+    // constant block and issues the two per-stage pushes expected by the
+    // pipeline layout ranges.
+    auto pushConstants( const VkCommandBuffer cb ) -> void {
+        //
+        const auto data = UiPushConstants{
+            //
+            ._view = { _viewportSize.x(), _viewportSize.y(), _viewportSize.x(), _viewportSize.y() },
+            ._textureFlag = { static_cast<int32_t>( _textureUsage ), 0, 0, 0 },
+        };
+
+        vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof( float ) * 4,
+                            data._view.data() );
+
+        vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_FRAGMENT_BIT, sizeof( float ) * 4,
+                            sizeof( int32_t ) * 4, data._textureFlag.data() );
+    }
+
 private:
     std::shared_ptr<PipelineUi> _pipeline{};
 
@@ -291,6 +340,9 @@ private:
     std::shared_ptr<tire::TextureImage> _fontImage;
     VkSampler _fontSampler{};
     VkDescriptorSet _fontDescSet{};
+
+    algebra::vector2f _viewportSize{ 48.0f, 48.0f };
+    TextureUsage _textureUsage{ TextureUsage::DISABLED };
 
 private:
     static constexpr float kCubeParamLabelPosX{ 11.0f };
