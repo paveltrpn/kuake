@@ -139,59 +139,115 @@ export struct Console
     }
 
     // Rebuilds the ui component list from the data provided this frame.
-    auto update( int page ) -> void {
+    auto update() -> void {
         //
         constexpr float kCubeParamLabelPosY{ 39.0f };
         constexpr float kCubeParamLabelPosX{ 11.0f };
         constexpr float kStringGap{ 3.2f };
 
-        float pageOffset{};
-        ConsolePageTransitionState pageTransition{};
+        // Vertical offset of a page slot relative to the active page.
+        const auto pageOffsetY = [this]( int page ) -> float {
+            //
+            return static_cast<float>( _activePage - page ) * kPageHeight + _pageScrollOffset;
+        };
 
-        if ( page != _activePage ) {
-            pageTransition = ConsolePageTransitionState::PENDING;
-        }
-
-        switch ( pageTransition ) {
+        switch ( _pageTransition ) {
             case ConsolePageTransitionState::IDLE: {
                 break;
             }
             case ConsolePageTransitionState::START: {
+                _pageProgress = 0.0f;
+                _pageTransition = ConsolePageTransitionState::PENDING;
                 break;
             }
             case ConsolePageTransitionState::PENDING: {
+                _pageProgress += _frameDuration / kPageTransitionDuration;
+                if ( _pageProgress >= 1.0f ) {
+                    _pageProgress = 1.0f;
+                    _pageTransition = ConsolePageTransitionState::FINISHED;
+                }
+                _pageScrollOffset = static_cast<float>( _nextPage - _activePage ) * kPageHeight * _pageProgress;
                 break;
             }
             case ConsolePageTransitionState::FINISHED: {
-                _activePage = page;
-                pageTransition = ConsolePageTransitionState::IDLE;
+                _activePage = _nextPage;
+                _nextPage = -1;
+                _pageProgress = 0.0f;
+                _pageScrollOffset = 0.0f;
+                _pageTransition = ConsolePageTransitionState::IDLE;
                 break;
             }
         }
 
         // Console page.
         {
-            const auto page = ConsolePagesList::CONSOLE;
-            createBillboard( kCubeParamLabelPosX - 1.5f, kCubeParamLabelPosY + 1.5f, 30.0f, kStringGap * 5.0f, 0.0f );
+            const auto pageOffset = pageOffsetY( ConsolePagesList::CONSOLE );
+            createBillboard( kCubeParamLabelPosX - 1.5f, kCubeParamLabelPosY + 1.5f + pageOffset, 30.0f,
+                             kStringGap * 5.0f, 0.0f );
         }
 
-        // PAGE_1: frame and camera
+        // PAGE_1: frame and camera.
         {
-            const auto page = ConsolePagesList::PAGE_1;
-            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 0.0f,
+            const auto pageOffset = pageOffsetY( ConsolePagesList::PAGE_1 );
+            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 0.0f + pageOffset,
                          std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ) );
 
-            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 1.0f,
+            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 1.0f + pageOffset,
                          std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ) );
 
-            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 2.0f,
+            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 2.0f + pageOffset,
                          std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() ) );
 
-            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 3.0f,
+            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 3.0f + pageOffset,
                          std::format( "frame duration: {:.3f}", _frameDuration ) );
 
-            createBillboard( kCubeParamLabelPosX - 1.5f, kCubeParamLabelPosY + 1.5f, 30.0f, kStringGap * 5.0f, 0.0f );
+            createBillboard( kCubeParamLabelPosX - 1.5f, kCubeParamLabelPosY + 1.5f + pageOffset, 30.0f,
+                             kStringGap * 5.0f, 0.0f );
         }
+
+        // PAGE_2: placeholder labels.
+        {
+            const auto pageOffset = pageOffsetY( ConsolePagesList::PAGE_2 );
+            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 0.0f + pageOffset, "page 2" );
+
+            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 1.0f + pageOffset, "placeholder" );
+
+            createBillboard( kCubeParamLabelPosX - 1.5f, kCubeParamLabelPosY + 1.5f + pageOffset, 30.0f,
+                             kStringGap * 5.0f, 0.0f );
+        }
+    }
+
+    // Requests a transition to the next page when the console is idle.
+    auto nextPage() -> void {
+        const auto target = _activePage + 1;
+        if ( target > static_cast<int>( ConsolePagesList::BLANK ) ) {
+            return;
+        }
+        requestPage( target );
+    }
+
+    // Requests a transition to the previous page when the console is idle.
+    auto prevPage() -> void {
+        const auto target = _activePage - 1;
+        if ( target < static_cast<int>( ConsolePagesList::CONSOLE ) ) {
+            return;
+        }
+        requestPage( target );
+    }
+
+    // Toggles between the console page and the page it was opened from.
+    auto toggleConsolePage() -> void {
+        if ( _activePage != static_cast<int>( ConsolePagesList::CONSOLE ) ) {
+            requestPage( static_cast<int>( ConsolePagesList::CONSOLE ) );
+            return;
+        }
+
+        auto target = _prevPage;
+        if ( ( target <= static_cast<int>( ConsolePagesList::CONSOLE ) ) ||
+             ( target > static_cast<int>( ConsolePagesList::BLANK ) ) ) {
+            target = static_cast<int>( ConsolePagesList::PAGE_1 );
+        }
+        requestPage( target );
     }
 
     auto uploadCmd( const VkCommandBuffer cb, uint32_t frameId ) -> void override {
@@ -299,6 +355,17 @@ private:
         _componentsList.emplace_front( std::move( b ) );
     }
 
+    // Starts a page transition to the target page when the console is idle.
+    auto requestPage( int target ) -> void {
+        if ( _pageTransition != ConsolePageTransitionState::IDLE ) {
+            return;
+        }
+
+        _prevPage = _activePage;
+        _nextPage = target;
+        _pageTransition = ConsolePageTransitionState::START;
+    }
+
     auto initDescriptorSets() -> void {
         auto pipelineDescSetLayouts = _pipeline->pipelineSescSetsLayout();
 
@@ -403,8 +470,14 @@ private:
     int _prevPage{ 1 };
     int _nextPage{ -1 };
 
+    ConsolePageTransitionState _pageTransition{ ConsolePageTransitionState::IDLE };
+    float _pageProgress{ 0.0f };
+    float _pageScrollOffset{ 0.0f };
+
 private:
     static constexpr int kOutputQuadsCount{ 128 * 2 };
+    static constexpr float kPageHeight{ 96.0f };
+    static constexpr float kPageTransitionDuration{ 0.25f };
 };
 
 }  // namespace tire
