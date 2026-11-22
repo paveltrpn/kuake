@@ -5,6 +5,6 @@ export import : console;
 export import : consoledata;
 export import : label;
 export import : billboard;
-export import : uivk;
+export import : consolerender;
 export import : uigeometrybuffer;
 export import : uicomponentvisitor;

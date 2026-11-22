@@ -62,10 +62,10 @@ export struct KuakeClient final
 
         initWindowAndContext();
 
-        // Initialize UiVK object. At this point vulkan context
+        // Initialize Console object. At this point vulkan context
         // must exist.
         try {
-            _console = std::make_shared<tire::UiVK>();
+            _console = std::make_shared<tire::Console>();
         } catch ( const std::runtime_error& e ) {
             tire::log::fatal()( "Exception thrown while creating ui:\n{}", e.what() );
         }
@@ -172,7 +172,7 @@ private:
     std::shared_ptr<tire::Scene> _scene{};
 
     // Console.
-    std::shared_ptr<tire::UiVK> _console{};
+    std::shared_ptr<tire::Console> _console{};
 
     tire::Timer _timer{};
 

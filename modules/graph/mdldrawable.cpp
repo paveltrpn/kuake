@@ -80,7 +80,7 @@ public:
     }
 
 private:
-    // Linear filtering with repeat addressing, mirrors UiVK font sampling.
+    // Linear filtering with repeat addressing, mirrors Console font sampling.
     auto initSampler() -> void {
         const auto info = VkSamplerCreateInfo{
             //
