@@ -14,7 +14,7 @@ module;
 #define CUBEPARAM_LABEL_POS_X 11.f
 #define CUBEPARAM_LABEL_POS_Y 39.0f
 
-module client : mainloop;
+module client : hostframe;
 
 import context;
 import log;
