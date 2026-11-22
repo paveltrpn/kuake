@@ -190,9 +190,21 @@ export struct Console
             const auto consoleHeight = _viewportSize.y() * 2.0f / 3.0f;
 
             constexpr float kConsoleLabelMargin{ 2.0f };
-            createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f,
-                         ( _viewportSize.y() - consoleHeight ) + kConsoleLabelMargin * 2.0f + pageOffset,
-                         std::format( ":] {}", consoleString() ) );
+            constexpr float kConsoleLineHeight{ 3.2f };
+
+            const auto promptPosY = ( _viewportSize.y() - consoleHeight ) + kConsoleLabelMargin * 2.0f + pageOffset;
+
+            // Backlog lines are bounded by the typed input character cap and
+            // therefore stay below the label fixed quad limit. Newest line is
+            // rendered closest to the prompt.
+            for ( size_t i{ 0 }; i < _consoleBacklog.size(); ++i ) {
+                const auto linePosY = promptPosY + kConsoleLineHeight * static_cast<float>( i + 1 );
+                const auto line = _consoleBacklog[_consoleBacklog.size() - 1 - i];
+                createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, linePosY, line );
+            }
+
+            createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, promptPosY,
+                         std::format( ":]{}", consoleString() ) );
 
             createBillboard( -_viewportSize.x(), _viewportSize.y() + pageOffset, consoleWidth, consoleHeight, 0.0f );
         }
@@ -307,6 +319,13 @@ export struct Console
         EngControl::addText( line + "\n" );
         EngControl::execute();
 
+        _consoleBacklog.push_back( line );
+
+        // Only one line is pushed per submit, so a single cap check is enough.
+        if ( _consoleBacklog.size() > kConsoleBacklogMaxLines ) {
+            _consoleBacklog.erase( _consoleBacklog.begin() );
+        }
+
         _consoleString.clear();
     }
 
@@ -314,6 +333,7 @@ export struct Console
     [[nodiscard]]
     auto consoleString() const -> std::string {
         //
+        // TODO: preallocate some string instead a per frame conversion.
         return std::string{ _consoleString.begin(), _consoleString.end() };
     }
 
@@ -542,15 +562,21 @@ private:
     float _pageScrollOffset{ 0.0f };
 
     std::vector<char> _consoleString{};
+    std::vector<std::string> _consoleBacklog{};
 
 private:
-    static constexpr int kOutputQuadsCount{ 128 * 2 };
+    // Worst-case label quad budget covers the prompt, five backlog lines and
+    // the page labels built every frame.
+    static constexpr int kOutputQuadsCount{ 128 * 6 };
     static constexpr float kPageHeight{ 96.0f };
     static constexpr float kPageTransitionDuration{ 0.25f };
 
     // Typed input character cap so the ":] " prompt plus the input stays
     // within the label fixed quad limit.
     static constexpr size_t kConsoleInputMaxChars{ 61 };
+
+    // Stored console backlog lines, the oldest one is dropped when over cap.
+    static constexpr size_t kConsoleBacklogMaxLines{ 5 };
 };
 
 }  // namespace tire
