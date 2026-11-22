@@ -2,7 +2,7 @@ module;
 
 #include <cstddef>
 
-export module ui : uicomponent;
+export module console : uicomponent;
 
 import image;
 import algebra;

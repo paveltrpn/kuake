@@ -24,7 +24,7 @@ import log;
 import pak;
 import program;
 import transport;
-import ui;
+import console;
 
 import : keys;
 import : input;
@@ -65,7 +65,7 @@ export struct KuakeClient final
         // Initialize UiVK object. At this point vulkan context
         // must exist.
         try {
-            _ui = std::make_shared<tire::UiVK>();
+            _console = std::make_shared<tire::UiVK>();
         } catch ( const std::runtime_error& e ) {
             tire::log::fatal()( "Exception thrown while creating ui:\n{}", e.what() );
         }
@@ -74,7 +74,7 @@ export struct KuakeClient final
     }
 
     ~KuakeClient() {
-        _ui.reset();
+        _console.reset();
 
         tire::Context::instance().releaseContext();
 
@@ -171,8 +171,8 @@ private:
     // Scene.
     std::shared_ptr<tire::Scene> _scene{};
 
-    // Ui.
-    std::shared_ptr<tire::UiVK> _ui{};
+    // Console.
+    std::shared_ptr<tire::UiVK> _console{};
 
     tire::Timer _timer{};
 

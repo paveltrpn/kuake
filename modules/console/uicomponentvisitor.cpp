@@ -3,7 +3,7 @@ module;
 #include <vulkan/vulkan.h>
 #include "vulkan/vulkan_core.h"
 
-export module ui : uicomponentvisitor;
+export module console : uicomponentvisitor;
 
 import : uigeometrybuffer;
 import : label;

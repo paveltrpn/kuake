@@ -14,7 +14,7 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-export module ui : uivk;
+export module console : uivk;
 
 import context;
 import engcontrol;
@@ -24,7 +24,7 @@ import program;
 import pipeline;
 import vkresources;
 
-import : ui;
+import : console;
 import : label;
 import : billboard;
 import : uicomponentvisitor;
@@ -36,7 +36,7 @@ namespace tire {
 // =================== UiVK ===================================================
 // ============================================================================
 
-export struct UiVK final : tire::Ui {
+export struct UiVK final : Console {
 private:
     static constexpr int OUTPUT_QUADS_COUNT{ 128 * 2 };
 

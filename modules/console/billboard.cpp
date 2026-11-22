@@ -3,7 +3,7 @@ module;
 #include <array>
 #include <cstddef>
 
-export module ui : billboard;
+export module console : billboard;
 
 import image;
 import algebra;

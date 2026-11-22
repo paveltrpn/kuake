@@ -20,7 +20,7 @@ import context;
 import log;
 import program;
 import graph;
-import ui;
+import console;
 
 import : client;
 import : timer;
@@ -54,20 +54,25 @@ auto KuakeClient::hostFrame() -> void {
     // Update global timer
     _timer.update();
 
-    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 0.0f,
+    _console->frameData( _timer.frameDuration<float>() );
+    _console->cameraPosData( _scene->camera()->eye() );
+    _console->cameraAnglesData( _scene->camera()->azimuth(), _scene->camera()->elevation() );
+    _console->eyeVectorData( _scene->camera()->look() );
+
+    _console->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 0.0f,
                 std::format( "pos: {:.1f} {:.1f} {:.1f}", _scene->camera()->eye().x(), _scene->camera()->eye().y(),
                              _scene->camera()->eye().z() ) );
-    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 1.0f,
+    _console->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 1.0f,
                 std::format( "look: {:.1f} {:.1f} {:.1f}", _scene->camera()->look().x(), _scene->camera()->look().y(),
                              _scene->camera()->look().z() ) );
-    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 2.0f,
+    _console->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 2.0f,
                 std::format( "az: {:.1f} el: {:.1f}", _scene->camera()->azimuth(), _scene->camera()->elevation() ) );
 
     const auto duration = _timer.frameDuration<float>();
-    _ui->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 3.0f,
+    _console->label( CUBEPARAM_LABEL_POS_X, CUBEPARAM_LABEL_POS_Y - STRING_GAP * 3.0f,
                 std::format( "frame duration: {:.3f}", duration ) );
 
-    _ui->billboard( CUBEPARAM_LABEL_POS_X - 1.5f, CUBEPARAM_LABEL_POS_Y + 1.5f, 30.0f, STRING_GAP * 5.0f, 0.0f );
+    _console->billboard( CUBEPARAM_LABEL_POS_X - 1.5f, CUBEPARAM_LABEL_POS_Y + 1.5f, 30.0f, STRING_GAP * 5.0f, 0.0f );
 
     auto uploadSemaphore = VkSemaphore{};
 
@@ -76,7 +81,7 @@ auto KuakeClient::hostFrame() -> void {
 
         uploadScope.begin();
 
-        _ui->upload( uploadScope.buffer(), _currentFrame );
+        _console->upload( uploadScope.buffer(), _currentFrame );
 
         uploadSemaphore = uploadScope.semaphores().front();
 
@@ -89,12 +94,12 @@ auto KuakeClient::hostFrame() -> void {
         renderScope.begin();
 
         _scene->walk( renderScope.buffer(), _timer.frameDuration<float>() );
-        _ui->draw( renderScope.buffer(), _currentFrame );
+        _console->draw( renderScope.buffer(), _currentFrame );
 
         renderScope.end();
     }
 
-    _ui->flush( _currentFrame );
+    _console->flush( _currentFrame );
 
     _currentFrame = ( _currentFrame + 1 ) % ctxHandle.framesCount();
 };

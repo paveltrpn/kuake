@@ -93,18 +93,6 @@ kuake_module(mesh         BASE_DIR modules
                           context
 )
 
-kuake_module(ui           BASE_DIR modules
-                          DEPS log
-                          algebra
-                          image
-                          context
-                          engcontrol
-                          program
-                          pipeline
-                          vkresources
-                          vulkan
-)
-
 kuake_module(program      BASE_DIR modules
                           DEPS log
                           engcontrol
@@ -158,7 +146,17 @@ kuake_module(transport BASE_DIR modules
 
 kuake_module(engcontrol BASE_DIR modules)
 
-kuake_module(console BASE_DIR modules)
+kuake_module(console      BASE_DIR modules
+                          DEPS log
+                          algebra
+                          image
+                          context
+                          engcontrol
+                          program
+                          pipeline
+                          vkresources
+                          vulkan
+)
 
 kuake_module(process BASE_DIR modules
              DEPS log
@@ -184,7 +182,7 @@ kuake_module(client       BASE_DIR kuake/kc
                           io
                           transport
                           uv
-                          ui
+                          console
                           vkresources
 )
 

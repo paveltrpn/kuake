@@ -13,7 +13,7 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-export module ui : uigeometrybuffer;
+export module console : uigeometrybuffer;
 
 import context;
 import log;

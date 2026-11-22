@@ -5,7 +5,7 @@ module;
 #include <cstdint>
 #include <string>
 
-export module ui : label;
+export module console : label;
 
 import image;
 import algebra;
