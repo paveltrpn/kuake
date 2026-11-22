@@ -50,7 +50,7 @@ auto KuakeClient::hostFrame() -> void {
     _console->cameraAnglesData( _scene->camera()->azimuth(), _scene->camera()->elevation() );
     _console->eyeVectorData( _scene->camera()->look() );
 
-    _console->update();
+    _console->update( 0 );
 
     auto uploadSemaphore = VkSemaphore{};
 

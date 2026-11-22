@@ -35,6 +35,21 @@ import : uigeometrybuffer;
 
 namespace tire {
 
+export enum ConsolePagesList : int {
+    CONSOLE,
+    PAGE_1,
+    PAGE_2,
+    // More pages...
+    BLANK
+};
+
+export enum ConsolePageTransitionState : int {
+    //
+    IDLE,
+    PENDING,
+    FINISHED
+};
+
 using UiComponent = std::variant<Label, Billboard>;
 
 // ============================================================================
@@ -123,25 +138,37 @@ export struct Console
     }
 
     // Rebuilds the ui component list from the data provided this frame.
-    auto update() -> void {
+    auto update( int page ) -> void {
         //
         constexpr float kCubeParamLabelPosY{ 39.0f };
         constexpr float kCubeParamLabelPosX{ 11.0f };
         constexpr float kStringGap{ 3.2f };
 
-        createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 0.0f,
-                     std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ) );
+        float pageOffset{};
 
-        createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 1.0f,
-                     std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ) );
+        // Console page.
+        {
+            const auto page = ConsolePagesList::CONSOLE;
+            createBillboard( kCubeParamLabelPosX - 1.5f, kCubeParamLabelPosY + 1.5f, 30.0f, kStringGap * 5.0f, 0.0f );
+        }
 
-        createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 2.0f,
-                     std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() ) );
+        // PAGE_1: frame and camera
+        {
+            const auto page = ConsolePagesList::PAGE_1;
+            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 0.0f,
+                         std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ) );
 
-        createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 3.0f,
-                     std::format( "frame duration: {:.3f}", _frameDuration ) );
+            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 1.0f,
+                         std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ) );
 
-        createBillboard( kCubeParamLabelPosX - 1.5f, kCubeParamLabelPosY + 1.5f, 30.0f, kStringGap * 5.0f, 0.0f );
+            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 2.0f,
+                         std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() ) );
+
+            createLabel( kCubeParamLabelPosX, kCubeParamLabelPosY - kStringGap * 3.0f,
+                         std::format( "frame duration: {:.3f}", _frameDuration ) );
+
+            createBillboard( kCubeParamLabelPosX - 1.5f, kCubeParamLabelPosY + 1.5f, 30.0f, kStringGap * 5.0f, 0.0f );
+        }
     }
 
     auto uploadCmd( const VkCommandBuffer cb, uint32_t frameId ) -> void override {
@@ -349,7 +376,10 @@ private:
     TextureUsage _textureUsage{ TextureUsage::DISABLED };
 
     // 0 - console commands panel page.
-    int _activePageIndex{};
+    int _activePage{ 1 };
+    int _prevPage{ 1 };
+    int _nextPage{ -1 };
+    ConsolePageTransitionState _pageTransition{};
 
 private:
     static constexpr int kOutputQuadsCount{ 128 * 2 };
