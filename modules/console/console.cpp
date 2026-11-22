@@ -1,6 +1,7 @@
 module;
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -190,7 +191,8 @@ export struct Console
 
             constexpr float kConsoleLabelMargin{ 2.0f };
             createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f,
-                         ( _viewportSize.y() - consoleHeight ) + kConsoleLabelMargin * 2.0f + pageOffset, ":] " );
+                         ( _viewportSize.y() - consoleHeight ) + kConsoleLabelMargin * 2.0f + pageOffset,
+                         std::format( ":] {}", consoleString() ) );
 
             createBillboard( -_viewportSize.x(), _viewportSize.y() + pageOffset, consoleWidth, consoleHeight, 0.0f );
         }
@@ -265,6 +267,54 @@ export struct Console
             target = static_cast<int>( ConsolePagesList::PAGE_1 );
         }
         requestPage( target );
+    }
+
+    // Appends a printable ascii character to the console input string.
+    auto consoleAddChar( char c ) -> void {
+        if ( ( c < 32 ) || ( c > 126 ) ) {
+            return;
+        }
+
+        if ( _consoleString.size() >= kConsoleInputMaxChars ) {
+            return;
+        }
+
+        _consoleString.push_back( c );
+    }
+
+    // Removes the last character of the console input string.
+    auto consoleBackspace() -> void {
+        if ( _consoleString.empty() ) {
+            return;
+        }
+
+        _consoleString.pop_back();
+    }
+
+    // Pushes the typed line into the engcontrol command buffer, executes it
+    // and clears the input string. An empty line is a no-op.
+    auto consoleSubmitLine() -> void {
+        if ( _consoleString.empty() ) {
+            return;
+        }
+
+        auto line = std::string{};
+
+        for ( const auto c : _consoleString ) {
+            line.push_back( c );
+        }
+
+        EngControl::addText( line + "\n" );
+        EngControl::execute();
+
+        _consoleString.clear();
+    }
+
+    // Returns the typed console input string for display.
+    [[nodiscard]]
+    auto consoleString() const -> std::string {
+        //
+        return std::string{ _consoleString.begin(), _consoleString.end() };
     }
 
     auto uploadCmd( const VkCommandBuffer cb, uint32_t frameId ) -> void override {
@@ -497,6 +547,10 @@ private:
     static constexpr int kOutputQuadsCount{ 128 * 2 };
     static constexpr float kPageHeight{ 96.0f };
     static constexpr float kPageTransitionDuration{ 0.25f };
+
+    // Typed input character cap so the ":] " prompt plus the input stays
+    // within the label fixed quad limit.
+    static constexpr size_t kConsoleInputMaxChars{ 61 };
 };
 
 }  // namespace tire

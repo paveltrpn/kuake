@@ -6,7 +6,8 @@ import : keys;
 
 namespace tire {
 
-enum class InputTarget {
+// Tracked input destination for key events.
+export enum class InputTarget {
     //
     GAME,
     CONSOLE
@@ -29,6 +30,25 @@ export struct Input {
 
     virtual auto eventWithKeycode( KeyCode key, bool down, int keycode ) -> void = 0;
     virtual auto mouseMotion( int dx, int dy ) -> void = 0;
+
+    // Returns the currently tracked input target.
+    [[nodiscard]]
+    auto inputTarget() const -> InputTarget {
+        //
+        return _inputTarget;
+    }
+
+    // Flips the tracked input target between game input and console input.
+    auto toggleInputTarget() -> void {
+        if ( _inputTarget == InputTarget::CONSOLE ) {
+            _inputTarget = InputTarget::GAME;
+            return;
+        }
+
+        _inputTarget = InputTarget::CONSOLE;
+    }
+
+    InputTarget _inputTarget{ InputTarget::GAME };
 };
 
 }  // namespace tire
