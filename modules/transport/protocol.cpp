@@ -1,276 +1,324 @@
 module;
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
-#include <vector>
 
 export module transport : protocol;
 
 namespace tire {
 
-// protocol.h -- communications protocols
+// Quake network protocol constants and wire structures.
 
-#define PROTOCOL_NETQUAKE 15    //johnfitz -- standard quake protocol
-#define PROTOCOL_FITZQUAKE 666  //johnfitz -- added new protocol for fitzquake 0.85
-#define PROTOCOL_RMQ 999
+/* Protocol version numbers negotiated during signon */
+export enum class ProtocolVersion : int32_t {
+    NETQUAKE = 15,    // Standard quake protocol, johnfitz.
+    FITZQUAKE = 666,  // New protocol added for fitzquake 0.85, johnfitz.
+    RMQ = 999,
+};
 
-// PROTOCOL_RMQ protocol flags
-#define PRFL_SHORTANGLE ( 1 << 1 )
-#define PRFL_FLOATANGLE ( 1 << 2 )
-#define PRFL_24BITCOORD ( 1 << 3 )
-#define PRFL_FLOATCOORD ( 1 << 4 )
-#define PRFL_EDICTSCALE ( 1 << 5 )
-#define PRFL_ALPHASANITY ( 1 << 6 )  // cleanup insanity with alpha
-#define PRFL_INT32COORD ( 1 << 7 )
-#define PRFL_MOREFLAGS ( 1 << 31 )  // not supported
+/* RMQ protocol feature flags */
+export enum ProtocolRmqFlags : uint32_t {
+    SHORTANGLE = 1u << 1,
+    FLOATANGLE = 1u << 2,
+    COORD24BIT = 1u << 3,
+    FLOATCOORD = 1u << 4,
+    EDICTSCALE = 1u << 5,
+    ALPHASANITY = 1u << 6,  // Cleanup insanity with alpha.
+    INT32COORD = 1u << 7,
+    MOREFLAGS = 1u << 31,  // Not supported.
+};
 
-// if the high bit of the servercmd is set, the low bits are fast update flags:
-#define U_MOREBITS ( 1 << 0 )
-#define U_ORIGIN1 ( 1 << 1 )
-#define U_ORIGIN2 ( 1 << 2 )
-#define U_ORIGIN3 ( 1 << 3 )
-#define U_ANGLE2 ( 1 << 4 )
-#define U_STEP ( 1 << 5 )  //johnfitz -- was U_NOLERP, renamed since it's only used for MOVETYPE_STEP
-#define U_FRAME ( 1 << 6 )
-#define U_SIGNAL ( 1 << 7 )  // just differentiates from other updates
+/* Entity update fast bits, if the high bit of the server command byte is
+   set, the low bits are fast update flags */
+export enum EntityUpdateBits : uint32_t {
+    MOREBITS = 1u << 0,
+    ORIGIN1 = 1u << 1,
+    ORIGIN2 = 1u << 2,
+    ORIGIN3 = 1u << 3,
+    ANGLE2 = 1u << 4,
+    STEP = 1u << 5,    // Was U_NOLERP, renamed since it is only used for MOVETYPE_STEP, johnfitz.
+    FRAME = 1u << 6,
+    SIGNAL = 1u << 7,  // Just differentiates from other updates.
 
-// svc_update can pass all of the fast update bits, plus more
-#define U_ANGLE1 ( 1 << 8 )
-#define U_ANGLE3 ( 1 << 9 )
-#define U_MODEL ( 1 << 10 )
-#define U_COLORMAP ( 1 << 11 )
-#define U_SKIN ( 1 << 12 )
-#define U_EFFECTS ( 1 << 13 )
-#define U_LONGENTITY ( 1 << 14 )
-//johnfitz -- PROTOCOL_FITZQUAKE -- new bits
-#define U_EXTEND1 ( 1 << 15 )
-#define U_ALPHA ( 1 << 16 )   // 1 byte, uses ENTALPHA_ENCODE, not sent if equal to baseline
-#define U_FRAME2 ( 1 << 17 )  // 1 byte, this is .frame & 0xFF00 (second byte)
-#define U_MODEL2 ( 1 << 18 )  // 1 byte, this is .modelindex & 0xFF00 (second byte)
-#define U_LERPFINISH \
-    ( 1              \
-      << 19 )  // 1 byte, 0.0-1.0 maps to 0-255, not sent if exactly 0.1, this is ent->v.nextthink - sv.time, used for lerping
-#define U_SCALE ( 1 << 20 )  // 1 byte, for PROTOCOL_RMQ PRFL_EDICTSCALE
-#define U_UNUSED21 ( 1 << 21 )
-#define U_UNUSED22 ( 1 << 22 )
-#define U_EXTEND2 ( 1 << 23 )  // another byte to follow, future expansion
-//johnfitz
+    // The svc_update message can pass all of the fast update bits, plus more.
+    ANGLE1 = 1u << 8,
+    ANGLE3 = 1u << 9,
+    MODEL = 1u << 10,
+    COLORMAP = 1u << 11,
+    SKIN = 1u << 12,
+    EFFECTS = 1u << 13,
+    LONGENTITY = 1u << 14,
 
-//johnfitz -- PROTOCOL_NEHAHRA transparency
-#define U_TRANS ( 1 << 15 )
-//johnfitz
+    // New bits for the fitzquake protocol, johnfitz.
+    EXTEND1 = 1u << 15,
+    ALPHA = 1u << 16,       // 1 byte, uses entity alpha encoding, not sent if equal to baseline.
+    FRAME2 = 1u << 17,      // 1 byte, this is .frame & 0xFF00 (second byte).
+    MODEL2 = 1u << 18,      // 1 byte, this is .modelindex & 0xFF00 (second byte).
+    LERPFINISH = 1u << 19,  // 1 byte, 0.0-1.0 maps to 0-255, not sent if exactly 0.1, this is ent->v.nextthink - sv.time, used for lerping.
+    SCALE = 1u << 20,       // 1 byte, for the RMQ protocol EDICTSCALE flag.
+    UNUSED21 = 1u << 21,
+    UNUSED22 = 1u << 22,
+    EXTEND2 = 1u << 23,  // Another byte to follow, future expansion.
 
-#define SU_VIEWHEIGHT ( 1 << 0 )
-#define SU_IDEALPITCH ( 1 << 1 )
-#define SU_PUNCH1 ( 1 << 2 )
-#define SU_PUNCH2 ( 1 << 3 )
-#define SU_PUNCH3 ( 1 << 4 )
-#define SU_VELOCITY1 ( 1 << 5 )
-#define SU_VELOCITY2 ( 1 << 6 )
-#define SU_VELOCITY3 ( 1 << 7 )
-#define SU_UNUSED8 ( 1 << 8 )  //AVAILABLE BIT
-#define SU_ITEMS ( 1 << 9 )
-#define SU_ONGROUND ( 1 << 10 )  // no data follows, the bit is it
-#define SU_INWATER ( 1 << 11 )   // no data follows, the bit is it
-#define SU_WEAPONFRAME ( 1 << 12 )
-#define SU_ARMOR ( 1 << 13 )
-#define SU_WEAPON ( 1 << 14 )
-//johnfitz -- PROTOCOL_FITZQUAKE -- new bits
-#define SU_EXTEND1 ( 1 << 15 )       // another byte to follow
-#define SU_WEAPON2 ( 1 << 16 )       // 1 byte, this is .weaponmodel & 0xFF00 (second byte)
-#define SU_ARMOR2 ( 1 << 17 )        // 1 byte, this is .armorvalue & 0xFF00 (second byte)
-#define SU_AMMO2 ( 1 << 18 )         // 1 byte, this is .currentammo & 0xFF00 (second byte)
-#define SU_SHELLS2 ( 1 << 19 )       // 1 byte, this is .ammo_shells & 0xFF00 (second byte)
-#define SU_NAILS2 ( 1 << 20 )        // 1 byte, this is .ammo_nails & 0xFF00 (second byte)
-#define SU_ROCKETS2 ( 1 << 21 )      // 1 byte, this is .ammo_rockets & 0xFF00 (second byte)
-#define SU_CELLS2 ( 1 << 22 )        // 1 byte, this is .ammo_cells & 0xFF00 (second byte)
-#define SU_EXTEND2 ( 1 << 23 )       // another byte to follow
-#define SU_WEAPONFRAME2 ( 1 << 24 )  // 1 byte, this is .weaponframe & 0xFF00 (second byte)
-#define SU_WEAPONALPHA \
-    ( 1 << 25 )  // 1 byte, this is alpha for weaponmodel, uses ENTALPHA_ENCODE, not sent if ENTALPHA_DEFAULT
-#define SU_UNUSED26 ( 1 << 26 )
-#define SU_UNUSED27 ( 1 << 27 )
-#define SU_UNUSED28 ( 1 << 28 )
-#define SU_UNUSED29 ( 1 << 29 )
-#define SU_UNUSED30 ( 1 << 30 )
-#define SU_EXTEND3 ( 1 << 31 )  // another byte to follow, future expansion
-//johnfitz
+    // Nehahra transparency, johnfitz.
+    TRANS = 1u << 15,  // Shares the EXTEND1 value.
+};
 
-// a sound with no channel is a local only sound
-#define SND_VOLUME ( 1 << 0 )       // a byte
-#define SND_ATTENUATION ( 1 << 1 )  // a byte
-#define SND_LOOPING ( 1 << 2 )      // a long
+/* Client data fast update bits sent with the svc_clientdata message */
+export enum ClientDataBits : uint32_t {
+    VIEWHEIGHT = 1u << 0,
+    IDEALPITCH = 1u << 1,
+    PUNCH1 = 1u << 2,
+    PUNCH2 = 1u << 3,
+    PUNCH3 = 1u << 4,
+    VELOCITY1 = 1u << 5,
+    VELOCITY2 = 1u << 6,
+    VELOCITY3 = 1u << 7,
+    UNUSED8 = 1u << 8,    // Available bit.
+    ITEMS = 1u << 9,
+    ONGROUND = 1u << 10,  // No data follows, the bit is it.
+    INWATER = 1u << 11,   // No data follows, the bit is it.
+    WEAPONFRAME = 1u << 12,
+    ARMOR = 1u << 13,
+    WEAPON = 1u << 14,
 
-#define DEFAULT_SOUND_PACKET_VOLUME 255
-#define DEFAULT_SOUND_PACKET_ATTENUATION 1.0
+    // New bits for the fitzquake protocol, johnfitz, the SU_ prefix is kept
+    // on the extend flags because the bare EXTEND names are taken by the
+    // EntityUpdateBits enumerators, unscoped enums share the namespace scope.
+    SU_EXTEND1 = 1u << 15,    // Another byte to follow.
+    WEAPON2 = 1u << 16,       // 1 byte, this is .weaponmodel & 0xFF00 (second byte).
+    ARMOR2 = 1u << 17,        // 1 byte, this is .armorvalue & 0xFF00 (second byte).
+    AMMO2 = 1u << 18,         // 1 byte, this is .currentammo & 0xFF00 (second byte).
+    SHELLS2 = 1u << 19,       // 1 byte, this is .ammo_shells & 0xFF00 (second byte).
+    NAILS2 = 1u << 20,        // 1 byte, this is .ammo_nails & 0xFF00 (second byte).
+    ROCKETS2 = 1u << 21,      // 1 byte, this is .ammo_rockets & 0xFF00 (second byte).
+    CELLS2 = 1u << 22,        // 1 byte, this is .ammo_cells & 0xFF00 (second byte).
+    SU_EXTEND2 = 1u << 23,    // Another byte to follow.
+    WEAPONFRAME2 = 1u << 24,  // 1 byte, this is .weaponframe & 0xFF00 (second byte).
+    WEAPONALPHA = 1u << 25,   // 1 byte, this is alpha for weaponmodel, uses entity alpha encoding, not sent if default.
+    UNUSED26 = 1u << 26,
+    UNUSED27 = 1u << 27,
+    UNUSED28 = 1u << 28,
+    UNUSED29 = 1u << 29,
+    UNUSED30 = 1u << 30,
+    SU_EXTEND3 = 1u << 31,  // Another byte to follow, future expansion.
+};
 
-//johnfitz -- PROTOCOL_FITZQUAKE -- new bits
-#define SND_LARGEENTITY ( 1 << 3 )  // a short + byte (instead of just a short)
-#define SND_LARGESOUND ( 1 << 4 )   // a short soundindex (instead of a byte)
-//johnfitz
+/* Sound message flags, a sound with no channel is a local only sound */
+export enum SoundBits : uint32_t {
+    VOLUME = 1u << 0,       // A byte.
+    ATTENUATION = 1u << 1,  // A byte.
+    LOOPING = 1u << 2,      // A long.
 
-//johnfitz -- PROTOCOL_FITZQUAKE -- flags for entity baseline messages
-#define B_LARGEMODEL ( 1 << 0 )  // modelindex is short instead of byte
-#define B_LARGEFRAME ( 1 << 1 )  // frame is short instead of byte
-#define B_ALPHA ( 1 << 2 )       // 1 byte, uses ENTALPHA_ENCODE, not sent if ENTALPHA_DEFAULT
-#define B_SCALE ( 1 << 3 )
-//johnfitz
+    // New bits for the fitzquake protocol, johnfitz.
+    LARGEENTITY = 1u << 3,  // A short + byte (instead of just a short).
+    LARGESOUND = 1u << 4,   // A short sound index (instead of a byte).
+};
 
-//johnfitz -- PROTOCOL_FITZQUAKE -- alpha encoding
-#define ENTALPHA_DEFAULT \
-    0  //entity's alpha is "default" (i.e. water obeys r_wateralpha) -- must be zero so zeroed out memory works
-#define ENTALPHA_ZERO 1                                      //entity is invisible (lowest possible alpha)
-#define ENTALPHA_ONE 255                                     //entity is fully opaque (highest possible alpha)
-#define ENTALPHA_OPAQUE( a ) ( (byte)( ( a ) - 1 ) >= 254 )  //true if entity is opaque (alpha==0 or alpha==255)
-#define ENTALPHA_ENCODE( a ) \
-    ( ( ( a ) == 0 )         \
-          ? ENTALPHA_DEFAULT \
-          : Q_rint( CLAMP( 1.0f, ( a ) * 254.0f + 1, 255.0f ) ) )  //server convert to byte to send to client
-#define ENTALPHA_DECODE( a ) \
-    ( ( ( a ) == ENTALPHA_DEFAULT ) ? 1.0f : ( (float)( a ) - 1 ) / ( 254 ) )  //client convert to float for rendering
-#define ENTALPHA_TOSAVE( a )                     \
-    ( ( ( a ) == ENTALPHA_DEFAULT )              \
-          ? 0.0f                                 \
-          : ( ( ( a ) == ENTALPHA_ZERO ) ? -1.0f \
-                                         : ( (float)( a ) - 1 ) / ( 254 ) ) )  //server convert to float for savegame
-//johnfitz
+/* Entity baseline message flags for the fitzquake protocol, johnfitz, the
+   B_ prefix is kept because the bare ALPHA and SCALE names are taken by the
+   EntityUpdateBits enumerators */
+export enum BaselineBits : uint32_t {
+    B_LARGEMODEL = 1u << 0,  // Modelindex is short instead of byte.
+    B_LARGEFRAME = 1u << 1,  // Frame is short instead of byte.
+    B_ALPHA = 1u << 2,       // 1 byte, uses entity alpha encoding, not sent if default.
+    B_SCALE = 1u << 3,
+};
 
-#define ENTSCALE_DEFAULT 16  // Equivalent to float 1.0f due to byte packing.
-#define ENTSCALE_ENCODE( a ) ( ( a ) ? ( ( a ) * ENTSCALE_DEFAULT ) : ENTSCALE_DEFAULT )  // Convert to byte
-#define ENTSCALE_DECODE( a ) ( (float)( a ) / ENTSCALE_DEFAULT )  // Convert to float for rendering
+/* Encoded entity alpha byte values, default means the entity alpha is
+   "default" (i.e. water obeys r_wateralpha) and must be zero so zeroed out
+   memory works */
+export enum class EntityAlpha : uint8_t {
+    DEFAULT = 0,
+    ZERO = 1,   // Entity is invisible (lowest possible alpha).
+    ONE = 255,  // Entity is fully opaque (highest possible alpha).
+};
 
-// defaults for clientinfo messages
-#define DEFAULT_VIEWHEIGHT 22
+export constexpr auto kEntScaleDefault{ 16 };  // Equivalent to float 1.0f due to byte packing.
+export constexpr auto kDefaultSoundPacketVolume{ 255 };
+export constexpr auto kDefaultSoundPacketAttenuation{ 1.0f };
+export constexpr auto kDefaultViewHeight{ 22 };  // Defaults for clientinfo messages.
 
-// game types sent by serverinfo
-// these determine which intermission screen plays
-#define GAME_COOP 0
-#define GAME_DEATHMATCH 1
+// Entity alpha and entity scale conversion helpers.
 
-//==================
-// note that there are some defs.qc that mirror to these numbers
-// also related to svc_strings[] in cl_parse
-//==================
+// True if the entity is opaque (alpha is default or 255).
+export auto entityAlphaOpaque( const EntityAlpha alpha ) -> bool {
+    const auto raw = static_cast<uint8_t>( alpha );
+    const auto shifted = static_cast<uint8_t>( raw - 1 );  // Wraps 0 to 255.
+    return shifted >= 254;
+}
 
-//
-// server to client
-//
-#define svc_bad 0
-#define svc_nop 1
-#define svc_disconnect 2
-#define svc_updatestat 3  // [byte] [long]
-#define svc_version 4     // [long] server version
-#define svc_setview 5     // [short] entity number
-#define svc_sound 6       // <see code>
-#define svc_time 7        // [float] server time
-#define svc_print 8       // [string] null terminated string
-#define svc_stufftext \
-    9                    // [string] stuffed into client's console buffer
-                         // the string should be \n terminated
-#define svc_setangle 10  // [angle3] set the view angle to this absolute value
-#define svc_serverinfo \
-    11                       // [long] version
-                             // [string] signon string
-                             // [string]..[0]model cache
-                             // [string]...[0]sounds cache
-#define svc_lightstyle 12    // [byte] [string]
-#define svc_updatename 13    // [byte] [string]
-#define svc_updatefrags 14   // [byte] [short]
-#define svc_clientdata 15    // <shortbits + data>
-#define svc_stopsound 16     // <see code>
-#define svc_updatecolors 17  // [byte] [byte]
-#define svc_particle 18      // [vec3] <variable>
-#define svc_damage 19
-#define svc_spawnstatic 20
-//#define svc_spawnbinary		21
-#define svc_spawnbaseline 22
-#define svc_temp_entity 23
-#define svc_setpause 24     // [byte] on / off
-#define svc_signonnum 25    // [byte]  used for the signon sequence
-#define svc_centerprint 26  // [string] to put in center of the screen
-#define svc_killedmonster 27
-#define svc_foundsecret 28
-#define svc_spawnstaticsound 29  // [coord3] [byte] samp [byte] vol [byte] aten
-#define svc_intermission 30      // [string] music
-#define svc_finale 31            // [string] music [string] text
-#define svc_cdtrack 32           // [byte] track [byte] looptrack
-#define svc_sellscreen 33
-#define svc_cutscene 34
+// Server converts alpha to byte to send to client.
+export auto entityAlphaEncode( const float alpha ) -> EntityAlpha {
+    if ( alpha == 0.0f ) {
+        return EntityAlpha::DEFAULT;
+    }
 
-//johnfitz -- PROTOCOL_FITZQUAKE -- new server messages
-#define svc_skybox 37  // [string] name
-#define svc_bf 40
-#define svc_fog 41                // [byte] density [byte] red [byte] green [byte] blue [float] time
-#define svc_spawnbaseline2 42     // support for large modelindex, large framenum, alpha, using flags
-#define svc_spawnstatic2 43       // support for large modelindex, large framenum, alpha, using flags
-#define svc_spawnstaticsound2 44  // [coord3] [short] samp [byte] vol [byte] aten
-//johnfitz
+    const auto clamped = std::clamp( alpha * 254.0f + 1.0f, 1.0f, 255.0f );
+    return static_cast<EntityAlpha>( static_cast<uint8_t>( std::floor( clamped + 0.5f ) ) );
+}
 
-// 2021 re-release server messages - see:
-// https://steamcommunity.com/sharedfiles/filedetails/?id=2679459726
-#define svc_botchat 38
-#define svc_setviews 45
-#define svc_updateping 46
-#define svc_updatesocial 47
-#define svc_updateplinfo 48
-#define svc_rawprint 49
-#define svc_servervars 50
-#define svc_seq 51
-// Note: svc_achievement has same value as svcdp_effect!
-#define svc_achievement 52  // [string] id
-#define svc_chat 53
-#define svc_levelcompleted 54
-#define svc_backtolobby 55
-#define svc_localsound 56
+// Client converts alpha to float for rendering.
+export auto entityAlphaDecode( const EntityAlpha alpha ) -> float {
+    const auto raw = static_cast<uint8_t>( alpha );
+    if ( raw == static_cast<uint8_t>( EntityAlpha::DEFAULT ) ) {
+        return 1.0f;
+    }
 
-//
-// client to server
-//
-#define clc_bad 0
-#define clc_nop 1
-#define clc_disconnect 2
-#define clc_move 3       // [usercmd_t]
-#define clc_stringcmd 4  // [string] message
+    return ( static_cast<float>( raw ) - 1.0f ) / 254.0f;
+}
 
-//
-// temp entity events
-//
-#define TE_SPIKE 0
-#define TE_SUPERSPIKE 1
-#define TE_GUNSHOT 2
-#define TE_EXPLOSION 3
-#define TE_TAREXPLOSION 4
-#define TE_LIGHTNING1 5
-#define TE_LIGHTNING2 6
-#define TE_WIZSPIKE 7
-#define TE_KNIGHTSPIKE 8
-#define TE_LIGHTNING3 9
-#define TE_LAVASPLASH 10
-#define TE_TELEPORT 11
-#define TE_EXPLOSION2 12
+// Server converts alpha to float for savegame.
+export auto entityAlphaToSave( const EntityAlpha alpha ) -> float {
+    const auto raw = static_cast<uint8_t>( alpha );
+    if ( raw == static_cast<uint8_t>( EntityAlpha::DEFAULT ) ) {
+        return 0.0f;
+    }
 
-// PGM 01/21/97
-#define TE_BEAM 13
-// PGM 01/21/97
+    if ( raw == static_cast<uint8_t>( EntityAlpha::ZERO ) ) {
+        return -1.0f;
+    }
 
-typedef struct {
-    vec3_t origin;
-    vec3_t angles;
-    unsigned short modelindex;  //johnfitz -- was int
-    unsigned short frame;       //johnfitz -- was int
-    unsigned char colormap;     //johnfitz -- was int
-    unsigned char skin;         //johnfitz -- was int
-    unsigned char alpha;        //johnfitz -- added
-    unsigned char scale;        //Quakespasm: for model scale support.
-    int effects;
-} entity_state_t;
+    return ( static_cast<float>( raw ) - 1.0f ) / 254.0f;
+}
 
-typedef struct {
-    vec3_t viewangles;
+// Convert entity scale to byte.
+export auto entScaleEncode( const float scale ) -> float {
+    if ( scale == 0.0f ) {
+        return kEntScaleDefault;
+    }
 
-    // intended velocities
-    float forwardmove;
-    float sidemove;
-    float upmove;
-} usercmd_t;
+    return scale * static_cast<float>( kEntScaleDefault );
+}
+
+// Convert entity scale to float for rendering.
+export auto entScaleDecode( const uint8_t scale ) -> float {
+    return static_cast<float>( scale ) / static_cast<float>( kEntScaleDefault );
+}
+
+/* Game types sent by serverinfo, they select the intermission screen */
+export enum class GameType : uint8_t {
+    COOP = 0,
+    DEATHMATCH = 1,
+};
+
+/* Server to client command values, related to svc_strings[] in cl_parse and
+   mirrored by some defs.qc numbers */
+export enum class ServerCommand : uint8_t {
+    BAD = 0,
+    NOP = 1,
+    DISCONNECT = 2,
+    UPDATESTAT = 3,     // Payload: [byte] [long].
+    VERSION = 4,        // Payload: [long] server version.
+    SETVIEW = 5,        // Payload: [short] entity number.
+    SOUND = 6,          // Payload: <see code>.
+    TIME = 7,           // Payload: [float] server time.
+    PRINT = 8,          // Payload: [string] null terminated string.
+    STUFFTEXT = 9,      // Payload: [string] stuffed into client's console buffer, the string should be \n terminated.
+    SETANGLE = 10,      // Payload: [angle3] set the view angle to this absolute value.
+    SERVERINFO = 11,    // Payload: [long] version, [string] signon string, [string]..[0] model cache, [string]...[0] sounds cache.
+    LIGHTSTYLE = 12,    // Payload: [byte] [string].
+    UPDATENAME = 13,    // Payload: [byte] [string].
+    UPDATEFRAGS = 14,   // Payload: [byte] [short].
+    CLIENTDATA = 15,    // Payload: <shortbits + data>.
+    STOPSOUND = 16,     // Payload: <see code>.
+    UPDATECOLORS = 17,  // Payload: [byte] [byte].
+    PARTICLE = 18,      // Payload: [vec3] <variable>.
+    DAMAGE = 19,
+    SPAWNSTATIC = 20,
+
+    // Value 21 is skipped, it is reserved by the removed svc_spawnbinary.
+    SPAWNBASELINE = 22,
+    TEMPENTITY = 23,
+    SETPAUSE = 24,          // Payload: [byte] on / off.
+    SIGNONNUM = 25,         // Payload: [byte] used for the signon sequence.
+    CENTERPRINT = 26,       // Payload: [string] to put in center of the screen.
+    KILLEDMONSTER = 27,
+    FOUNDSECRET = 28,
+    SPAWNSTATICSOUND = 29,  // Payload: [coord3] [byte] samp [byte] vol [byte] aten.
+    INTERMISSION = 30,      // Payload: [string] music.
+    FINALE = 31,            // Payload: [string] music [string] text.
+    CDTRACK = 32,           // Payload: [byte] track [byte] looptrack.
+    SELLSCREEN = 33,
+    CUTSCENE = 34,
+
+    // New server messages for the fitzquake protocol, johnfitz.
+    SKYBOX = 37,  // Payload: [string] name.
+
+    // 2021 re-release server messages, see https://steamcommunity.com/sharedfiles/filedetails/?id=2679459726.
+    BOTCHAT = 38,
+    BF = 40,
+    FOG = 41,                // Payload: [byte] density [byte] red [byte] green [byte] blue [float] time.
+    SPAWNBASELINE2 = 42,     // Support for large modelindex, large framenum, alpha, using flags.
+    SPAWNSTATIC2 = 43,       // Support for large modelindex, large framenum, alpha, using flags.
+    SPAWNSTATICSOUND2 = 44,  // Payload: [coord3] [short] samp [byte] vol [byte] aten.
+    SETVIEWS = 45,
+    UPDATEPING = 46,
+    UPDATESOCIAL = 47,
+    UPDATEPLINFO = 48,
+    RAWPRINT = 49,
+    SERVERVARS = 50,
+    SEQ = 51,
+    ACHIEVEMENT = 52,  // Payload: [string] id, note the value collides with the DarkPlaces svcdp_effect.
+    CHAT = 53,
+    LEVELCOMPLETED = 54,
+    BACKTOLOBBY = 55,
+    LOCALSOUND = 56,
+};
+
+/* Client to server command values */
+export enum class ClientCommand : uint8_t {
+    BAD = 0,
+    NOP = 1,
+    DISCONNECT = 2,
+    MOVE = 3,       // Payload: [UserCmdSct].
+    STRINGCMD = 4,  // Payload: [string] message.
+};
+
+/* Temp entity event codes */
+export enum class TempEntityEvent : uint8_t {
+    SPIKE = 0,
+    SUPERSPIKE = 1,
+    GUNSHOT = 2,
+    EXPLOSION = 3,
+    TAREXPLOSION = 4,
+    LIGHTNING1 = 5,
+    LIGHTNING2 = 6,
+    WIZSPIKE = 7,
+    KNIGHTSPIKE = 8,
+    LIGHTNING3 = 9,
+    LAVASPLASH = 10,
+    TELEPORT = 11,
+    EXPLOSION2 = 12,
+    BEAM = 13,  // PGM 01/21/97.
+};
+
+/* Entity state as transmitted by spawnbaseline and delta updates */
+export struct EntityStateSct {
+    std::array<float, 3> _origin{};
+    std::array<float, 3> _angles{};
+
+    uint16_t _modelIndex{};  // Was int, johnfitz.
+    uint16_t _frame{};       // Was int, johnfitz.
+
+    uint8_t _colormap{};  // Was int, johnfitz.
+    uint8_t _skin{};      // Was int, johnfitz.
+    uint8_t _alpha{};     // Added, johnfitz.
+    uint8_t _scale{};     // Quakespasm, for model scale support.
+
+    int32_t _effects{};
+};
+
+/* User movement command payload of the clc_move message */
+export struct UserCmdSct {
+    std::array<float, 3> _viewAngles{};
+
+    // Intended velocities.
+    float _forwardMove{};
+    float _sideMove{};
+    float _upMove{};
+};
 
 }  // namespace tire
