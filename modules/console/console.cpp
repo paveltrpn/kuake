@@ -42,7 +42,8 @@ export enum ConsolePagesList : int {
     PAGE_1,
     PAGE_2,
     // More pages...
-    BLANK
+    BLANK,
+    CHAT
 };
 
 export enum ConsolePageTransitionState : int {

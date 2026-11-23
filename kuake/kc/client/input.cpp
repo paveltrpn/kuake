@@ -14,7 +14,8 @@ namespace tire {
 export enum class InputTarget {
     //
     GAME,
-    CONSOLE
+    CONSOLE,
+    CHAT
 };
 
 // ============================================================================
@@ -46,6 +47,9 @@ export struct Input {
     auto switchInputTarget( ConsolePagesList page ) -> void {
         if ( page == ConsolePagesList::CONSOLE ) {
             _inputTarget = InputTarget::CONSOLE;
+            return;
+        } else if ( page == ConsolePagesList::CHAT ) {
+            _inputTarget = InputTarget::CHAT;
             return;
         }
 
