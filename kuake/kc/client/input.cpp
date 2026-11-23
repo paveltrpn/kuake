@@ -45,15 +45,20 @@ export struct Input {
 
     // Flips the tracked input target between game input and console input.
     auto switchInputTarget( ConsolePagesList page ) -> void {
-        if ( page == ConsolePagesList::CONSOLE ) {
-            _inputTarget = InputTarget::CONSOLE;
-            return;
-        } else if ( page == ConsolePagesList::CHAT ) {
-            _inputTarget = InputTarget::CHAT;
-            return;
+        switch ( page ) {
+            case ConsolePagesList::CONSOLE: {
+                _inputTarget = InputTarget::CONSOLE;
+                return;
+            }
+            case ConsolePagesList::CHAT: {
+                _inputTarget = InputTarget::CHAT;
+                return;
+            }
+            default: {
+                _inputTarget = InputTarget::GAME;
+                return;
+            }
         }
-
-        _inputTarget = InputTarget::GAME;
     }
 
 public:

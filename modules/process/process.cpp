@@ -86,7 +86,7 @@ export struct Process final {
         argv.reserve( tokens.size() + 1 );
 
         for ( const auto& token : tokens ) {
-            argv.push_back( token.c_str() );
+            argv.push_back( const_cast<char*>( token.c_str() ) );
         }
 
         argv.push_back( nullptr );
