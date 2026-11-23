@@ -230,43 +230,48 @@ export struct Console
 
             constexpr float blockPosX{ 16.0f };
             constexpr float blockPosY{ 44.0f };
-            constexpr float kStringGap{ 3.2f };
+            constexpr float stringGap{ 2.8f };
 
+            auto lines{ 0 };
             {
                 const auto x = blockPosX;
-                const auto y = blockPosY - kStringGap * 0.0f + pageOffset;
+                const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                 const auto text =
                     std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() );
                 createLabel( x, y, z, text, kGlyphStyleConsole );
+                ++lines;
             }
 
             {
                 const auto x = blockPosX;
-                const auto y = blockPosY - kStringGap * 1.0f + pageOffset;
+                const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                 const auto text =
                     std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() );
                 createLabel( x, y, z, text, kGlyphStyleConsole );
+                ++lines;
             }
 
             {
                 const auto x = blockPosX;
-                const auto y = blockPosY - kStringGap * 2.0f + pageOffset;
+                const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                 const auto text = std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() );
                 createLabel( x, y, z, text, kGlyphStyleConsole );
+                ++lines;
             }
 
             {
                 const auto x = blockPosX;
-                const auto y = blockPosY - kStringGap * 3.0f + pageOffset;
+                const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                 const auto text = std::format( "frame duration: {:.3f}", _frameDuration );
                 createLabel( x, y, z, text, kGlyphStyleConsole );
+                ++lines;
             }
 
             {
-                const auto x = blockPosX - 1.5f;
-                const auto y = blockPosY + 1.5f + pageOffset;
+                const auto x = blockPosX - ( stringGap / 2.0f );
+                const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
                 const auto width = 30.0f;
-                const auto height = kStringGap * 5.0f;
+                const auto height = ( stringGap * static_cast<float>( ++lines ) );
                 createBillboard( x, y, width, height, z, backdropColor );
             }
         }
@@ -278,25 +283,28 @@ export struct Console
             {
                 constexpr float blockPosX{ -44.0f };
                 constexpr float blockPosY{ 44.0f };
-                constexpr float kStringGap{ 3.2f };
+                constexpr float stringGap{ 3.2f };
 
+                auto lines{ 0 };
                 {
                     const auto x = blockPosX;
-                    const auto y = blockPosY - kStringGap * 0.0f + pageOffset;
+                    const auto y = blockPosY - stringGap * 0.0f + pageOffset;
                     createLabel( x, y, z, "page 2", kGlyphStyleConsole );
+                    ++lines;
                 }
 
                 {
                     const auto x = blockPosX;
-                    const auto y = blockPosY - kStringGap * 1.0f + pageOffset;
+                    const auto y = blockPosY - stringGap * 1.0f + pageOffset;
                     createLabel( x, y, z, "placeholder", kGlyphStyleConsole );
+                    ++lines;
                 }
 
                 {
-                    const auto x = blockPosX - 1.5f;
-                    const auto y = blockPosY + 1.5f + pageOffset;
+                    const auto x = blockPosX - ( stringGap / 2.0f );
+                    const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
                     const auto width = 30.0f;
-                    const auto height = kStringGap * 5.0f;
+                    const auto height = ( stringGap * static_cast<float>( ++lines ) );
                     createBillboard( x, y, width, height, z, backdropColor );
                 }
             }
@@ -304,25 +312,55 @@ export struct Console
             {
                 constexpr float blockPosX{ -44.0f };
                 constexpr float blockPosY{ 22.0f };
-                constexpr float kStringGap{ 3.2f };
+                constexpr float stringGap{ 3.2f };
 
+                auto lines{ 0 };
                 {
                     const auto x = blockPosX;
-                    const auto y = blockPosY - kStringGap * 0.0f + pageOffset;
+                    const auto y = blockPosY - stringGap * 0.0f + pageOffset;
                     createLabel( x, y, z, "page 2", kGlyphStyleConsole );
+                    ++lines;
                 }
 
                 {
                     const auto x = blockPosX;
-                    const auto y = blockPosY - kStringGap * 1.0f + pageOffset;
+                    const auto y = blockPosY - stringGap * 1.0f + pageOffset;
                     createLabel( x, y, z, "placeholder", kGlyphStyleConsole );
+                    ++lines;
                 }
 
                 {
-                    const auto x = blockPosX - 1.5f;
-                    const auto y = blockPosY + 1.5f + pageOffset;
+                    const auto x = blockPosX - ( stringGap / 2.0f );
+                    const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
                     const auto width = 30.0f;
-                    const auto height = kStringGap * 5.0f;
+                    const auto height = ( stringGap * static_cast<float>( ++lines ) );
+                    createBillboard( x, y, width, height, z, backdropColor );
+                }
+            }
+        }
+
+        // CHAT: most bottom page.
+        {
+            const auto pageOffset = pageOffsetY( ConsolePagesList::CHAT );
+
+            {
+                constexpr float blockPosX{ -44.0f };
+                constexpr float blockPosY{ -43.0f };
+                constexpr float stringGap{ 2.5f };
+
+                auto lines{ 0 };
+                {
+                    const auto x = blockPosX;
+                    const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
+                    createLabel( x, y, z, "CHAT:", kGlyphStyleConsole );
+                    ++lines;
+                }
+
+                {
+                    const auto x = blockPosX - ( stringGap / 2.0f );
+                    const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
+                    const auto width = 90.0f;
+                    const auto height = stringGap * static_cast<float>( ++lines );
                     createBillboard( x, y, width, height, z, backdropColor );
                 }
             }
