@@ -1,5 +1,6 @@
 module;
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -15,9 +16,6 @@ namespace tire {
 
 using namespace algebra;
 
-// Let stay here, do not make it a class member.
-constexpr int MAX_LETTERS_COUNT{ 64 };
-
 // ============================================================================
 // =================== GlyphStyle =============================================
 // ============================================================================
@@ -30,6 +28,15 @@ export struct GlyphStyle final {
 
     Colorf _color{};
 };
+
+// Standard console text style, matches the long standing console metrics.
+export const GlyphStyle kGlyphStyleConsole = GlyphStyle{ 0.65f, 1.6f, -0.11f, 1.8f, Colorf{ "white" } };
+
+// Compact style for dense info pages.
+export const GlyphStyle kGlyphStyleCompact = GlyphStyle{ 0.65f, 1.6f, -0.08f, 1.4f, Colorf{ "lightblue" } };
+
+// Large headline style for page titles.
+export const GlyphStyle kGlyphStyleHeadline = GlyphStyle{ 0.65f, 1.6f, 0.2f, 3.0f, Colorf{ "limegreen" } };
 
 // ============================================================================
 // =================== Label ==================================================
@@ -106,7 +113,7 @@ export struct Label final : UiComponentBase {
     [[nodiscard]]
     auto glyphStyle() const -> GlyphStyle {
         //
-        return { _glyphWidth, _glyphHeight, _glyphGap, _glyphScale };
+        return { _glyphWidth, _glyphHeight, _glyphGap, _glyphScale, _color };
     }
 
     auto resetStringParameters() -> void {
@@ -119,7 +126,10 @@ export struct Label final : UiComponentBase {
         // Размер ячейки с символом в долях текстурных координат по вертикали
         float tcGapY = 1.0f / static_cast<float>( _fontRowCount );
 
-        for ( size_t i{ 0 }; i < string.length(); ++i ) {
+        // Truncation protects the fixed quad arrays from out of bounds writes.
+        const auto length = std::min( string.length(), static_cast<size_t>( MAX_LETTERS_COUNT ) );
+
+        for ( size_t i{ 0 }; i < length; ++i ) {
             // Смещение квада с i-ым символом, зависит от ширины квадов и зазора между ними
             const auto offset = ( _glyphQuadWdt + _glyphGap ) * static_cast<float>( i );
 

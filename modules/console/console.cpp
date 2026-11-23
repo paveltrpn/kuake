@@ -201,14 +201,15 @@ export struct Console
             const auto rv = _consoleBacklog | std::views::reverse;
             for ( size_t i{ 0 }; const auto& line : rv ) {
                 const auto linePosY = promptPosY + kConsoleLineHeight * static_cast<float>( i + 1 );
-                createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, linePosY, line );
+                createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, linePosY, line, kGlyphStyleConsole );
                 ++i;
             }
 
             createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, promptPosY,
-                         std::format( ":]{}", consoleString() ) );
+                         std::format( ":]{}", consoleString() ), kGlyphStyleConsole );
 
-            createBillboard( -_viewportSize.x(), _viewportSize.y() + pageOffset, consoleWidth, consoleHeight, 0.0f );
+            createBillboard( -_viewportSize.x(), _viewportSize.y() + pageOffset, consoleWidth, consoleHeight, 0.0f,
+                             Colorf{ "#b852ac33" } );
         }
 
         // PAGE_1: frame and camera.
@@ -219,19 +220,22 @@ export struct Console
 
             const auto pageOffset = pageOffsetY( ConsolePagesList::PAGE_1 );
             createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 0.0f + pageOffset,
-                         std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ) );
+                         std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ),
+                         kGlyphStyleConsole );
 
             createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 1.0f + pageOffset,
-                         std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ) );
+                         std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ),
+                         kGlyphStyleConsole );
 
             createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 2.0f + pageOffset,
-                         std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() ) );
+                         std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() ),
+                         kGlyphStyleConsole );
 
             createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 3.0f + pageOffset,
-                         std::format( "frame duration: {:.3f}", _frameDuration ) );
+                         std::format( "frame duration: {:.3f}", _frameDuration ), kGlyphStyleConsole );
 
             createBillboard( kLookParamLabelPosX - 1.5f, kLookParamLabelPosY + 1.5f + pageOffset, 30.0f,
-                             kStringGap * 5.0f, 0.0f );
+                             kStringGap * 5.0f, 0.0f, Colorf{ "#b852ac33" } );
         }
 
         // PAGE_2: placeholder labels.
@@ -241,12 +245,14 @@ export struct Console
             constexpr float kStringGap{ 3.2f };
 
             const auto pageOffset = pageOffsetY( ConsolePagesList::PAGE_2 );
-            createLabel( kBlankParamLabelPosX, kBalnkParamLabelPosY - kStringGap * 0.0f + pageOffset, "page 2" );
+            createLabel( kBlankParamLabelPosX, kBalnkParamLabelPosY - kStringGap * 0.0f + pageOffset, "page 2",
+                         kGlyphStyleConsole );
 
-            createLabel( kBlankParamLabelPosX, kBalnkParamLabelPosY - kStringGap * 1.0f + pageOffset, "placeholder" );
+            createLabel( kBlankParamLabelPosX, kBalnkParamLabelPosY - kStringGap * 1.0f + pageOffset, "placeholder",
+                         kGlyphStyleConsole );
 
             createBillboard( kBlankParamLabelPosX - 1.5f, kBalnkParamLabelPosY + 1.5f + pageOffset, 30.0f,
-                             kStringGap * 5.0f, 0.0f );
+                             kStringGap * 5.0f, 0.0f, Colorf{ "#b852ac33" } );
         }
     }
 
@@ -415,30 +421,28 @@ protected:
     std::forward_list<UiComponent> _componentsList{};
 
 private:
-    // Builds a text label with the standard ui font settings and appends it
+    // Builds a text label with the given glyph style and color and appends it
     // to the component list.
-    auto createLabel( float px, float py, const std::string& msg ) -> void {
-        //
+    auto createLabel( float px, float py, const std::string& msg, const GlyphStyle& style ) -> void {
         auto l = Label{};
 
-        l.setColor( { "white" } );
-        l.setGlyphGap( 0.1f );
+        // Applied after the style so the explicit color wins.
+        l.setGlyphStyle( style );
         l.setPos( px, py );
         l.draw( msg );
 
         _componentsList.emplace_front( std::move( l ) );
     }
 
-    // Builds a background billboard with the standard ui color and appends it
+    // Builds a background billboard with the given color and appends it
     // to the component list.
-    auto createBillboard( float px, float py, float sx, float sy, float z ) -> void {
-        //
+    auto createBillboard( float px, float py, float sx, float sy, float z, const Colorf& color ) -> void {
         auto b = Billboard{};
 
         b.setPos( px, py );
         b.setSize( sx, sy );
         b.setZ( z );
-        b.setColor( { "#b852ac33" } );
+        b.setColor( color );
         b.draw();
 
         _componentsList.emplace_front( std::move( b ) );
@@ -575,7 +579,7 @@ private:
 
     // Typed input character cap so the ":] " prompt plus the input stays
     // within the label fixed quad limit.
-    static constexpr size_t kConsoleInputMaxChars{ 64 };
+    static constexpr size_t kConsoleInputMaxChars{ 62 };
 
     // Stored console backlog lines, the oldest one is dropped when over cap.
     static constexpr size_t kConsoleBacklogMaxLines{ 8 };

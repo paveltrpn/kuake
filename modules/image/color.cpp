@@ -88,7 +88,7 @@ const std::map<std::string, std::string> htmlColors{
     { "SlateGrey", "#708090" },
     { "DarkSlateGray", "#2F4F4F" },
     { "DarkSlateGrey", "#2F4F4F" },
-    { "Black", "#00000" },
+    { "Black", "#000000" },
 };
 
 export template <typename T>
