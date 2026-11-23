@@ -50,8 +50,6 @@ export struct Input {
         }
 
         _inputTarget = InputTarget::GAME;
-
-        std::println( " === {}", static_cast<int>( _inputTarget ) );
     }
 
 public:

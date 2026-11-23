@@ -334,28 +334,32 @@ export struct Console
     }
 
     // Requests a transition to the next page when the console is idle.
-    auto nextPage() -> void {
+    auto nextPage() -> ConsolePagesList {
         const auto target = _activePage + 1;
         if ( target > static_cast<int>( ConsolePagesList::BLANK ) ) {
-            return;
+            return static_cast<ConsolePagesList>( _activePage );
         }
         requestPage( target );
+
+        return static_cast<ConsolePagesList>( target );
     }
 
     // Requests a transition to the previous page when the console is idle.
-    auto prevPage() -> void {
+    auto prevPage() -> ConsolePagesList {
         const auto target = _activePage - 1;
         if ( target < static_cast<int>( ConsolePagesList::CONSOLE ) ) {
-            return;
+            return static_cast<ConsolePagesList>( _activePage );
         }
         requestPage( target );
+
+        return static_cast<ConsolePagesList>( target );
     }
 
     // Toggles between the console page and the page it was opened from.
-    auto toggleConsolePage() -> void {
+    auto toggleConsolePage() -> ConsolePagesList {
         if ( _activePage != static_cast<int>( ConsolePagesList::CONSOLE ) ) {
             requestPage( static_cast<int>( ConsolePagesList::CONSOLE ) );
-            return;
+            return ConsolePagesList::CONSOLE;
         }
 
         auto target = _prevPage;
@@ -364,6 +368,8 @@ export struct Console
             target = static_cast<int>( ConsolePagesList::PAGE_1 );
         }
         requestPage( target );
+
+        return static_cast<ConsolePagesList>( target );
     }
 
     // Appends a printable ascii character to the console input string.

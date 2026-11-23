@@ -18,8 +18,8 @@ auto KuakeClient::eventWithKeycode( tire::KeyCode key, bool down, int keycode ) 
     // The backtick key always toggles the console page and flips the input
     // target tracked by the Input interface. It is never typed.
     if ( key == tire::KeyCode{ '`' } ) {
-        _console->toggleConsolePage();
-        switchInputTarget( _console->activePage() );
+        const auto page = _console->toggleConsolePage();
+        switchInputTarget( page );
         return;
     }
 
@@ -45,13 +45,13 @@ auto KuakeClient::eventWithKeycode( tire::KeyCode key, bool down, int keycode ) 
 
     // Game input mode: page navigation only, console string untouched.
     if ( key == tire::KeyCode{ '[' } ) {
-        _console->prevPage();
-        switchInputTarget( _console->activePage() );
+        const auto page = _console->prevPage();
+        switchInputTarget( page );
     }
 
     if ( key == tire::KeyCode{ ']' } ) {
-        _console->nextPage();
-        switchInputTarget( _console->activePage() );
+        const auto page = _console->nextPage();
+        switchInputTarget( page );
     }
 }
 
