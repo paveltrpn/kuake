@@ -201,11 +201,11 @@ export struct Console
             const auto rv = _consoleBacklog | std::views::reverse;
             for ( size_t i{ 0 }; const auto& line : rv ) {
                 const auto linePosY = promptPosY + kConsoleLineHeight * static_cast<float>( i + 1 );
-                createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, linePosY, line, kGlyphStyleConsole );
+                createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, linePosY, 0.0f, line, kGlyphStyleConsole );
                 ++i;
             }
 
-            createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, promptPosY,
+            createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, promptPosY, 0.0f,
                          std::format( ":]{}", consoleString() ), kGlyphStyleConsole );
 
             createBillboard( -_viewportSize.x(), _viewportSize.y() + pageOffset, consoleWidth, consoleHeight, 0.0f,
@@ -219,19 +219,19 @@ export struct Console
             constexpr float kStringGap{ 3.2f };
 
             const auto pageOffset = pageOffsetY( ConsolePagesList::PAGE_1 );
-            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 0.0f + pageOffset,
+            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 0.0f + pageOffset, 0.0f,
                          std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ),
                          kGlyphStyleConsole );
 
-            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 1.0f + pageOffset,
+            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 1.0f + pageOffset, 0.0f,
                          std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ),
                          kGlyphStyleConsole );
 
-            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 2.0f + pageOffset,
+            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 2.0f + pageOffset, 0.0f,
                          std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() ),
                          kGlyphStyleConsole );
 
-            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 3.0f + pageOffset,
+            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 3.0f + pageOffset, 0.0f,
                          std::format( "frame duration: {:.3f}", _frameDuration ), kGlyphStyleConsole );
 
             createBillboard( kLookParamLabelPosX - 1.5f, kLookParamLabelPosY + 1.5f + pageOffset, 30.0f,
@@ -245,11 +245,11 @@ export struct Console
             constexpr float kStringGap{ 3.2f };
 
             const auto pageOffset = pageOffsetY( ConsolePagesList::PAGE_2 );
-            createLabel( kBlankParamLabelPosX, kBalnkParamLabelPosY - kStringGap * 0.0f + pageOffset, "page 2",
+            createLabel( kBlankParamLabelPosX, kBalnkParamLabelPosY - kStringGap * 0.0f + pageOffset, 0.0f, "page 2",
                          kGlyphStyleConsole );
 
-            createLabel( kBlankParamLabelPosX, kBalnkParamLabelPosY - kStringGap * 1.0f + pageOffset, "placeholder",
-                         kGlyphStyleConsole );
+            createLabel( kBlankParamLabelPosX, kBalnkParamLabelPosY - kStringGap * 1.0f + pageOffset, 0.0f,
+                         "placeholder", kGlyphStyleConsole );
 
             createBillboard( kBlankParamLabelPosX - 1.5f, kBalnkParamLabelPosY + 1.5f + pageOffset, 30.0f,
                              kStringGap * 5.0f, 0.0f, Colorf{ "#b852ac33" } );
@@ -423,12 +423,13 @@ protected:
 private:
     // Builds a text label with the given glyph style and color and appends it
     // to the component list.
-    auto createLabel( float px, float py, const std::string& msg, const GlyphStyle& style ) -> void {
+    auto createLabel( float px, float py, float z, const std::string& msg, const GlyphStyle& style ) -> void {
         auto l = Label{};
 
         // Applied after the style so the explicit color wins.
         l.setGlyphStyle( style );
         l.setPos( px, py );
+        l.setZ( z );
         l.draw( msg );
 
         _componentsList.emplace_front( std::move( l ) );

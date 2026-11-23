@@ -140,10 +140,10 @@ export struct Label final : UiComponentBase {
             const auto glyphY = static_cast<float>( ( string[i] / _fontColumnCount ) - 1 );
 
             // Build character quad vertecies data.
-            const vector3_type topLeftVt = { ( offset + 0.0f ) + _posX, 0.0f + _posY, 0.0f };
-            const vector3_type topRightVt = { ( offset + _glyphQuadWdt ) + _posX, 0.0f + _posY, 0.0f };
-            const vector3_type bottomRightVt = { ( offset + _glyphQuadWdt ) + _posX, -_glyphQuadHgt + _posY, 0.0f };
-            const vector3_type bottomLeftVt = { ( offset + 0.0f ) + _posX, -_glyphQuadHgt + _posY, 0.0f };
+            const vector3_type topLeftVt = { ( offset + 0.0f ) + _posX, 0.0f + _posY, _z };
+            const vector3_type topRightVt = { ( offset + _glyphQuadWdt ) + _posX, 0.0f + _posY, _z };
+            const vector3_type bottomRightVt = { ( offset + _glyphQuadWdt ) + _posX, -_glyphQuadHgt + _posY, _z };
+            const vector3_type bottomLeftVt = { ( offset + 0.0f ) + _posX, -_glyphQuadHgt + _posY, _z };
 
             // Build character quad texture coordinates data.
             _letterQuadsVertecies[( i * VERTICIES_PER_QUAD ) + 0] = topLeftVt;

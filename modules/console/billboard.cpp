@@ -38,11 +38,6 @@ public:
         _height = height;
     }
 
-    auto setZ( float z ) -> void {
-        //
-        _z = z;
-    }
-
     auto draw() -> void {
         const vector3_type topLeftVt = { _posX, _posY, _z };
         const vector3_type topRightVt = { _posX + _width, _posY, _z };
@@ -105,8 +100,6 @@ private:
     std::array<vector3_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _quadVerticies{};
     std::array<vector2_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _quadTexcrds{};
     std::array<vector4_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _quadsColors{};
-
-    float _z{ 0.0f };
 
     float _width{ 1.0f };
     float _height{ 1.0f };

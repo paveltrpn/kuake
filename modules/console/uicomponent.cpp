@@ -59,6 +59,17 @@ public:
         _posY = y;
     }
 
+    auto setZ( float z ) -> void {
+        //
+        _z = z;
+    }
+
+    [[nodiscard]]
+    auto z() const -> float {
+        //
+        return _z;
+    }
+
     [[nodiscard]]
     auto bufferVerticesSize() const -> size_t {
         //
@@ -80,6 +91,7 @@ public:
 protected:
     float _posX{ 0.0f };
     float _posY{ 0.0f };
+    float _z{ 0.0f };
 
     Colorf _color{};
 };
