@@ -18,16 +18,9 @@ import io;
 import transport;
 import log;
 
+import : server;
+
 namespace tire {
-
-constexpr auto kServerHost = std::string_view{ "127.0.0.1" };
-constexpr auto kServerPort = uint16_t{ 45454 };
-constexpr auto kPingDelayMilliseconds = uint64_t{ 250 };
-
-constexpr auto kHandshakeFromKc = std::string_view{ "handshake_from_kc" };
-constexpr auto kHelloFromKs = std::string_view{ "hello_from_ks" };
-constexpr auto kPing = std::string_view{ "ping" };
-constexpr auto kPong = std::string_view{ "pong" };
 
 auto toPayload( std::string_view message ) -> std::vector<std::byte> {
     auto payload = std::vector<std::byte>{};
@@ -51,35 +44,16 @@ auto payloadToString( const std::vector<std::byte>& payload ) -> std::string {
     return message;
 }
 
-// ============================================================================
-// ==================== SessionCompletion =====================================
-// ============================================================================
-
-struct SessionCompletion {
-    std::mutex _mutex{};
-    std::condition_variable _condition{};
-    bool _finished{ false };
-};
-
-enum class ClientSessionState {
-    //
-    AWAITING_HANDSHAKE,
-    AWAITING_PING,
-    DELAYING_PONG,
-    COMPLETE,
-    FAILED
-};
-
 // Serves one connected client: validates the handshake, replies hello, then
 // answers every ping with a pong after a fixed delay until the client leaves.
-auto runClientSession( tire::TcpBridge& bridge ) -> tire::Task<int> {
+auto KuakeServer::runClientSession() -> tire::Task<int> {
     auto state{ ClientSessionState::AWAITING_HANDSHAKE };
     auto pingCount{ size_t{ 0 } };
 
     while ( state != ClientSessionState::COMPLETE && state != ClientSessionState::FAILED ) {
         switch ( state ) {
             case ClientSessionState::AWAITING_HANDSHAKE: {
-                const auto message = co_await bridge.read();
+                const auto message = co_await _bridge->read();
 
                 if ( message._status == UV_EOF ) {
                     state = ClientSessionState::COMPLETE;
@@ -100,7 +74,7 @@ auto runClientSession( tire::TcpBridge& bridge ) -> tire::Task<int> {
                     break;
                 }
 
-                const auto sendStatus = co_await bridge.send( toPayload( kHelloFromKs ) );
+                const auto sendStatus = co_await _bridge->send( toPayload( kHelloFromKs ) );
 
                 if ( sendStatus != 0 ) {
                     tire::log::warning()( "ks: handshake reply send failed: {}", uv_strerror( sendStatus ) );
@@ -115,7 +89,7 @@ auto runClientSession( tire::TcpBridge& bridge ) -> tire::Task<int> {
             }
 
             case ClientSessionState::AWAITING_PING: {
-                const auto message = co_await bridge.read();
+                const auto message = co_await _bridge->read();
 
                 if ( message._status == UV_EOF ) {
                     state = ClientSessionState::COMPLETE;
@@ -141,7 +115,7 @@ auto runClientSession( tire::TcpBridge& bridge ) -> tire::Task<int> {
             }
 
             case ClientSessionState::DELAYING_PONG: {
-                const auto delayStatus = co_await bridge.delay( kPingDelayMilliseconds );
+                const auto delayStatus = co_await _bridge->delay( kPingDelayMilliseconds );
 
                 if ( delayStatus != 0 ) {
                     tire::log::warning()( "ks: pong delay failed: {}", uv_strerror( delayStatus ) );
@@ -149,7 +123,7 @@ auto runClientSession( tire::TcpBridge& bridge ) -> tire::Task<int> {
                     break;
                 }
 
-                const auto sendStatus = co_await bridge.send( toPayload( kPong ) );
+                const auto sendStatus = co_await _bridge->send( toPayload( kPong ) );
 
                 if ( sendStatus != 0 ) {
                     tire::log::warning()( "ks: pong send failed: {}", uv_strerror( sendStatus ) );

@@ -156,8 +156,16 @@ export struct TcpBridgeMessage {
 // ======================================================================================
 
 export struct TcpBridge final {
-    explicit TcpBridge( size_t maximumPayload = TcpFrameCodec::_defaultMaximumPayload );
-    ~TcpBridge();
+    explicit TcpBridge( size_t maximumPayload = TcpFrameCodec::_defaultMaximumPayload )
+        : _scheduler{ std::make_unique<Scheduler>() }
+        , _maximumPayload{ maximumPayload } {
+        //
+    }
+
+    ~TcpBridge() {
+        //
+        close();
+    }
 
     TcpBridge( const TcpBridge& ) = delete;
     TcpBridge( TcpBridge&& ) = delete;
@@ -202,16 +210,6 @@ private:
     // Messages decoded ahead of the last co_awaited read.
     std::deque<std::vector<std::byte>> _pendingMessages{};
 };
-
-TcpBridge::TcpBridge( size_t maximumPayload )
-    : _scheduler{ std::make_unique<Scheduler>() }
-    , _maximumPayload{ maximumPayload } {
-}
-
-TcpBridge::~TcpBridge() {
-    //
-    close();
-}
 
 auto TcpBridge::listen( std::string host, uint16_t port ) -> Task<int> {
     auto listenAwaitable = _scheduler->listen( std::move( host ), port );

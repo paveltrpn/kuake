@@ -13,10 +13,33 @@ export module server : server;
 import engcontrol;
 import transport;
 import log;
-
-import : session;
+import io;
 
 namespace tire {
+
+constexpr auto kServerHost = std::string_view{ "127.0.0.1" };
+constexpr auto kServerPort = uint16_t{ 45454 };
+constexpr auto kPingDelayMilliseconds = uint64_t{ 250 };
+
+constexpr auto kHandshakeFromKc = std::string_view{ "handshake_from_kc" };
+constexpr auto kHelloFromKs = std::string_view{ "hello_from_ks" };
+constexpr auto kPing = std::string_view{ "ping" };
+constexpr auto kPong = std::string_view{ "pong" };
+
+struct SessionCompletion {
+    std::mutex _mutex{};
+    std::condition_variable _condition{};
+    bool _finished{ false };
+};
+
+enum class ClientSessionState {
+    //
+    AWAITING_HANDSHAKE,
+    AWAITING_PING,
+    DELAYING_PONG,
+    COMPLETE,
+    FAILED
+};
 
 // ============================================================================
 // ============== KuakeServer =================================================
@@ -73,6 +96,8 @@ export struct KuakeServer final {
     }
 
 private:
+    auto runClientSession() -> tire::Task<int>;
+
     // Serves clients one after another on a single listener and gives up only on
     // listen or accept failure; per-client errors just move on to the next client.
     auto serveClients() -> tire::Task<int> {
@@ -94,7 +119,7 @@ private:
             auto serving = true;
 
             while ( serving ) {
-                const auto clientStatus = co_await runClientSession( bridge );
+                const auto clientStatus = co_await runClientSession();
 
                 if ( clientStatus == 0 ) {
                     tire::log::info()( "ks: waiting for the next client..." );
