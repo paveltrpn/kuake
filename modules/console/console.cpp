@@ -11,6 +11,7 @@ module;
 #include <string>
 #include <variant>
 #include <vector>
+#include <ranges>
 
 #include <vulkan/vulkan.h>
 #include "vulkan/vulkan_core.h"
@@ -197,10 +198,11 @@ export struct Console
             // Backlog lines are bounded by the typed input character cap and
             // therefore stay below the label fixed quad limit. Newest line is
             // rendered closest to the prompt.
-            for ( size_t i{ 0 }; i < _consoleBacklog.size(); ++i ) {
+            const auto rv = _consoleBacklog | std::views::reverse;
+            for ( size_t i{ 0 }; const auto& line : rv ) {
                 const auto linePosY = promptPosY + kConsoleLineHeight * static_cast<float>( i + 1 );
-                const auto line = _consoleBacklog[_consoleBacklog.size() - 1 - i];
                 createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, linePosY, line );
+                ++i;
             }
 
             createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, promptPosY,
