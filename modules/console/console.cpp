@@ -327,6 +327,12 @@ export struct Console
         }
     }
 
+    [[nodiscard]]
+    auto activePage() const -> ConsolePagesList {
+        //
+        return static_cast<ConsolePagesList>( _activePage );
+    }
+
     // Requests a transition to the next page when the console is idle.
     auto nextPage() -> void {
         const auto target = _activePage + 1;

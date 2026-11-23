@@ -2,6 +2,8 @@ module;
 
 export module client : input;
 
+import console;
+
 import : keys;
 
 namespace tire {
@@ -39,15 +41,16 @@ export struct Input {
     }
 
     // Flips the tracked input target between game input and console input.
-    auto toggleInputTarget() -> void {
-        if ( _inputTarget == InputTarget::CONSOLE ) {
-            _inputTarget = InputTarget::GAME;
+    auto switchInputTarget( ConsolePagesList page ) -> void {
+        if ( page == ConsolePagesList::CONSOLE ) {
+            _inputTarget = InputTarget::CONSOLE;
             return;
         }
 
-        _inputTarget = InputTarget::CONSOLE;
+        _inputTarget = InputTarget::GAME;
     }
 
+public:
     InputTarget _inputTarget{ InputTarget::GAME };
 };
 
