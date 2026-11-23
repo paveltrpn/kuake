@@ -30,10 +30,10 @@ export struct GlyphStyle final {
 };
 
 // Standard console text style, matches the long standing console metrics.
-export const GlyphStyle kGlyphStyleConsole = GlyphStyle{ 0.65f, 1.6f, -0.11f, 1.8f, Colorf{ "white" } };
+export const GlyphStyle kGlyphStyleConsole = GlyphStyle{ 0.62f, 1.6f, -0.14f, 1.8f, Colorf{ "white" } };
 
 // Compact style for dense info pages.
-export const GlyphStyle kGlyphStyleCompact = GlyphStyle{ 0.65f, 1.6f, -0.08f, 1.4f, Colorf{ "lightblue" } };
+export const GlyphStyle kGlyphStyleCompact = GlyphStyle{ 0.62f, 1.6f, -0.08f, 1.4f, Colorf{ "lightblue" } };
 
 // Large headline style for page titles.
 export const GlyphStyle kGlyphStyleHeadline = GlyphStyle{ 0.65f, 1.6f, 0.2f, 3.0f, Colorf{ "limegreen" } };

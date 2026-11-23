@@ -183,6 +183,9 @@ export struct Console
             }
         }
 
+        const auto z = 0.0f;
+        const auto backdropColor = Colorf{ "#b852ac33" };
+
         // Console page.
         {
             const auto pageOffset = pageOffsetY( ConsolePagesList::CONSOLE );
@@ -200,16 +203,23 @@ export struct Console
             // rendered closest to the prompt.
             const auto rv = _consoleBacklog | std::views::reverse;
             for ( size_t i{ 0 }; const auto& line : rv ) {
-                const auto linePosY = promptPosY + kConsoleLineHeight * static_cast<float>( i + 1 );
-                createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, linePosY, 0.0f, line, kGlyphStyleConsole );
+                const auto x = -_viewportSize.x() + kConsoleLabelMargin * 0.5f;
+                const auto y = promptPosY + kConsoleLineHeight * static_cast<float>( i + 1 );
+                createLabel( x, y, z, line, kGlyphStyleConsole );
                 ++i;
             }
 
-            createLabel( -_viewportSize.x() + kConsoleLabelMargin * 0.5f, promptPosY, 0.0f,
-                         std::format( ":]{}", consoleString() ), kGlyphStyleConsole );
+            {
+                const auto x = -_viewportSize.x() + kConsoleLabelMargin * 0.5f;
+                const auto text = std::format( ":]{}", consoleString() );
+                createLabel( x, promptPosY, z, text, kGlyphStyleConsole );
+            }
 
-            createBillboard( -_viewportSize.x(), _viewportSize.y() + pageOffset, consoleWidth, consoleHeight, 0.0f,
-                             Colorf{ "#b852ac33" } );
+            {
+                const auto x = -_viewportSize.x();
+                const auto y = _viewportSize.y() + pageOffset;
+                createBillboard( x, y, consoleWidth, consoleHeight, z, backdropColor );
+            }
         }
 
         // PAGE_1: frame and camera.
@@ -219,40 +229,73 @@ export struct Console
             constexpr float kStringGap{ 3.2f };
 
             const auto pageOffset = pageOffsetY( ConsolePagesList::PAGE_1 );
-            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 0.0f + pageOffset, 0.0f,
-                         std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ),
-                         kGlyphStyleConsole );
 
-            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 1.0f + pageOffset, 0.0f,
-                         std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ),
-                         kGlyphStyleConsole );
+            {
+                const auto x = kLookParamLabelPosX;
+                const auto y = kLookParamLabelPosY - kStringGap * 0.0f + pageOffset;
+                const auto text =
+                    std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() );
+                createLabel( x, y, z, text, kGlyphStyleConsole );
+            }
 
-            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 2.0f + pageOffset, 0.0f,
-                         std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() ),
-                         kGlyphStyleConsole );
+            {
+                const auto x = kLookParamLabelPosX;
+                const auto y = kLookParamLabelPosY - kStringGap * 1.0f + pageOffset;
+                const auto text =
+                    std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() );
+                createLabel( x, y, z, text, kGlyphStyleConsole );
+            }
 
-            createLabel( kLookParamLabelPosX, kLookParamLabelPosY - kStringGap * 3.0f + pageOffset, 0.0f,
-                         std::format( "frame duration: {:.3f}", _frameDuration ), kGlyphStyleConsole );
+            {
+                const auto x = kLookParamLabelPosX;
+                const auto y = kLookParamLabelPosY - kStringGap * 2.0f + pageOffset;
+                const auto text = std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() );
+                createLabel( x, y, z, text, kGlyphStyleConsole );
+            }
 
-            createBillboard( kLookParamLabelPosX - 1.5f, kLookParamLabelPosY + 1.5f + pageOffset, 30.0f,
-                             kStringGap * 5.0f, 0.0f, Colorf{ "#b852ac33" } );
+            {
+                const auto x = kLookParamLabelPosX;
+                const auto y = kLookParamLabelPosY - kStringGap * 3.0f + pageOffset;
+                const auto text = std::format( "frame duration: {:.3f}", _frameDuration );
+                createLabel( x, y, z, text, kGlyphStyleConsole );
+            }
+
+            {
+                const auto x = kLookParamLabelPosX - 1.5f;
+                const auto y = kLookParamLabelPosY + 1.5f + pageOffset;
+                const auto width = 30.0f;
+                const auto height = kStringGap * 5.0f;
+                createBillboard( x, y, width, height, z, backdropColor );
+            }
         }
 
         // PAGE_2: placeholder labels.
         {
-            constexpr float kBalnkParamLabelPosY{ 39.0f };
+            constexpr float kBlankParamLabelPosY{ 39.0f };
             constexpr float kBlankParamLabelPosX{ 11.0f };
             constexpr float kStringGap{ 3.2f };
 
             const auto pageOffset = pageOffsetY( ConsolePagesList::PAGE_2 );
-            createLabel( kBlankParamLabelPosX, kBalnkParamLabelPosY - kStringGap * 0.0f + pageOffset, 0.0f, "page 2",
-                         kGlyphStyleConsole );
 
-            createLabel( kBlankParamLabelPosX, kBalnkParamLabelPosY - kStringGap * 1.0f + pageOffset, 0.0f,
-                         "placeholder", kGlyphStyleConsole );
+            {
+                const auto x = kBlankParamLabelPosX;
+                const auto y = kBlankParamLabelPosY - kStringGap * 0.0f + pageOffset;
+                createLabel( x, y, z, "page 2", kGlyphStyleConsole );
+            }
 
-            createBillboard( kBlankParamLabelPosX - 1.5f, kBalnkParamLabelPosY + 1.5f + pageOffset, 30.0f,
-                             kStringGap * 5.0f, 0.0f, Colorf{ "#b852ac33" } );
+            {
+                const auto x = kBlankParamLabelPosX;
+                const auto y = kBlankParamLabelPosY - kStringGap * 1.0f + pageOffset;
+                createLabel( x, y, z, "placeholder", kGlyphStyleConsole );
+            }
+
+            {
+                const auto x = kBlankParamLabelPosX - 1.5f;
+                const auto y = kBlankParamLabelPosY + 1.5f + pageOffset;
+                const auto width = 30.0f;
+                const auto height = kStringGap * 5.0f;
+                createBillboard( x, y, width, height, z, backdropColor );
+            }
         }
     }
 
