@@ -43,7 +43,8 @@ export enum ConsolePagesList : int {
     PAGE_2,
     // More pages...
     BLANK,
-    CHAT
+    CHAT,
+    AFTER_LAST
 };
 
 export enum ConsolePageTransitionState : int {
@@ -337,7 +338,7 @@ export struct Console
     // Requests a transition to the next page when the console is idle.
     auto nextPage() -> ConsolePagesList {
         const auto target = _activePage + 1;
-        if ( target > static_cast<int>( ConsolePagesList::BLANK ) ) {
+        if ( target > ( static_cast<int>( ConsolePagesList::AFTER_LAST ) - 1 ) ) {
             return static_cast<ConsolePagesList>( _activePage );
         }
         requestPage( target );
@@ -365,7 +366,7 @@ export struct Console
 
         auto target = _prevPage;
         if ( ( target <= static_cast<int>( ConsolePagesList::CONSOLE ) ) ||
-             ( target > static_cast<int>( ConsolePagesList::BLANK ) ) ) {
+             ( target > ( static_cast<int>( ConsolePagesList::AFTER_LAST ) - 1 ) ) ) {
             target = static_cast<int>( ConsolePagesList::PAGE_1 );
         }
         requestPage( target );
