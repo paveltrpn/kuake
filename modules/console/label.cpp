@@ -19,6 +19,19 @@ using namespace algebra;
 constexpr int MAX_LETTERS_COUNT{ 64 };
 
 // ============================================================================
+// =================== GlyphStyle =============================================
+// ============================================================================
+
+export struct GlyphStyle final {
+    float _width{ 0.5f };
+    float _height{ 1.6f };
+    float _gap{ 0.0f };
+    float _scale{ 2.0f };
+
+    Colorf _color{};
+};
+
+// ============================================================================
 // =================== Label ==================================================
 // ============================================================================
 
@@ -57,6 +70,15 @@ export struct Label final : UiComponentBase {
         _glyphGap = value;
     }
 
+    auto setGlyphStyle( const GlyphStyle& value ) -> void {
+        //
+        setGlyphWidth( value._width );
+        setGlyphHeight( value._height );
+        setGlyphGap( value._gap );
+        setGlyphScale( value._scale );
+        setColor( value._color );
+    }
+
     [[nodiscard]]
     auto glyphWidth() const -> float {
         //
@@ -79,6 +101,12 @@ export struct Label final : UiComponentBase {
     auto glyphGap() const -> float {
         //
         return _glyphGap;
+    }
+
+    [[nodiscard]]
+    auto glyphStyle() const -> GlyphStyle {
+        //
+        return { _glyphWidth, _glyphHeight, _glyphGap, _glyphScale };
     }
 
     auto resetStringParameters() -> void {

@@ -18,6 +18,7 @@ using namespace algebra;
 export struct UiComponentBase {
 protected:
     static constexpr int VERTICIES_PER_QUAD{ 6 };
+    static constexpr int MAX_LETTERS_COUNT{ 64 };
 
 public:
     using value_type = float;
