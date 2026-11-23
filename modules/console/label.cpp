@@ -15,18 +15,14 @@ namespace tire {
 
 using namespace algebra;
 
+// Let stay here, do not make it a class member.
+constexpr int MAX_LETTERS_COUNT{ 64 };
+
 // ============================================================================
 // =================== Label ==================================================
 // ============================================================================
 
 export struct Label final : UiComponentBase {
-private:
-    static constexpr int MAX_LETTERS_COUNT{ 64 };
-    static constexpr float GLYPH_WIDTH{ 0.5f };
-    static constexpr float GLYPH_HEIGHT{ 1.6f };
-    static constexpr float GLYPH_GAP{ 0.0f };
-
-public:
     Label() = default;
 
     Label( const Label& other ) = default;
@@ -39,14 +35,21 @@ public:
 
     auto setGlyphWidth( float value ) -> void {
         //
+        _glyphWidth = value;
+        _glyphQuadWdt = _glyphWidth * _glyphScale;
     }
 
     auto setGlyphHeight( float value ) -> void {
         //
+        _glyphHeight = value;
+        _glyphQuadHgt = _glyphHeight * _glyphScale;
     }
 
     auto setGlyphScale( float value ) -> void {
         //
+        _glyphScale = value;
+        _glyphQuadWdt = _glyphWidth * _glyphScale;
+        _glyphQuadHgt = _glyphHeight * _glyphScale;
     }
 
     auto setGlyphGap( float value ) -> void {
@@ -54,8 +57,28 @@ public:
         _glyphGap = value;
     }
 
-    auto setTextPosition( float x, float y ) -> void {
+    [[nodiscard]]
+    auto glyphWidth() const -> float {
         //
+        return _glyphWidth;
+    }
+
+    [[nodiscard]]
+    auto glyphHeight() const -> float {
+        //
+        return _glyphHeight;
+    }
+
+    [[nodiscard]]
+    auto glyphScale() const -> float {
+        //
+        return _glyphScale;
+    }
+
+    [[nodiscard]]
+    auto glyphGap() const -> float {
+        //
+        return _glyphGap;
     }
 
     auto resetStringParameters() -> void {
@@ -145,12 +168,14 @@ private:
     std::array<vector2_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _letterQuadsTexcrds{};
     std::array<vector4_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _letterQuadsColors{};
 
+    float _glyphWidth{ 0.5f };
+    float _glyphHeight{ 1.6f };
+    float _glyphGap{ 0.0f };
+
     float _glyphScale{ 2.0f };
 
-    float _glyphQuadWdt{ GLYPH_WIDTH * _glyphScale };
-    float _glyphQuadHgt{ GLYPH_HEIGHT * _glyphScale };
-
-    float _glyphGap{ GLYPH_GAP };
+    float _glyphQuadWdt{ _glyphWidth * _glyphScale };
+    float _glyphQuadHgt{ _glyphHeight * _glyphScale };
 
     // Формат шрифта - изображение TGA с началом сверху слева,
     // 32 столбца на 8 строк символов, первый символ - 32 ("пробел").
