@@ -37,7 +37,10 @@ export struct Process final {
     auto operator=( const Process& other ) -> Process& = delete;
     auto operator=( Process&& other ) -> Process& = delete;
 
-    ~Process() { kill(); }
+    ~Process() {
+        //
+        kill();
+    }
 
     // Spawn the ks server executable next to this executable as a child
     // process on the owned libuv loop. The argument string is tokenized on
