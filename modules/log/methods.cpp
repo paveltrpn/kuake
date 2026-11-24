@@ -1,4 +1,3 @@
-
 module;
 
 #include <print>
@@ -8,7 +7,7 @@ module;
 #include <string>
 #include <string_view>
 
-export module log : log;
+export module log : methods;
 
 namespace tire::log {
 
@@ -68,7 +67,7 @@ export auto elideLeft( std::string_view str, size_t after ) -> std::string {
 export template <bool enable = true>
 auto info( const std::source_location& location = std::source_location::current() ) {
     if constexpr ( enable ) {
-        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts &&...args ) -> void {
+        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
             constexpr char preamble[] = "\033[3;32m[info] \033[0m";
 
             const auto elided = elideLeft( location.file_name(), elideAfter );
@@ -80,7 +79,7 @@ auto info( const std::source_location& location = std::source_location::current(
             std::print( "{}\t\t{} {}\n", preamble, sourceInfo, message );
         };
     } else {
-        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts &&...args ) -> void {
+        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
             //
         };
     }
@@ -89,7 +88,7 @@ auto info( const std::source_location& location = std::source_location::current(
 export template <bool enable = true>
 auto notice( const std::source_location& location = std::source_location::current() ) {
     if constexpr ( enable ) {
-        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts &&...args ) -> void {
+        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
             constexpr char preamble[] = "\033[3;36m[notice] \033[0m";
 
             const auto elided = elideLeft( location.file_name(), elideAfter );
@@ -101,7 +100,7 @@ auto notice( const std::source_location& location = std::source_location::curren
             std::print( "{}\t{} {}\n", preamble, sourceInfo, message );
         };
     } else {
-        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts &&...args ) -> void {
+        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
             //
         };
     }
@@ -110,7 +109,7 @@ auto notice( const std::source_location& location = std::source_location::curren
 export template <bool enable = true>
 auto debug( const std::source_location& location = std::source_location::current() ) {
     if constexpr ( enable ) {
-        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts &&...args ) -> void {
+        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
             constexpr char preamble[] = "\033[3;35m[debug] \033[0m";
 
             const auto elided = elideLeft( location.file_name(), elideAfter );
@@ -122,7 +121,7 @@ auto debug( const std::source_location& location = std::source_location::current
             std::print( "{}\t{} {}\n", preamble, sourceInfo, message );
         };
     } else {
-        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts &&...args ) -> void {
+        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
             //
         };
     }
@@ -131,7 +130,7 @@ auto debug( const std::source_location& location = std::source_location::current
 export template <bool enable = true>
 auto warning( const std::source_location& location = std::source_location::current() ) {
     if constexpr ( enable ) {
-        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts &&...args ) -> void {
+        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
             constexpr char preamble[] = "\033[3;33m[warning] \033[0m";
 
             const auto elided = elideLeft( location.file_name(), elideAfter );
@@ -143,7 +142,7 @@ auto warning( const std::source_location& location = std::source_location::curre
             std::print( "{}\t{} {}\n", preamble, sourceInfo, message );
         };
     } else {
-        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts &&...args ) -> void {
+        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
             //
         };
     }
@@ -152,7 +151,7 @@ auto warning( const std::source_location& location = std::source_location::curre
 export template <bool enable = true>
 auto error( const std::source_location& location = std::source_location::current() ) {
     if constexpr ( enable ) {
-        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts &&...args ) -> void {
+        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
             constexpr char preamble[] = "\033[3;31m[error] \033[0m\t";
 
             const auto message = std::vformat( msg.get(), std::make_format_args( args... ) );
@@ -170,7 +169,7 @@ auto error( const std::source_location& location = std::source_location::current
             std::print( "\t\tfunc: {}\n", functionInfo );
         };
     } else {
-        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts &&...args ) -> void {
+        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
             //
         };
     }
@@ -178,7 +177,7 @@ auto error( const std::source_location& location = std::source_location::current
 
 export template <bool enable = true>
 auto fatal( const std::source_location& location = std::source_location::current() ) {
-    return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts &&...args ) -> void {
+    return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
         constexpr char preamble[] = "\033[3;31m[fatal] \033[0m";
 
         const auto message = std::vformat( msg.get(), std::make_format_args( args... ) );
