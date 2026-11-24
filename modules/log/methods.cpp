@@ -68,16 +68,17 @@ export auto elideLeft( std::string_view str, size_t after ) -> std::string {
 
 namespace detail {
 
+// Barry Revzin on Stackoverflow proposed solution.
 template <typename... Ts>
 struct SourceFormat {
     std::format_string<Ts...> format;
-    std::source_location      location;
+    std::source_location location;
 
     template <typename T>
-        requires std::constructible_from<std::format_string<Ts...>, const T&>
-    consteval SourceFormat( const T& str,
-                            const std::source_location& loc = std::source_location::current() )
-        : format{ str }, location{ loc } {}
+    requires std::constructible_from<std::format_string<Ts...>, const T&> consteval
+    SourceFormat( const T& str, const std::source_location& loc = std::source_location::current() )
+        : format{ str }
+        , location{ loc } {}
 };
 
 template <typename... Ts>
@@ -105,9 +106,9 @@ constexpr auto preambleOf( Level level ) -> std::string_view {
 
 template <typename... Ts>
 auto write( Level level, const SourceFormatOf<Ts...>& msg, Ts&&... args ) -> void {
-    const auto elided     = elideLeft( msg.location.file_name(), elideAfter );
+    const auto elided = elideLeft( msg.location.file_name(), elideAfter );
     const auto sourceInfo = std::format( "\033[3;90m[{}({})] \033[0m", elided, msg.location.line() );
-    const auto message    = std::format( msg.format, std::forward<Ts>( args )... );
+    const auto message = std::format( msg.format, std::forward<Ts>( args )... );
 
     std::print( "{}{} {}\n", preambleOf( level ), sourceInfo, message );
 }
