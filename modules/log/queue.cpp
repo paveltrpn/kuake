@@ -10,6 +10,83 @@ export module log : queue;
 
 namespace tire::log {
 
+// template <typename T>
+// class mpmc_ring_buffer {
+// public:
+//     explicit mpmc_ring_buffer( std::size_t capacity )
+//         : _capacity{ capacity }
+//         , _buffer( capacity )
+//         , _empty{ static_cast<std::ptrdiff_t>( capacity ) }
+//         , _full{ 0 } {}
+
+//     mpmc_ring_buffer( const mpmc_ring_buffer& ) = delete;
+//     auto operator=( const mpmc_ring_buffer& ) -> mpmc_ring_buffer& = delete;
+
+//     // Никогда не блокируется. При переполнении вытесняет самый старый элемент.
+//     auto push( T item ) -> void {
+//         const bool reserved{ _empty.try_acquire() };
+//         {
+//             std::lock_guard lock{ _mtx };
+//             if ( !reserved ) {
+//                 _head = next( _head );  // вытеснили старый
+//                 _dropped.fetch_add( 1, std::memory_order_relaxed );
+//             }
+//             _buffer[_tail] = std::move( item );
+//             _tail = next( _tail );
+//         }
+//         if ( reserved ) {
+//             _full.release();  // +1 ТОЛЬКО если занят новый слот
+//         }
+//     }
+
+//     // Ждём первый элемент не дольше timeout, добираем остальные без ожидания.
+//     template <typename Rep, typename Period>
+//     auto pop_batch( std::size_t max_batch, std::chrono::duration<Rep, Period> timeout ) -> std::vector<T> {
+//         std::vector<T> batch;
+//         if ( !_full.try_acquire_for( timeout ) ) {
+//             return batch;
+//         }
+//         batch.reserve( max_batch );
+//         std::size_t taken{ 0 };
+//         do {
+//             {
+//                 std::lock_guard lock{ _mtx };
+//                 batch.push_back( std::move( _buffer[_head] ) );
+//                 _head = next( _head );
+//             }
+//             ++taken;
+//         } while ( taken < max_batch && _full.try_acquire() );  // 1 permit = 1 элемент
+
+//         _empty.release( static_cast<std::ptrdiff_t>( taken ) );
+//         return batch;
+//     }
+
+//     // Вызывать только после остановки продюсеров.
+//     auto drain() -> std::vector<T> {
+//         std::vector<T> rest;
+//         while ( _full.try_acquire() ) {
+//             std::lock_guard lock{ _mtx };
+//             rest.push_back( std::move( _buffer[_head] ) );
+//             _head = next( _head );
+//         }
+//         return rest;
+//     }
+
+//     auto take_dropped() -> std::uint64_t { return _dropped.exchange( 0, std::memory_order_relaxed ); }
+
+// private:
+//     [[nodiscard]] auto next( std::size_t idx ) const noexcept -> std::size_t { return ( idx + 1 ) % _capacity; }
+
+//     std::size_t _capacity;
+//     std::vector<T> _buffer;
+//     std::counting_semaphore<> _empty;
+//     std::counting_semaphore<> _full;
+//     std::mutex _mtx;
+//     std::size_t _head{ 0 };
+//     std::size_t _tail{ 0 };
+//     std::atomic<std::uint64_t> _dropped{ 0 };
+// };
+
 template <typename T>
 class MPMCRingBuffer {
 public:

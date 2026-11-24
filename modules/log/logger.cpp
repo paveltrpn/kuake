@@ -65,6 +65,27 @@ private:
         worker_ = std::jthread( [this]( std::stop_token stoken ) { worker_func( stoken ); } );
     }
 
+    // auto worker_func( std::stop_token stoken ) -> void {
+    //     while ( !stoken.stop_requested() ) {
+    //         report_dropped();  // маркер о потерях
+    //         auto batch{ _queue.pop_batch( 256, std::chrono::milliseconds{ 50 } ) };
+    //         for ( const auto& m : batch ) {
+    //             write_to_disk( m );
+    //         }
+    //     }
+    //     for ( const auto& m : _queue.drain() ) {
+    //         write_to_disk( m );
+    //     }
+    //     report_dropped();
+    //     _file.flush();
+    // }
+
+    // auto report_dropped() -> void {
+    //     if ( const auto n{ _queue.take_dropped() }; n > 0 ) {
+    //         _file << std::format( "--- пропущено {} сообщений (переполнение буфера) ---\n", n );
+    //     }
+    // }
+
     void worker_func( std::stop_token stoken ) {
         while ( !stoken.stop_requested() && !queue_.is_stopped() ) {
             if ( queue_.wait_for_data( std::chrono::milliseconds( 100 ) ) ) {
