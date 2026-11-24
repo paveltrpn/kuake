@@ -24,7 +24,7 @@ enum class LogLevel { DEBUG, INFO, WARN, ERROR };
 
 struct LogMessage {
     std::chrono::system_clock::time_point timestamp;
-    uint64_t thread_id;
+    std::thread::id thread_id;
     LogLevel level;
     std::string text;
     std::source_location location;
@@ -39,26 +39,25 @@ struct LogMessage {
 // Корректное завершение (Graceful Shutdown): Семафоры нужно уметь прерывать, чтобы фоновый поток
 // логера мог завершиться и сбросить остаток буфера при выходе из программы.
 
-class AsyncLogger {
+class Logger {
 public:
-    AsyncLogger( const AsyncLogger& ) = delete;
-    AsyncLogger& operator=( const AsyncLogger& ) = delete;
+    Logger( const Logger& ) = delete;
+    Logger& operator=( const Logger& ) = delete;
 
-    static AsyncLogger& instance() {
-        static AsyncLogger logger;
+    static Logger& instance() {
+        static Logger logger;
         return logger;
     }
 
     void log( LogLevel level, std::string msg, std::source_location loc = std::source_location::current() ) {
-        LogMessage record{ std::chrono::system_clock::now(), reinterpret_cast<uint64_t>( std::this_thread::get_id() ),
-                           level, std::move( msg ), loc };
+        LogMessage record{ std::chrono::system_clock::now(), std::this_thread::get_id(), level, std::move( msg ), loc };
         queue_.push( std::move( record ) );
     }
 
-    ~AsyncLogger() { flush_and_stop(); }
+    ~Logger() { flush_and_stop(); }
 
 private:
-    AsyncLogger()
+    Logger()
         : file_( "app.log", std::ios::app ) {
         if ( !file_.is_open() ) {
             throw std::runtime_error( "Failed to open log file" );
@@ -68,18 +67,14 @@ private:
 
     void worker_func( std::stop_token stoken ) {
         while ( !stoken.stop_requested() && !queue_.is_stopped() ) {
-            // Ждем данные с таймаутом (например, 100мс), чтобы периодически сбрасывать буфер диска
-            // и иметь возможность реагировать на запрос остановки.
             if ( queue_.wait_for_data( std::chrono::milliseconds( 100 ) ) ) {
-                auto batch = queue_.try_pop_batch( 256 );  // Забираем пачками до 256 сообщений
-
+                auto batch = queue_.try_pop_batch( 256 );
                 for ( const auto& msg : batch ) {
                     write_to_disk( msg );
                 }
             }
         }
 
-        // Финальный сброс остатка буфера при завершении
         while ( true ) {
             auto batch = queue_.try_pop_batch( 256 );
             if ( batch.empty() ) break;
@@ -90,21 +85,19 @@ private:
         file_.flush();
     }
 
-    void flush_and_stop() {
-        queue_.shutdown();
-        // std::jthread автоматически вызовет request_stop() и дождется завершения worker_func
-    }
+    void flush_and_stop() { queue_.shutdown(); }
 
     void write_to_disk( const LogMessage& msg ) {
         auto time_t = std::chrono::system_clock::to_time_t( msg.timestamp );
-        char time_buf[20];
+        char time_buf[32];
         std::strftime( time_buf, sizeof( time_buf ), "%Y-%m-%d %H:%M:%S", std::localtime( &time_t ) );
 
         constexpr std::array level_str = { "DBG", "INF", "WRN", "ERR" };
 
         std::string line =
             std::format( "[{}] [{}] [T:{}] [{}:{}] {}\n", time_buf, level_str[static_cast<int>( msg.level )],
-                         msg.thread_id, msg.location.file_name(), msg.location.line(), msg.text );
+                         msg.thread_id,  // Форматируется автоматически как "12345678" или аналогично
+                         msg.location.file_name(), msg.location.line(), msg.text );
 
         file_ << line;
     }
@@ -133,6 +126,5 @@ private:
 // template <typename... Args>
 // void log_error(std::format_string<Args...> fmt, Args&&... args) {
 //     AsyncLogger::instance().log(LogLevel::ERROR, std::format(fmt, std::forward<Args>(args)...));
-}
 
 }  // namespace tire::log
