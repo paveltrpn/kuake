@@ -377,12 +377,12 @@ namespace tire {
 
     auto KuakeClient::initWindowAndContext() -> void {
         if ( glfwInit() != GLFW_TRUE ) {
-            tire::log::fatal()( "glfw init faild!" );
+            tire::log::fatal( "glfw init faild!" );
         }
 
         glfwSetErrorCallback( []( int, const char* err_str ) -> void {
             //
-            tire::log::error()( "GLFW Error: {}", err_str );
+            tire::log::error( "GLFW Error: {}", err_str );
         } );
 
         glfwWindowHint( GLFW_CLIENT_API, GLFW_NO_API );
@@ -397,11 +397,11 @@ namespace tire {
         _window = glfwCreateWindow( width, height, windowTitle.c_str(), nullptr, nullptr );
 
         if ( !_window ) {
-            tire::log::fatal()( "glfw window create faild!" );
+            tire::log::fatal( "glfw window create faild!" );
         }
 
     #ifdef SURFACE_X11
-        tire::log::info()( "glfw platform X11 is used!" );
+        tire::log::info( "glfw platform X11 is used!" );
 
         const auto display = glfwGetX11Display();
         const auto window = glfwGetX11Window( _window );
@@ -411,7 +411,7 @@ namespace tire {
 
         glfwSetWindowPos( _window, posx, posy );
     #elifdef SURFACE_WAYLAND
-        tire::log::info()( "glfw platform WAYLAND is used!" );
+        tire::log::info( "glfw platform WAYLAND is used!" );
 
         const auto display = glfwGetWaylandDisplay();
         const auto surface = glfwGetWaylandWindow( window_ );

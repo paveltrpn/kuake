@@ -87,7 +87,7 @@ export struct KuakeServer final {
         _bridge.reset();
 
         if ( _session.exception() ) {
-            tire::log::error()( "ks: session terminated by exception" );
+            tire::log::error( "ks: session terminated by exception" );
 
             return 1;
         }
@@ -109,12 +109,12 @@ private:
         const auto listenStatus = co_await bridge.listen( std::string{ kServerHost }, kServerPort );
 
         if ( listenStatus != 0 ) {
-            tire::log::error()( "ks: listen on {}:{} failed: {}", kServerHost, kServerPort,
+            tire::log::error( "ks: listen on {}:{} failed: {}", kServerHost, kServerPort,
                                 uv_strerror( listenStatus ) );
 
             status = 1;
         } else {
-            tire::log::info()( "ks: listening on {}:{}", kServerHost, kServerPort );
+            tire::log::info( "ks: listening on {}:{}", kServerHost, kServerPort );
 
             auto serving = true;
 
@@ -122,15 +122,15 @@ private:
                 const auto clientStatus = co_await runClientSession();
 
                 if ( clientStatus == 0 ) {
-                    tire::log::info()( "ks: waiting for the next client..." );
+                    tire::log::info( "ks: waiting for the next client..." );
                 } else {
-                    tire::log::warning()( "ks: client session failed, waiting for the next client..." );
+                    tire::log::warning( "ks: client session failed, waiting for the next client..." );
                 }
 
                 const auto acceptStatus = co_await bridge.accept();
 
                 if ( acceptStatus != 0 ) {
-                    tire::log::error()( "ks: accept failed: {}", uv_strerror( acceptStatus ) );
+                    tire::log::error( "ks: accept failed: {}", uv_strerror( acceptStatus ) );
 
                     serving = false;
                     status = 1;

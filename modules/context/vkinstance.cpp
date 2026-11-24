@@ -104,7 +104,7 @@ VKInstance::VKInstance() {
     // Enumerate instance layers
     uint32_t layersCount{};
     if ( const auto err = vkEnumerateInstanceLayerProperties( &layersCount, nullptr ); err != VK_SUCCESS ) {
-        log::fatal()( "can't enumerate instance layer properties with code: {}\n", string_VkResult( err ) );
+        log::fatal( "can't enumerate instance layer properties with code: {}\n", string_VkResult( err ) );
     }
 
     layerProperties_.resize( layersCount );
@@ -112,7 +112,7 @@ VKInstance::VKInstance() {
     // Collect instance layers
     if ( const auto err = vkEnumerateInstanceLayerProperties( &layersCount, layerProperties_.data() );
          err != VK_SUCCESS ) {
-        log::fatal()( "can't acquire instance layer properties with code: {}\n", string_VkResult( err ) );
+        log::fatal( "can't acquire instance layer properties with code: {}\n", string_VkResult( err ) );
     }
 
     /*
@@ -227,7 +227,7 @@ VKInstance::VKInstance() {
     // Enumerate instance extensions properties
     uint32_t extCount{};
     if ( const auto err = vkEnumerateInstanceExtensionProperties( nullptr, &extCount, nullptr ); err != VK_SUCCESS ) {
-        log::fatal()(
+        log::fatal(
             "can't enumerate instance extension "
             "properties with code: {}\n",
             string_VkResult( err ) );
@@ -238,7 +238,7 @@ VKInstance::VKInstance() {
     // Collect instance extensions properties
     if ( const auto err = vkEnumerateInstanceExtensionProperties( nullptr, &extCount, extensionProperties_.data() );
          err != VK_SUCCESS ) {
-        log::fatal()(
+        log::fatal(
             "can't acquire instance extension properties "
             "with code: {}\n",
             string_VkResult( err ) );
@@ -246,7 +246,7 @@ VKInstance::VKInstance() {
 
     // Create vulkan instance
     if ( const auto err = vkCreateInstance( &instanceCreateInfo, nullptr, &vkInstance_ ); err != VK_SUCCESS ) {
-        log::fatal()( "can't create vk instance with code: {}\n", string_VkResult( err ) );
+        log::fatal( "can't create vk instance with code: {}\n", string_VkResult( err ) );
     }
 
     // Create debug utils messanger
@@ -254,7 +254,7 @@ VKInstance::VKInstance() {
         if ( const auto err =
                  vkCreateDebugUtilsMessenger( vkInstance_, &debugUtilsMessengerCreateInfo, nullptr, &debugMessenger_ );
              err != VK_SUCCESS ) {
-            log::fatal()( "failed to set up debug messenger with code {}!\n", string_VkResult( err ) );
+            log::fatal( "failed to set up debug messenger with code {}!\n", string_VkResult( err ) );
         }
     }
 }

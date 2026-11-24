@@ -52,7 +52,7 @@ export struct Process final {
         const auto serverPath = std::filesystem::read_symlink( "/proc/self/exe" ).parent_path() / "ks";
 
         if ( !std::filesystem::exists( serverPath ) ) {
-            tire::log::error()( "kc: server executable not found: {}", serverPath.string() );
+            tire::log::error( "kc: server executable not found: {}", serverPath.string() );
 
             return;
         }
@@ -110,7 +110,7 @@ export struct Process final {
 
             process->_serverRunning = false;
 
-            tire::log::info()( "kc: server process exited with code {} / signal {}", exitStatus, termSignal );
+            tire::log::info( "kc: server process exited with code {} / signal {}", exitStatus, termSignal );
         };
 
         options.exit_cb = exitCallback;
@@ -123,7 +123,7 @@ export struct Process final {
         const auto status = uv_spawn( &_loop, &_process, &options );
 
         if ( status != 0 ) {
-            tire::log::error()( "kc: uv_spawn failed: {}", uv_strerror( status ) );
+            tire::log::error( "kc: uv_spawn failed: {}", uv_strerror( status ) );
 
             return;
         }
@@ -131,7 +131,7 @@ export struct Process final {
         _processValid = true;
         _serverRunning = true;
 
-        tire::log::info()( "kc: spawned server process \"{}\" with args \"{}\"", serverPath.string(), args );
+        tire::log::info( "kc: spawned server process \"{}\" with args \"{}\"", serverPath.string(), args );
     }
 
     // Pump the server process loop: child exit callbacks fire here.
@@ -148,7 +148,7 @@ export struct Process final {
         }
 
         if ( _serverRunning ) {
-            tire::log::info()( "kc: sending SIGTERM to server process" );
+            tire::log::info( "kc: sending SIGTERM to server process" );
 
             uv_process_kill( &_process, SIGTERM );
 
@@ -162,7 +162,7 @@ export struct Process final {
                 auto* process = static_cast<Process*>( handle->data );
 
                 if ( process->_serverRunning ) {
-                    tire::log::warning()( "kc: server process ignored SIGTERM, escalating to SIGKILL" );
+                    tire::log::warning( "kc: server process ignored SIGTERM, escalating to SIGKILL" );
 
                     uv_process_kill( &( process->_process ), SIGKILL );
                 }
@@ -195,7 +195,7 @@ export struct Process final {
         const auto closeStatus = uv_loop_close( &_loop );
 
         if ( closeStatus != 0 ) {
-            tire::log::error()( "kc: failed to close uv loop: {}", uv_strerror( closeStatus ) );
+            tire::log::error( "kc: failed to close uv loop: {}", uv_strerror( closeStatus ) );
         }
 
         _loopClosed = true;

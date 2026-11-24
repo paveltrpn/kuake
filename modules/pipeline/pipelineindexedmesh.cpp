@@ -231,7 +231,7 @@ export struct PipelineIndexedMesh final : Pipeline {
         if ( const auto err =
                  vkCreatePipelineLayout( Context::instance().device(), &pipelineLayoutInfo, nullptr, &_layout );
              err != VK_SUCCESS ) {
-            log::fatal()( "failed to create pipeline layout with code {}!", string_VkResult( err ) );
+            log::fatal( "failed to create pipeline layout with code {}!", string_VkResult( err ) );
         }
 
         auto renderingInfo = VkPipelineRenderingCreateInfo{ VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO };
@@ -265,7 +265,7 @@ export struct PipelineIndexedMesh final : Pipeline {
         if ( const auto err = vkCreateGraphicsPipelines( Context::instance().device(), VK_NULL_HANDLE, 1, &pipelineInfo,
                                                          nullptr, &_pipeline );
              err != VK_SUCCESS ) {
-            log::fatal()( "failed to create graphics pipeline with code {}!", string_VkResult( err ) );
+            log::fatal( "failed to create graphics pipeline with code {}!", string_VkResult( err ) );
         }
     }
 };

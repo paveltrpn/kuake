@@ -61,7 +61,7 @@ auto KuakeServer::runClientSession() -> tire::Task<int> {
                 }
 
                 if ( message._status != 0 ) {
-                    tire::log::warning()( "ks: client read failed: {}", uv_strerror( message._status ) );
+                    tire::log::warning( "ks: client read failed: {}", uv_strerror( message._status ) );
                     state = ClientSessionState::FAILED;
                     break;
                 }
@@ -69,7 +69,7 @@ auto KuakeServer::runClientSession() -> tire::Task<int> {
                 const auto handshake = payloadToString( message._payload );
 
                 if ( handshake != kHandshakeFromKc ) {
-                    tire::log::warning()( "ks: unexpected handshake \"{}\"", handshake );
+                    tire::log::warning( "ks: unexpected handshake \"{}\"", handshake );
                     state = ClientSessionState::FAILED;
                     break;
                 }
@@ -77,12 +77,12 @@ auto KuakeServer::runClientSession() -> tire::Task<int> {
                 const auto sendStatus = co_await _bridge->send( toPayload( kHelloFromKs ) );
 
                 if ( sendStatus != 0 ) {
-                    tire::log::warning()( "ks: handshake reply send failed: {}", uv_strerror( sendStatus ) );
+                    tire::log::warning( "ks: handshake reply send failed: {}", uv_strerror( sendStatus ) );
                     state = ClientSessionState::FAILED;
                     break;
                 }
 
-                tire::log::info()( "ks: handshake done" );
+                tire::log::info( "ks: handshake done" );
 
                 state = ClientSessionState::AWAITING_PING;
                 break;
@@ -97,7 +97,7 @@ auto KuakeServer::runClientSession() -> tire::Task<int> {
                 }
 
                 if ( message._status != 0 ) {
-                    tire::log::warning()( "ks: client read failed: {}", uv_strerror( message._status ) );
+                    tire::log::warning( "ks: client read failed: {}", uv_strerror( message._status ) );
                     state = ClientSessionState::FAILED;
                     break;
                 }
@@ -105,7 +105,7 @@ auto KuakeServer::runClientSession() -> tire::Task<int> {
                 const auto payload = payloadToString( message._payload );
 
                 if ( payload != kPing ) {
-                    tire::log::warning()( "ks: unexpected message \"{}\"", payload );
+                    tire::log::warning( "ks: unexpected message \"{}\"", payload );
                     state = ClientSessionState::FAILED;
                     break;
                 }
@@ -118,7 +118,7 @@ auto KuakeServer::runClientSession() -> tire::Task<int> {
                 const auto delayStatus = co_await _bridge->delay( kPingDelayMilliseconds );
 
                 if ( delayStatus != 0 ) {
-                    tire::log::warning()( "ks: pong delay failed: {}", uv_strerror( delayStatus ) );
+                    tire::log::warning( "ks: pong delay failed: {}", uv_strerror( delayStatus ) );
                     state = ClientSessionState::FAILED;
                     break;
                 }
@@ -126,14 +126,14 @@ auto KuakeServer::runClientSession() -> tire::Task<int> {
                 const auto sendStatus = co_await _bridge->send( toPayload( kPong ) );
 
                 if ( sendStatus != 0 ) {
-                    tire::log::warning()( "ks: pong send failed: {}", uv_strerror( sendStatus ) );
+                    tire::log::warning( "ks: pong send failed: {}", uv_strerror( sendStatus ) );
                     state = ClientSessionState::FAILED;
                     break;
                 }
 
                 ++pingCount;
 
-                tire::log::info()( "ks: ping #{} -> pong sent", pingCount );
+                tire::log::info( "ks: ping #{} -> pong sent", pingCount );
 
                 state = ClientSessionState::AWAITING_PING;
                 break;
@@ -147,7 +147,7 @@ auto KuakeServer::runClientSession() -> tire::Task<int> {
     }
 
     if ( state == ClientSessionState::COMPLETE ) {
-        tire::log::info()( "ks: client disconnected" );
+        tire::log::info( "ks: client disconnected" );
 
         co_return 0;
     }

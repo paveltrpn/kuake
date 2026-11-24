@@ -242,7 +242,7 @@ auto Image::writeToFile( const std::string& path ) const -> void {
     }
 
     if ( std::filesystem::exists( filePath ) ) {
-        log::info()( "trying to overwrite existing file \"{}\"", filePath.filename().string() );
+        log::info( "trying to overwrite existing file \"{}\"", filePath.filename().string() );
     }
 
     std::ofstream file{ filePath.string(), std::ios::binary | std::ios::trunc };

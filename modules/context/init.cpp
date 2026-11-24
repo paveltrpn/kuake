@@ -28,7 +28,7 @@ auto Context::memoryRequirements( uint32_t typeFilter, VkMemoryPropertyFlags pro
         }
     }
 
-    log::fatal()( "failed to find suitable memory type!" );
+    log::fatal( "failed to find suitable memory type!" );
 
     return std::nullopt;
 }

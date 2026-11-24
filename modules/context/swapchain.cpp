@@ -32,7 +32,7 @@ auto Context::markSwapchainOutdated() -> void {
 }
 
 auto Context::makeSwapchain() -> void {
-    log::info()(
+    log::info(
         "surface capabilities minImageCount: {}, "
         "maxImageCount: {}",
         surfaceCapabilities().minImageCount, surfaceCapabilities().maxImageCount );
@@ -53,7 +53,7 @@ auto Context::makeSwapchain() -> void {
     //      "surface image count limits" );
     //}
 
-    log::debug()(
+    log::debug(
         "vulkan swapchain surface capabilities image count "
         "set to "
         "{}",
@@ -115,7 +115,7 @@ auto Context::makeSwapchain() -> void {
     {
         const auto err = vkCreateSwapchainKHR( device(), &createInfo, nullptr, &_swapchain );
         if ( err != VK_SUCCESS ) {
-            log::fatal()( "failed to create swapchain code {}\n!", string_VkResult( err ) );
+            log::fatal( "failed to create swapchain code {}\n!", string_VkResult( err ) );
         }
     }
 
@@ -125,7 +125,7 @@ auto Context::makeSwapchain() -> void {
     {
         const auto err = vkGetSwapchainImagesKHR( device(), _swapchain, &_swapchainImageCount, nullptr );
         if ( err != VK_SUCCESS ) {
-            log::fatal()( "failed to get swapchain images count with code {}\n!", string_VkResult( err ) );
+            log::fatal( "failed to get swapchain images count with code {}\n!", string_VkResult( err ) );
         }
     }
 
@@ -139,7 +139,7 @@ auto Context::makeFramesImages() -> void {
     swapChainImages.resize( _framesCount );
     if ( const auto err = vkGetSwapchainImagesKHR( device(), _swapchain, &_framesCount, swapChainImages.data() );
          err != VK_SUCCESS ) {
-        log::fatal()( "failed to get swapchain images with code {}\n!", string_VkResult( err ) );
+        log::fatal( "failed to get swapchain images with code {}\n!", string_VkResult( err ) );
     }
 
     // Create frame related vulkan entities - images and image views.
@@ -170,7 +170,7 @@ auto Context::makeFramesImages() -> void {
 
         if ( const auto err = vkCreateImageView( device(), &createInfo, nullptr, &_frames[i]._view );
              err != VK_SUCCESS ) {
-            log::fatal()( "failed to create swapchain image views with code {}\n!", string_VkResult( err ) );
+            log::fatal( "failed to create swapchain image views with code {}\n!", string_VkResult( err ) );
         }
     }
 }
@@ -202,7 +202,7 @@ auto Context::makeFrames() -> void {
              vkCreateSemaphore( device(), &semaphoreInfo, nullptr, &_frames[i]._uploadFinishedSemaphore ) !=
                  VK_SUCCESS ||
              vkCreateFence( device(), &fenceInfo, nullptr, &_frames[i]._inFlightFence ) != VK_SUCCESS ) {
-            log::fatal()( "failed to create semaphores!" );
+            log::fatal( "failed to create semaphores!" );
         }
 
         const VkCommandBufferAllocateInfo allocInfo{
@@ -214,12 +214,12 @@ auto Context::makeFrames() -> void {
 
         const auto err = vkAllocateCommandBuffers( device(), &allocInfo, &_frames[i]._cbPrimary );
         if ( err != VK_SUCCESS ) {
-            log::fatal()( "failed to allocate command buffers with code {}!", string_VkResult( err ) );
+            log::fatal( "failed to allocate command buffers with code {}!", string_VkResult( err ) );
         }
 
         const auto uploadErr = vkAllocateCommandBuffers( device(), &allocInfo, &_frames[i]._cbUpload );
         if ( uploadErr != VK_SUCCESS ) {
-            log::fatal()( "failed to allocate command buffers with code {}!", string_VkResult( uploadErr ) );
+            log::fatal( "failed to allocate command buffers with code {}!", string_VkResult( uploadErr ) );
         }
     }
 }

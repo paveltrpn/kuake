@@ -99,7 +99,7 @@ export struct Console
         try {
             _fontImage = std::make_shared<TextureImage>( Image{ basePath + "/assets/fonts/" + fontFile } );
         } catch ( std::exception& e ) {
-            log::fatal()( "font image {}", e.what() );
+            log::fatal( "font image {}", e.what() );
         }
 
         _pipeline = std::make_shared<PipelineUi>();
@@ -600,7 +600,7 @@ private:
         {
             const auto err = vkAllocateDescriptorSets( Context::instance().device(), &texallocInfo, &_fontDescSet );
             if ( err != VK_SUCCESS ) {
-                log::fatal()( "error while allocating descriptorSets {}", string_VkResult( err ) );
+                log::fatal( "error while allocating descriptorSets {}", string_VkResult( err ) );
             }
         }
 

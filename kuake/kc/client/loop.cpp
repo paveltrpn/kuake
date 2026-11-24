@@ -85,7 +85,7 @@ auto KuakeClient::loop() -> void {
     lock.unlock();
 
     if ( session.exception() ) {
-        tire::log::error()( "kc: network session terminated by exception" );
+        tire::log::error( "kc: network session terminated by exception" );
     }
 
     // Join the event loop thread before the completed session frame is

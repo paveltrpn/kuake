@@ -21,10 +21,10 @@ namespace tire {
 
 auto KuakeClient::preLoop() -> void {
     if ( !_scene.get() ) {
-        tire::log::fatal()( "No scene attached!!!" );
+        tire::log::fatal( "No scene attached!!!" );
     }
 
-    tire::log::notice()( "Render loop starts here..." );
+    tire::log::notice( "Render loop starts here..." );
 }
 
 auto KuakeClient::hostFrame() -> void {
@@ -83,7 +83,7 @@ auto KuakeClient::hostFrame() -> void {
 };
 
 auto KuakeClient::postLoop() -> void {
-    tire::log::info()( "wait device idle..." );
+    tire::log::info( "wait device idle..." );
 
     // We should wait for the logical device to finish operations
     // before exiting mainLoop and destroying the window.
@@ -92,7 +92,7 @@ auto KuakeClient::postLoop() -> void {
 
 auto KuakeClient::attachScene( std::shared_ptr<tire::Scene> scene ) -> void {
     if ( _scene.get() ) {
-        tire::log::fatal()( "Can not attach scene twice!" );
+        tire::log::fatal( "Can not attach scene twice!" );
     }
 
     _scene = std::move( scene );

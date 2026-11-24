@@ -99,7 +99,7 @@ private:
 
         if ( const auto err = vkCreateSampler( Context::instance().device(), &info, nullptr, &_sampler );
              err != VK_SUCCESS ) {
-            log::fatal()( "MdlDrawable sampler creation failed: {}", string_VkResult( err ) );
+            log::fatal( "MdlDrawable sampler creation failed: {}", string_VkResult( err ) );
         }
     }
 
@@ -118,7 +118,7 @@ private:
 
         if ( const auto err = vkAllocateDescriptorSets( Context::instance().device(), &allocInfo, &_descSet );
              err != VK_SUCCESS ) {
-            log::fatal()( "MdlDrawable descriptor set allocation failed: {}", string_VkResult( err ) );
+            log::fatal( "MdlDrawable descriptor set allocation failed: {}", string_VkResult( err ) );
         }
 
         const auto imageInfo = VkDescriptorImageInfo{

@@ -80,7 +80,7 @@ export struct VKSurface {
         if ( const auto err = vkGetPhysicalDeviceSurfaceCapabilitiesKHR( device_->physicalDevice(), surface_,
                                                                          &surfaceCapabilities_ );
              err != VK_SUCCESS ) {
-            log::fatal()( "failed to obtain surface capabilities with code {}!\n", string_VkResult( err ) );
+            log::fatal( "failed to obtain surface capabilities with code {}!\n", string_VkResult( err ) );
         }
 
         currentExtent_ = surfaceCapabilities_.currentExtent;
@@ -96,7 +96,7 @@ protected:
         if ( const auto err = vkGetPhysicalDeviceSurfaceSupportKHR(
                  device_->physicalDevice(), device_->graphicsFamilyQueueId(), surface_, &presentSupport );
              err != VK_SUCCESS ) {
-            log::fatal()(
+            log::fatal(
                 "failed to get device surface support for "
                 "presentation with code {}!\n",
                 string_VkResult( err ) );
@@ -104,7 +104,7 @@ protected:
 
         //
         if ( !presentSupport ) {
-            log::fatal()(
+            log::fatal(
                 "queue with VK_QUEUE_GRAPHICS_BIT not support present! Maybe check "
                 "another queue family?" );
         }
@@ -113,9 +113,9 @@ protected:
         if ( const auto err = vkGetPhysicalDeviceSurfaceCapabilitiesKHR( device_->physicalDevice(), surface_,
                                                                          &surfaceCapabilities_ );
              err != VK_SUCCESS ) {
-            log::fatal()( "failed to obtain surface capabilities with code {}!\n", string_VkResult( err ) );
+            log::fatal( "failed to obtain surface capabilities with code {}!\n", string_VkResult( err ) );
         } else {
-            log::debug()(
+            log::debug(
                 "physical device surface capabilities acquire "
                 "success!" );
         }
@@ -130,12 +130,12 @@ protected:
         if ( const auto err =
                  vkGetPhysicalDeviceSurfaceFormatsKHR( device_->physicalDevice(), surface_, &formatCount, nullptr );
              err != VK_SUCCESS ) {
-            log::fatal()(
+            log::fatal(
                 "failed to obtain physical device surface formats "
                 "count with code {}!\n",
                 string_VkResult( err ) );
         } else {
-            log::debug()(
+            log::debug(
                 "physical device surface formats count obtain "
                 "success, "
                 "count: "
@@ -148,18 +148,18 @@ protected:
         if ( const auto err = vkGetPhysicalDeviceSurfaceFormatsKHR( device_->physicalDevice(), surface_, &formatCount,
                                                                     surfaceFormats_.data() );
              err != VK_SUCCESS ) {
-            log::fatal()(
+            log::fatal(
                 "failed to acquire physical device surface formats "
                 "count with code {}!\n",
                 string_VkResult( err ) );
         } else {
-            log::debug()(
+            log::debug(
                 "physical device surface formats acquire "
                 "success!" );
         }
 
         for ( const auto& item : surfaceFormats_ ) {
-            log::notice()( "format: {}", string_VkFormat( item.format ) );
+            log::notice( "format: {}", string_VkFormat( item.format ) );
         }
 
         // Physical device present modes
@@ -167,12 +167,12 @@ protected:
         if ( const auto err = vkGetPhysicalDeviceSurfacePresentModesKHR( device_->physicalDevice(), surface_,
                                                                          &presentModeCount, nullptr );
              err != VK_SUCCESS ) {
-            log::fatal()(
+            log::fatal(
                 "failed to obtain physical device present modes "
                 "count with code {}!\n",
                 string_VkResult( err ) );
         } else {
-            log::debug()(
+            log::debug(
                 "physical device present modes count obtain "
                 "success, "
                 "count: "
@@ -185,30 +185,30 @@ protected:
         if ( const auto err = vkGetPhysicalDeviceSurfacePresentModesKHR( device_->physicalDevice(), surface_,
                                                                          &presentModeCount, presentModes_.data() );
              err != VK_SUCCESS ) {
-            log::fatal()(
+            log::fatal(
                 "failed to acquire physical device present modes "
                 "with code {}!\n",
                 string_VkResult( err ) );
         } else {
-            log::debug()( "physical device present modes acquire success!" );
+            log::debug( "physical device present modes acquire success!" );
         }
 
         for ( const auto& item : presentModes_ ) {
-            log::notice()( "mode: {}", string_VkPresentModeKHR( item ) );
+            log::notice( "mode: {}", string_VkPresentModeKHR( item ) );
         }
 
         // This format will be used across application, in
         // swapchain in particular.
         surfaceFormat_ = pickSurfaceFormat( surfaceFormats_ );
 
-        log::notice()( "format is {}", string_VkFormat( surfaceFormat_.format ) );
+        log::notice( "format is {}", string_VkFormat( surfaceFormat_.format ) );
 
 #define CHOSEN_PRESENT_MODE VK_PRESENT_MODE_FIFO_KHR
         // This present mode will be used across application, in
         // swapchain in particular.
         presentMode_ = CHOSEN_PRESENT_MODE;  // presentModes_[0];
 
-        log::debug()( "present mode is {}", string_VkPresentModeKHR( presentMode_ ) );
+        log::debug( "present mode is {}", string_VkPresentModeKHR( presentMode_ ) );
     }
 
     // Selects a deterministic surface format for the swapchain.
@@ -235,7 +235,7 @@ protected:
                 if ( ( available.format == wanted.format ) && ( available.colorSpace == wanted.colorSpace ) ) {
                     if ( ( available.format == VK_FORMAT_B8G8R8A8_UNORM ) ||
                          ( available.format == VK_FORMAT_R8G8B8A8_UNORM ) ) {
-                        log::warning()(
+                        log::warning(
                             "no srgb surface format available, picked {}, colors will render "
                             "darker because shaders cannot compensate!",
                             string_VkFormat( available.format ) );
@@ -247,7 +247,7 @@ protected:
         }
 
         // Pathological format list, nothing matched the priority list.
-        log::warning()(
+        log::warning(
             "none of the preferred surface formats available, falling back to first "
             "reported format {}!",
             string_VkFormat( formats[0].format ) );
@@ -303,7 +303,7 @@ VKSurfaceXLib::VKSurfaceXLib( const VKInstance* instance, const VKDevice* device
         throw std::runtime_error(
             std::format( "failed to create xlib surface with code {}\n!", string_VkResult( err ) ) );
     } else {
-        log::info()( "xlib surface created!" );
+        log::info( "xlib surface created!" );
     }
 
     physicalDeviceSurfaceCapabilities();
@@ -324,7 +324,7 @@ VKSurfaceWayland::VKSurfaceWayland( const VKInstance *instance, const VKDevice *
         throw std::runtime_error(
             std::format( "failed to create wayland surface with code {}\n!", string_VkResult( err ) ) );
     } else {
-        log::info()( "wayland surface created!" );
+        log::info( "wayland surface created!" );
     }
 }
 */

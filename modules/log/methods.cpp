@@ -6,6 +6,8 @@ module;
 #include <exception>
 #include <string>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 
 export module log : methods;
 
@@ -42,7 +44,7 @@ namespace tire::log {
  * inverse off      27
  **/
 
-inline constexpr size_t elideAfter{ 18 };
+constexpr size_t elideAfter{ 18 };
 
 export auto elideRight( std::string_view str, size_t after ) -> std::string {
     const auto length{ str.size() };
@@ -64,139 +66,112 @@ export auto elideLeft( std::string_view str, size_t after ) -> std::string {
     }
 }
 
-export template <bool enable = true>
-auto info( const std::source_location& location = std::source_location::current() ) {
+namespace detail {
+
+template <typename... Ts>
+struct SourceFormat {
+    std::format_string<Ts...> format;
+    std::source_location      location;
+
+    template <typename T>
+        requires std::constructible_from<std::format_string<Ts...>, const T&>
+    consteval SourceFormat( const T& str,
+                            const std::source_location& loc = std::source_location::current() )
+        : format{ str }, location{ loc } {}
+};
+
+template <typename... Ts>
+using SourceFormatOf = SourceFormat<std::type_identity_t<Ts>...>;
+
+enum class Level { INFO, NOTICE, DEBUG, WARNING };
+
+constexpr auto preambleOf( Level level ) -> std::string_view {
+    switch ( level ) {
+        case Level::INFO: {
+            return "\033[3;32m[info] \033[0m\t\t";
+        }
+        case Level::NOTICE: {
+            return "\033[3;36m[notice] \033[0m\t";
+        }
+        case Level::DEBUG: {
+            return "\033[3;35m[debug] \033[0m\t";
+        }
+        case Level::WARNING: {
+            return "\033[3;33m[warning] \033[0m\t";
+        }
+    }
+    std::unreachable();
+}
+
+template <typename... Ts>
+auto write( Level level, const SourceFormatOf<Ts...>& msg, Ts&&... args ) -> void {
+    const auto elided     = elideLeft( msg.location.file_name(), elideAfter );
+    const auto sourceInfo = std::format( "\033[3;90m[{}({})] \033[0m", elided, msg.location.line() );
+    const auto message    = std::format( msg.format, std::forward<Ts>( args )... );
+
+    std::print( "{}{} {}\n", preambleOf( level ), sourceInfo, message );
+}
+
+template <typename... Ts>
+auto writeDetailed( std::string_view preamble, const SourceFormatOf<Ts...>& msg, Ts&&... args ) -> void {
+    const auto message = std::format( msg.format, std::forward<Ts>( args )... );
+
+    std::print( "{}\t{}\n", preamble, message );
+
+    const auto source = elideLeft( msg.location.file_name(), elideAfter );
+    const auto sourceInfo = std::format( "\033[3;90m[{}({})] \033[0m", source, msg.location.line() );
+
+    std::print( "\t\tfile: {}\n", sourceInfo );
+
+    const auto function = msg.location.function_name();
+    const auto functionInfo = std::format( "\033[3;90m[{}] \033[0m", function );
+
+    std::print( "\t\tfunc: {}\n", functionInfo );
+}
+
+}  // namespace detail
+
+export template <bool enable = true, typename... Ts>
+auto info( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
     if constexpr ( enable ) {
-        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
-            constexpr char preamble[] = "\033[3;32m[info] \033[0m";
-
-            const auto elided = elideLeft( location.file_name(), elideAfter );
-
-            const auto sourceInfo = std::format( "\033[3;90m[{}({})] \033[0m", elided, location.line() );
-
-            const auto message = std::vformat( msg.get(), std::make_format_args( args... ) );
-
-            std::print( "{}\t\t{} {}\n", preamble, sourceInfo, message );
-        };
-    } else {
-        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
-            //
-        };
+        detail::write( detail::Level::INFO, msg, std::forward<Ts>( args )... );
     }
 }
 
-export template <bool enable = true>
-auto notice( const std::source_location& location = std::source_location::current() ) {
+export template <bool enable = true, typename... Ts>
+auto notice( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
     if constexpr ( enable ) {
-        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
-            constexpr char preamble[] = "\033[3;36m[notice] \033[0m";
-
-            const auto elided = elideLeft( location.file_name(), elideAfter );
-
-            const auto sourceInfo = std::format( "\033[3;90m[{}({})] \033[0m", elided, location.line() );
-
-            const auto message = std::vformat( msg.get(), std::make_format_args( args... ) );
-
-            std::print( "{}\t{} {}\n", preamble, sourceInfo, message );
-        };
-    } else {
-        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
-            //
-        };
+        detail::write( detail::Level::NOTICE, msg, std::forward<Ts>( args )... );
     }
 }
 
-export template <bool enable = true>
-auto debug( const std::source_location& location = std::source_location::current() ) {
+export template <bool enable = true, typename... Ts>
+auto debug( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
     if constexpr ( enable ) {
-        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
-            constexpr char preamble[] = "\033[3;35m[debug] \033[0m";
-
-            const auto elided = elideLeft( location.file_name(), elideAfter );
-
-            const auto sourceInfo = std::format( "\033[3;90m[{}({})] \033[0m", elided, location.line() );
-
-            const auto message = std::vformat( msg.get(), std::make_format_args( args... ) );
-
-            std::print( "{}\t{} {}\n", preamble, sourceInfo, message );
-        };
-    } else {
-        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
-            //
-        };
+        detail::write( detail::Level::DEBUG, msg, std::forward<Ts>( args )... );
     }
 }
 
-export template <bool enable = true>
-auto warning( const std::source_location& location = std::source_location::current() ) {
+export template <bool enable = true, typename... Ts>
+auto warning( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
     if constexpr ( enable ) {
-        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
-            constexpr char preamble[] = "\033[3;33m[warning] \033[0m";
-
-            const auto elided = elideLeft( location.file_name(), elideAfter );
-
-            const auto sourceInfo = std::format( "\033[3;90m[{}({})] \033[0m", elided, location.line() );
-
-            const auto message = std::vformat( msg.get(), std::make_format_args( args... ) );
-
-            std::print( "{}\t{} {}\n", preamble, sourceInfo, message );
-        };
-    } else {
-        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
-            //
-        };
+        detail::write( detail::Level::WARNING, msg, std::forward<Ts>( args )... );
     }
 }
 
-export template <bool enable = true>
-auto error( const std::source_location& location = std::source_location::current() ) {
+export template <bool enable = true, typename... Ts>
+auto error( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
     if constexpr ( enable ) {
-        return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
-            constexpr char preamble[] = "\033[3;31m[error] \033[0m\t";
-
-            const auto message = std::vformat( msg.get(), std::make_format_args( args... ) );
-
-            std::print( "{}\t{}\n", preamble, message );
-
-            const auto source = elideLeft( location.file_name(), elideAfter );
-            const auto sourceInfo = std::format( "\033[3;90m[{}({})] \033[0m", source, location.line() );
-
-            std::print( "\t\tfile: {}\n", sourceInfo );
-
-            const auto function = location.function_name();
-            const auto functionInfo = std::format( "\033[3;90m[{}] \033[0m", function );
-
-            std::print( "\t\tfunc: {}\n", functionInfo );
-        };
-    } else {
-        return []<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
-            //
-        };
+        detail::writeDetailed( "\033[3;31m[error] \033[0m\t", msg, std::forward<Ts>( args )... );
     }
 }
 
-export template <bool enable = true>
-auto fatal( const std::source_location& location = std::source_location::current() ) {
-    return [&, location]<typename... Ts>( std::format_string<Ts...> msg = "", Ts&&... args ) -> void {
-        constexpr char preamble[] = "\033[3;31m[fatal] \033[0m";
+export template <bool enable = true, typename... Ts>
+auto fatal( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
+    detail::writeDetailed( "\033[3;31m[fatal] \033[0m", msg, std::forward<Ts>( args )... );
 
-        const auto message = std::vformat( msg.get(), std::make_format_args( args... ) );
-
-        std::print( "{}\t{}\n", preamble, message );
-
-        const auto source = elideLeft( location.file_name(), elideAfter );
-        const auto sourceInfo = std::format( "\033[3;90m[{}({})] \033[0m", source, location.line() );
-
-        std::print( "\t\tfile: {}\n", sourceInfo );
-
-        const auto function = location.function_name();
-        const auto functionInfo = std::format( "\033[3;90m[{}] \033[0m", function );
-
-        std::print( "\t\tfunc: {}\n", functionInfo );
-
-        // Terminate!!!
-        std::terminate();
-    };
+    // Terminate!!!
+    std::terminate();
 }
 
 export template <bool enable = true>

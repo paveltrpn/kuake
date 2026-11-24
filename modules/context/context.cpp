@@ -58,7 +58,7 @@ export struct Context final {
 
     static void init( uint32_t width, uint32_t height, Display* display, Window window ) {
         if ( _initSuccess ) {
-            log::error()( "Warning: Singleton already initialized. Ignoring new arguments." );
+            log::error( "Warning: Singleton already initialized. Ignoring new arguments." );
         }
 
         std::call_once( _initFlag, [&]() -> void {
@@ -215,7 +215,7 @@ export struct Context final {
 
     // Destroy all Vulkan context here.
     auto releaseContext() -> void {
-        log::info()( "Release vulkan context..." );
+        log::info( "Release vulkan context..." );
 
         vkDestroyFence( device(), _blockingCommandFence, nullptr );
 

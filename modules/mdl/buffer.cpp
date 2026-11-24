@@ -96,7 +96,7 @@ export struct MdlBuffer final {
                                                     &_stagingAllocation, nullptr );
 
         if ( stagingResult != VK_SUCCESS ) {
-            log::fatal()( "MdlBuffer staging buffer creation failed: {}", string_VkResult( stagingResult ) );
+            log::fatal( "MdlBuffer staging buffer creation failed: {}", string_VkResult( stagingResult ) );
         }
 
         auto stagingMappedInfo = VmaAllocationInfo{};
@@ -122,7 +122,7 @@ export struct MdlBuffer final {
                                                    &_deviceAllocation, nullptr );
 
         if ( deviceResult != VK_SUCCESS ) {
-            log::fatal()( "MdlBuffer device buffer creation failed: {}", string_VkResult( deviceResult ) );
+            log::fatal( "MdlBuffer device buffer creation failed: {}", string_VkResult( deviceResult ) );
         }
 
         // Section A: per-pose expanded triangle list, pos3 + normal3 per
@@ -147,7 +147,7 @@ export struct MdlBuffer final {
                     const auto vertexIndex = static_cast<size_t>( triangle._vertex[corner] );
 
                     if ( vertexIndex >= numVerts ) {
-                        log::fatal()( "MdlBuffer triangle {} corner {} vertex index {} out of range, numVerts is {}",
+                        log::fatal( "MdlBuffer triangle {} corner {} vertex index {} out of range, numVerts is {}",
                                       triIndex, corner, vertexIndex, numVerts );
                     }
 
@@ -169,7 +169,7 @@ export struct MdlBuffer final {
                     const auto normalIndex = static_cast<size_t>( packed._normalIndex );
 
                     if ( normalIndex >= mdlAnorms.size() ) {
-                        log::warning()( "MdlBuffer triangle {} corner {} normal index {} out of range, anorms table size is {}",
+                        log::warning( "MdlBuffer triangle {} corner {} normal index {} out of range, anorms table size is {}",
                                         triIndex, corner, normalIndex, mdlAnorms.size() );
 
                         vertexData[corner * 6 + 3] = 0.0f;
@@ -196,7 +196,7 @@ export struct MdlBuffer final {
                 const auto vertexIndex = static_cast<size_t>( triangle._vertex[corner] );
 
                 if ( vertexIndex >= numVerts ) {
-                    log::fatal()( "MdlBuffer triangle {} corner {} vertex index {} out of range, numVerts is {}",
+                    log::fatal( "MdlBuffer triangle {} corner {} vertex index {} out of range, numVerts is {}",
                                   triIndex, corner, vertexIndex, numVerts );
                 }
 
@@ -280,7 +280,7 @@ export struct MdlBuffer final {
 
     auto recordDrawCmd( const VkCommandBuffer cb, const size_t frameIndex ) -> void {
         if ( frameIndex >= _framesCount ) {
-            log::warning()( "MdlBuffer frame index {} out of range, {} poses available", frameIndex, _framesCount );
+            log::warning( "MdlBuffer frame index {} out of range, {} poses available", frameIndex, _framesCount );
             return;
         }
 

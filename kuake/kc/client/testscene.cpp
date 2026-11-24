@@ -80,7 +80,7 @@ auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared
         scales.push_back( scale );
         groups.push_back( std::move( tg ) );
 
-        tire::log::info()( "mdl: loaded {}, bounding radius {}", entry, radius );
+        tire::log::info( "mdl: loaded {}, bounding radius {}", entry, radius );
     }
 
     // Center the row on the origin.

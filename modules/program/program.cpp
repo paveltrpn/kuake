@@ -73,7 +73,7 @@ export struct Program final {
                 const auto bytecode = compile( s, text );
 
                 if ( !bytecode.has_value() ) {
-                    log::fatal()( "Compilation failed!" );
+                    log::fatal( "Compilation failed!" );
                 }
 
                 push( stage, bytecode.value() );
@@ -81,7 +81,7 @@ export struct Program final {
 
             endCompile();
         } else {
-            log::fatal()( "Unknown program source type!" );
+            log::fatal( "Unknown program source type!" );
         }
     };
 
@@ -109,7 +109,7 @@ export struct Program final {
             vkDestroyShaderModule( Context::instance().device(), module, nullptr );
             _modules.erase( stage );
         } catch ( std::out_of_range& e ) {
-            log::warning()( "Unable to destroy! Module \"{}\" not exist!", StageTypeToSuffixMap.at( stage ) );
+            log::warning( "Unable to destroy! Module \"{}\" not exist!", StageTypeToSuffixMap.at( stage ) );
             return;
         }
     }
@@ -128,7 +128,7 @@ private:
             throw std::runtime_error( std::format( "Failed to create shader module \"{}\" with code {}!",
                                                    StageTypeToSuffixMap.at( stage ), string_VkResult( err ) ) );
         } else {
-            log::debug()( "Shader module \"{}\" created!", StageTypeToSuffixMap.at( stage ) );
+            log::debug( "Shader module \"{}\" created!", StageTypeToSuffixMap.at( stage ) );
         }
 
         _modules[stage] = module;

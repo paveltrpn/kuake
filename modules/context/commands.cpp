@@ -288,7 +288,7 @@ auto Context::renderCommandScope( uint32_t frameId, VkSemaphore uploadFinishedSe
     // exactly or swap chain has become incompatible
     // with the surface and can no longer be used for rendering
     if ( const auto res = vkQueuePresentKHR( presentQueue(), &presentInfo ); res != VK_SUCCESS ) {
-        log::warning()( "queue present result {}, is it normal?", string_VkResult( res ) );
+        log::warning( "queue present result {}, is it normal?", string_VkResult( res ) );
         if ( res == VK_ERROR_OUT_OF_DATE_KHR || res == VK_SUBOPTIMAL_KHR ) {
             markSwapchainOutdated();
         }

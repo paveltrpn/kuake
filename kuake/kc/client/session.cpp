@@ -36,7 +36,7 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
                     break;
                 }
 
-                tire::log::info()( "kc: connected to {}:{}", kServerHost, kServerPort );
+                tire::log::info( "kc: connected to {}:{}", kServerHost, kServerPort );
 
                 state = NetSessionState::SENDING_HANDSHAKE;
                 break;
@@ -67,12 +67,12 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
                 const auto handshake = payloadToString( message._payload );
 
                 if ( handshake != kHelloFromKs ) {
-                    tire::log::warning()( "kc: unexpected handshake reply \"{}\"", handshake );
+                    tire::log::warning( "kc: unexpected handshake reply \"{}\"", handshake );
                     state = NetSessionState::FAILED;
                     break;
                 }
 
-                tire::log::info()( "kc: handshake done, pinging every {} ms", kPingDelayMilliseconds );
+                tire::log::info( "kc: handshake done, pinging every {} ms", kPingDelayMilliseconds );
 
                 state = NetSessionState::PING_DELAY;
                 break;
@@ -118,7 +118,7 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
                 }
 
                 if ( message._status == UV_EOF || message._status == UV_ECONNRESET ) {
-                    tire::log::warning()( "kc: server gone" );
+                    tire::log::warning( "kc: server gone" );
                     state = NetSessionState::FAILED;
                     break;
                 }
@@ -132,14 +132,14 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
                 const auto payload = payloadToString( message._payload );
 
                 if ( payload != kPong ) {
-                    tire::log::warning()( "kc: unexpected message \"{}\"", payload );
+                    tire::log::warning( "kc: unexpected message \"{}\"", payload );
                     state = NetSessionState::FAILED;
                     break;
                 }
 
                 ++pingCount;
 
-                tire::log::info()( "kc: pong #{} received", pingCount );
+                tire::log::info( "kc: pong #{} received", pingCount );
 
                 state = NetSessionState::PING_DELAY;
                 break;
@@ -155,13 +155,13 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
 
     switch ( state ) {
         case NetSessionState::FAILED: {
-            tire::log::warning()( "kc: network session failed, server gone" );
+            tire::log::warning( "kc: network session failed, server gone" );
 
             break;
         }
 
         case NetSessionState::TRANSPORT_FAILED: {
-            tire::log::warning()( "kc: transport failure: {}", uv_strerror( failureStatus ) );
+            tire::log::warning( "kc: transport failure: {}", uv_strerror( failureStatus ) );
 
             break;
         }

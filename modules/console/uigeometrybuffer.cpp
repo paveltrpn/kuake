@@ -62,7 +62,7 @@ public:
                                                     &_stagingAllocation, nullptr );
 
         if ( stagingResult != VK_SUCCESS ) {
-            log::fatal()( "UiGeometryBuffer staging buffer creation failed: {}", string_VkResult( stagingResult ) );
+            log::fatal( "UiGeometryBuffer staging buffer creation failed: {}", string_VkResult( stagingResult ) );
         }
 
         auto stagingMappedInfo = VmaAllocationInfo{};
@@ -86,7 +86,7 @@ public:
                                                    &_deviceAllocation, nullptr );
 
         if ( deviceResult != VK_SUCCESS ) {
-            log::fatal()( "UiGeometryBuffer device buffer creation failed: {}", string_VkResult( deviceResult ) );
+            log::fatal( "UiGeometryBuffer device buffer creation failed: {}", string_VkResult( deviceResult ) );
         }
     }
 
@@ -141,7 +141,7 @@ public:
         const auto itemVerticesCount = item.lettersCount() * VERTICIES_PER_QUAD;
 
         if ( _verticesCount + itemVerticesCount > maxVerticesCount ) {
-            log::fatal()( "UiGeometryBuffer overflow: vertices {}, incoming vertices {}, max vertices {}",
+            log::fatal( "UiGeometryBuffer overflow: vertices {}, incoming vertices {}, max vertices {}",
                           _verticesCount, itemVerticesCount, maxVerticesCount );
         }
 

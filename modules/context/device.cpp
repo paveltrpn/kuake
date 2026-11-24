@@ -82,11 +82,11 @@ void VKDevice::collectPhysicalDevices() {
 
     // Enumerate physical devices
     if ( const auto err = vkEnumeratePhysicalDevices( instance_->get(), &devCount, nullptr ); err != VK_SUCCESS ) {
-        log::fatal()( "can't enumerate physical devices with code: {}", string_VkResult( err ) );
+        log::fatal( "can't enumerate physical devices with code: {}", string_VkResult( err ) );
     }
 
     if ( devCount == 0 ) {
-        log::fatal()( "no vulkan physical devices in system" );
+        log::fatal( "no vulkan physical devices in system" );
     }
 
     std::vector<VkPhysicalDevice> physicalDevices{};
@@ -96,18 +96,18 @@ void VKDevice::collectPhysicalDevices() {
     {
         const auto err = vkEnumeratePhysicalDevices( instance_->get(), &devCount, physicalDevices.data() );
         if ( err != VK_SUCCESS ) {
-            log::fatal()( "can't acquire physical devices with code: {}", string_VkResult( err ) );
+            log::fatal( "can't acquire physical devices with code: {}", string_VkResult( err ) );
         }
     }
 
     // Get physical device info for each device
-    log::info()( "collect physical device info..." );
+    log::info( "collect physical device info..." );
     for ( const auto device : physicalDevices ) {
         // Collect physical devices and its properties
 
         VkPhysicalDeviceProperties devProps;
         vkGetPhysicalDeviceProperties( device, &devProps );
-        log::info()( "device name: {}", devProps.deviceName );
+        log::info( "device name: {}", devProps.deviceName );
 
         VkPhysicalDeviceFeatures devFeatures;
         vkGetPhysicalDeviceFeatures( device, &devFeatures );
@@ -119,13 +119,13 @@ void VKDevice::collectPhysicalDevices() {
         std::vector<VkQueueFamilyProperties> qfp{};
         qfp.resize( queueFamilyCount );
         vkGetPhysicalDeviceQueueFamilyProperties( device, &queueFamilyCount, qfp.data() );
-        log::debug()( "device queue family count: {}", queueFamilyCount );
+        log::debug( "device queue family count: {}", queueFamilyCount );
 
         // Collect physical device extensions info
         uint32_t extensionCount{};
         if ( const auto err = vkEnumerateDeviceExtensionProperties( device, nullptr, &extensionCount, nullptr );
              err != VK_SUCCESS ) {
-            log::fatal()(
+            log::fatal(
                 "can't enumerate physical device extensions "
                 "with code: {}\n",
                 string_VkResult( err ) );
@@ -137,7 +137,7 @@ void VKDevice::collectPhysicalDevices() {
         if ( const auto err =
                  vkEnumerateDeviceExtensionProperties( device, nullptr, &extensionCount, availableExtensions.data() );
              err != VK_SUCCESS ) {
-            log::fatal()(
+            log::fatal(
                 "can't acquire physical device extensions "
                 "with code: {}",
                 string_VkResult( err ) );
@@ -205,7 +205,7 @@ auto VKDevice::createDevice() -> void {
     {
         const auto d = pickDevice( _physicalDevices );
         if ( !d ) {
-            log::fatal()( "no suitable vulkan devices found!" );
+            log::fatal( "no suitable vulkan devices found!" );
         } else {
             _pickedPhysicalDeviceId = d.value();
         }
@@ -214,7 +214,7 @@ auto VKDevice::createDevice() -> void {
     // Base class member.
     physicalDevice_ = _physicalDevices[_pickedPhysicalDeviceId].device;
 
-    log::info()( "pick {}", _physicalDevices[_pickedPhysicalDeviceId].properties.deviceName );
+    log::info( "pick {}", _physicalDevices[_pickedPhysicalDeviceId].properties.deviceName );
 
     // Choose queue family with VK_QUEUE_GRAPHICS_BIT.
     // The good news is that
@@ -229,7 +229,7 @@ auto VKDevice::createDevice() -> void {
     }
 
     if ( graphicsFamilyQueueId_ == UINT32_MAX ) {
-        log::fatal()(
+        log::fatal(
             "failed to get device with queue family that "
             "VK_QUEUE_GRAPHICS_BIT" );
     }
@@ -237,8 +237,8 @@ auto VKDevice::createDevice() -> void {
     // NOTE: just an assumption!
     presentSupportQueueId_ = graphicsFamilyQueueId_;
 
-    log::debug()( "graphics family: {}", graphicsFamilyQueueId_ );
-    log::debug()( "present family: {}", presentSupportQueueId_ );
+    log::debug( "graphics family: {}", graphicsFamilyQueueId_ );
+    log::debug( "present family: {}", presentSupportQueueId_ );
 
     std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
     const std::set<uint32_t> uniqueQueueFamilies = { graphicsFamilyQueueId_, presentSupportQueueId_ };
@@ -294,7 +294,7 @@ auto VKDevice::createDevice() -> void {
     for ( const auto& extension : availableExtensions ) {
         if ( std::string{ extension.extensionName } == portabilitySubsetExtName ) {
             desiredExtensionsList.emplace_back( portabilitySubsetExtName.c_str() );
-            log::debug()( "enable {}", portabilitySubsetExtName );
+            log::debug( "enable {}", portabilitySubsetExtName );
             break;
         }
     }
@@ -349,7 +349,7 @@ auto VKDevice::createDevice() -> void {
 
     // Create a logical device
     if ( const auto err = vkCreateDevice( physicalDevice_, &deviceCreateInfo, nullptr, &device_ ); err != VK_SUCCESS ) {
-        log::fatal()( "failed to create logical device with code {}!\n", string_VkResult( err ) );
+        log::fatal( "failed to create logical device with code {}!\n", string_VkResult( err ) );
     }
 
     // Graphic and present queue id

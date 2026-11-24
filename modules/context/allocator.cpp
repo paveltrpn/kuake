@@ -71,7 +71,7 @@ VMAllocator::VMAllocator( const VKInstance* instance, const VKDevice* device ) {
     {
         const auto res = vmaCreateAllocator( &allocatorCreateInfo, &allocator_ );
         if ( res != VK_SUCCESS ) {
-            log::fatal()( "failed to create allocator with code {}!", string_VkResult( res ) );
+            log::fatal( "failed to create allocator with code {}!", string_VkResult( res ) );
         }
     }
 }

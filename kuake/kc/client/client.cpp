@@ -67,7 +67,7 @@ export struct KuakeClient final
         try {
             _console = std::make_shared<tire::Console>();
         } catch ( const std::runtime_error& e ) {
-            tire::log::fatal()( "Exception thrown while creating ui:\n{}", e.what() );
+            tire::log::fatal( "Exception thrown while creating ui:\n{}", e.what() );
         }
 
         initWindowCallbacks();
@@ -134,7 +134,7 @@ private:
                 continue;
             }
 
-            tire::log::warning()( "client: unknown command line argument \"{}\"", arg );
+            tire::log::warning( "client: unknown command line argument \"{}\"", arg );
         }
     }
 

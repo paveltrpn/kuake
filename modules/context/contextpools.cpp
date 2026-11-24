@@ -60,7 +60,7 @@ auto ContextPools::createCommandPool() -> void {
 
     if ( const auto err = vkCreateCommandPool( _device->get(), &poolInfo, nullptr, &commandPool_ );
          err != VK_SUCCESS ) {
-        log::fatal()( "failed to create command pool woth code {}!", string_VkResult( err ) );
+        log::fatal( "failed to create command pool woth code {}!", string_VkResult( err ) );
     }
 }
 
@@ -85,7 +85,7 @@ auto ContextPools::createDescriptorPool() -> void {
     {
         const auto err = vkCreateDescriptorPool( _device->get(), &poolInfo, nullptr, &descriptorPool_ );
         if ( err != VK_SUCCESS ) {
-            log::fatal()( "failed to create descriptor pool {}!", string_VkResult( err ) );
+            log::fatal( "failed to create descriptor pool {}!", string_VkResult( err ) );
         }
     }
 }

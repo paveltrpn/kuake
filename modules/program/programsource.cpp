@@ -74,14 +74,14 @@ protected:
 
         if ( !isValidName( filenameWithoutExt ) ) {
             const auto msg = std::format( "Shader file invalid name: {}", filenameWithoutExt );
-            log::error()( "{}", msg );
+            log::error( "{}", msg );
             return ShaderStageType::UNKNOWN;
         }
 
         const auto shaderNameParts = split( filenameWithoutExt, "_" );
         if ( shaderNameParts.size() < 3 ) {
             const auto msg = std::format( "Something wrong with shader name: {}", filenameWithoutExt );
-            log::error()( "{}", msg );
+            log::error( "{}", msg );
             return ShaderStageType::UNKNOWN;
         }
 
