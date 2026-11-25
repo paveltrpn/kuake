@@ -35,8 +35,6 @@ auto stopServer() -> void {
 }
 
 auto main( int argc, char** argv ) -> int {
-    std::println( "start kuake client..." );
-
     tire::log::Logger::init( "client.log" );
 
     tire::Scheduler::init();
