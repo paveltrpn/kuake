@@ -20,6 +20,8 @@ auto main( int argc, char** argv ) -> int {
     } catch ( const std::exception& e ) {
         std::println( "Caught exception: {}!", e.what() );
 
+        tire::log::Logger::ptr()->flushAndStop();
+
         return 1;
     }
 

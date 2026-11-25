@@ -86,7 +86,7 @@ struct SourceFormat {
 template <typename... Ts>
 using SourceFormatOf = SourceFormat<std::type_identity_t<Ts>...>;
 
-enum class Level { INFO, NOTICE, DEBUG, WARNING };
+enum class Level { INFO, NOTICE, DEBUG, WARNING, ERROR, FATAL };
 
 constexpr auto preambleColored( Level level ) -> std::string_view {
     switch ( level ) {
@@ -101,6 +101,12 @@ constexpr auto preambleColored( Level level ) -> std::string_view {
         }
         case Level::WARNING: {
             return "\033[3;33m[warning] \033[0m\t";
+        }
+        case Level::ERROR: {
+            return "\033[3;31m[error] \033[0m\t";
+        }
+        case Level::FATAL: {
+            return "\033[3;31m[fatal] \033[0m\t";
         }
     }
     std::unreachable();
@@ -120,6 +126,37 @@ constexpr auto preambleClean( Level level ) -> std::string_view {
         case Level::WARNING: {
             return "[warning] \t";
         }
+        case Level::ERROR: {
+            return "[error] \t";
+        }
+        case Level::FATAL: {
+            return "[fatal] \t";
+        }
+    }
+    std::unreachable();
+}
+
+// Bridges the methods level enum to the logger file level.
+constexpr auto toLogLevel( Level level ) -> LogLevel {
+    switch ( level ) {
+        case Level::INFO: {
+            return LogLevel::INFO;
+        }
+        case Level::NOTICE: {
+            return LogLevel::INFO;
+        }
+        case Level::DEBUG: {
+            return LogLevel::DEBUG;
+        }
+        case Level::WARNING: {
+            return LogLevel::WARN;
+        }
+        case Level::ERROR: {
+            return LogLevel::ERROR;
+        }
+        case Level::FATAL: {
+            return LogLevel::ERROR;
+        }
     }
     std::unreachable();
 }
@@ -132,25 +169,8 @@ auto write( Level level, const SourceFormatOf<Ts...>& msg, Ts&&... args ) -> voi
 
     std::print( "{}{} {}\n", preambleColored( level ), sourceInfo, message );
 
-    const auto toFile = std::format( "{}{} {}\n", preambleClean(level), sourceInfo, message );
-    Logger::instance().log( LogLevel::DEBUG, toFile );
-}
-
-template <typename... Ts>
-auto writeDetailed( std::string_view preamble, const SourceFormatOf<Ts...>& msg, Ts&&... args ) -> void {
-    const auto message = std::format( msg.format, std::forward<Ts>( args )... );
-
-    std::print( "{}\t{}\n", preamble, message );
-
-    const auto source = elideLeft( msg.location.file_name(), elideAfter );
-    const auto sourceInfo = std::format( "\033[3;90m[{}({})] \033[0m", source, msg.location.line() );
-
-    std::print( "\t\tfile: {}\n", sourceInfo );
-
-    const auto function = msg.location.function_name();
-    const auto functionInfo = std::format( "\033[3;90m[{}] \033[0m", function );
-
-    std::print( "\t\tfunc: {}\n", functionInfo );
+    const auto toFile = std::format( "{}{} {}\n", preambleClean( level ), sourceInfo, message );
+    Logger::instance().log( toLogLevel( level ), toFile );
 }
 
 }  // namespace detail
@@ -186,15 +206,19 @@ auto warning( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
 export template <bool enable = true, typename... Ts>
 auto error( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
     if constexpr ( enable ) {
-        detail::writeDetailed( "\033[3;31m[error] \033[0m\t", msg, std::forward<Ts>( args )... );
+        detail::write( detail::Level::ERROR, msg, std::forward<Ts>( args )... );
     }
 }
 
 export template <bool enable = true, typename... Ts>
 auto fatal( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
-    detail::writeDetailed( "\033[3;31m[fatal] \033[0m", msg, std::forward<Ts>( args )... );
+    if constexpr ( enable ) {
+        detail::write( detail::Level::FATAL, msg, std::forward<Ts>( args )... );
+    }
 
-    // Terminate!!!
+    Logger::instance().flushAndStop();
+
+    // Terminates the program after the log flush.
     std::terminate();
 }
 

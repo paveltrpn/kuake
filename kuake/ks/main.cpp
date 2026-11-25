@@ -13,19 +13,21 @@ auto main( int argc, char** argv ) -> int {
 
     tire::EngControl::init();
 
+    auto exitCode{ 0 };
+
     try {
         auto server = tire::KuakeServer{};
 
-        return server.run();
+        exitCode = server.run();
     } catch ( const std::exception& e ) {
         std::println( "Caught exception: {}!", e.what() );
 
-        return 1;
+        exitCode = 1;
     }
 
     // NOTE: Finalize other singletons?
 
     tire::log::Logger::ptr()->flushAndStop();
 
-    return 0;
+    return exitCode;
 }

@@ -96,8 +96,11 @@ export struct Logger final {
     }
 
     auto flushAndStop() -> void {
-        //
         _queue.shutdown();
+
+        if ( _worker.joinable() ) {
+            _worker.join();
+        }
     }
 
 private:
@@ -115,13 +118,14 @@ private:
 
     auto workerFunc( std::stop_token stoken ) -> void {
         while ( !stoken.stop_requested() && !_queue.isStopped() ) {
-            if ( _queue.waitForData( std::chrono::milliseconds( kWaitForDataMsec ) ) ) {
-                const auto batch = _queue.tryPopBatch( kQueueBatchSize );
+            const auto batch =
+                _queue.popBatch( kQueueBatchSize, std::chrono::milliseconds( kWaitForDataMsec ) );
 
-                for ( const auto& msg : batch ) {
-                    writeToDisk( msg );
-                }
+            for ( const auto& msg : batch ) {
+                writeToDisk( msg );
             }
+
+            _file.flush();
         }
 
         while ( true ) {
@@ -134,6 +138,8 @@ private:
             for ( const auto& msg : batch ) {
                 writeToDisk( msg );
             }
+
+            _file.flush();
         }
 
         _file.flush();
@@ -165,46 +171,5 @@ private:
     std::jthread _worker;
     std::ofstream _file;
 };
-
-// auto workerFunc( std::stop_token stoken ) -> void {
-//     while ( !stoken.stop_requested() ) {
-//         reportDropped();  // Маркер о потерях.
-//         const auto batch = _queue.popBatch( 256, std::chrono::milliseconds{ 50 } );
-//         for ( const auto& m : batch ) {
-//             writeToDisk( m );
-//         }
-//     }
-//     for ( const auto& m : _queue.drain() ) {
-//         writeToDisk( m );
-//     }
-//     reportDropped();
-//     _file.flush();
-// }
-
-// auto reportDropped() -> void {
-//     if ( const auto n = _queue.takeDropped(); n > 0 ) {
-//         _file << std::format( "--- пропущено {} сообщений (переполнение буфера) ---\n", n );
-//     }
-// }
-
-// template <typename... Args>
-// auto logDebug( std::format_string<Args...> fmt, Args&&... args ) -> void {
-//     Logger::instance().log( LogLevel::DEBUG, std::format( fmt, std::forward<Args>( args )... ) );
-// }
-
-// template <typename... Args>
-// auto logInfo( std::format_string<Args...> fmt, Args&&... args ) -> void {
-//     Logger::instance().log( LogLevel::INFO, std::format( fmt, std::forward<Args>( args )... ) );
-// }
-
-// template <typename... Args>
-// auto logWarn( std::format_string<Args...> fmt, Args&&... args ) -> void {
-//     Logger::instance().log( LogLevel::WARN, std::format( fmt, std::forward<Args>( args )... ) );
-// }
-
-// template <typename... Args>
-// auto logError( std::format_string<Args...> fmt, Args&&... args ) -> void {
-//     Logger::instance().log( LogLevel::ERROR, std::format( fmt, std::forward<Args>( args )... ) );
-// }
 
 }  // namespace tire::log
