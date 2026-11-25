@@ -138,4 +138,92 @@ private:
     std::atomic<bool> _isStopped{ false };
 };
 
+// ============================================================================
+// ============= SPSCRingBuffer ===============================================
+// ============================================================================
+
+export template <typename T>
+struct SPSCRingBuffer final {
+    explicit SPSCRingBuffer( size_t capacity )
+        : _capacity{ capacity }
+        , _buffer{ capacity } {}
+
+    SPSCRingBuffer( const SPSCRingBuffer& ) = delete;
+    SPSCRingBuffer( SPSCRingBuffer&& ) = delete;
+    auto operator=( const SPSCRingBuffer& ) -> SPSCRingBuffer& = delete;
+    auto operator=( SPSCRingBuffer&& ) -> SPSCRingBuffer& = delete;
+    ~SPSCRingBuffer() = default;
+
+    // ============ Producer thread only ============
+
+    auto push( T item ) -> void {
+        const auto tail = _tail.load( std::memory_order_relaxed );  // only producer writes _tail
+        auto head = _head.load( std::memory_order_acquire );        // see consumer's slot reads
+
+        if ( tail - head >= _capacity ) {
+            // Full: drop oldest. The consumer may advance _head concurrently,
+            // so this must be a CAS (bounded, rarely contended).
+            _head.compare_exchange_weak( head, head + 1, std::memory_order_acquire, std::memory_order_relaxed );
+        }
+
+        _buffer[tail % _capacity] = std::move( item );
+        _tail.store( tail + 1, std::memory_order_release );
+        _tail.notify_one();  // wake a parked consumer, if any
+    }
+
+    // ============ Consumer thread only ============
+
+    auto tryPopBatch( size_t maxBatchSize ) -> std::vector<T> {
+        auto batch = std::vector<T>{};
+        const auto head = _head.load( std::memory_order_relaxed );
+        const auto tail = _tail.load( std::memory_order_acquire );
+
+        const auto taken = std::min( tail - head, maxBatchSize );
+        if ( taken == 0 ) return batch;
+
+        batch.reserve( taken );
+        for ( size_t i = 0; i < taken; ++i ) {
+            batch.push_back( std::move( _buffer[( head + i ) % _capacity] ) );
+        }
+        _head.store( head + taken, std::memory_order_release );
+        return batch;
+    }
+
+    template <typename Rep, typename Period>
+    auto popBatch( size_t maxBatchSize, std::chrono::duration<Rep, Period> timeout ) -> std::vector<T> {
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        auto head = _head.load( std::memory_order_relaxed );
+        auto tail = _tail.load( std::memory_order_acquire );
+
+        while ( tail == head ) {
+            if ( std::chrono::steady_clock::now() >= deadline || _isStopped.load( std::memory_order_acquire ) ) {
+                return {};  // worker drains the rest via tryPopBatch
+            }
+            _tail.wait( tail, std::memory_order_relaxed );  // parks in userspace
+            tail = _tail.load( std::memory_order_acquire );
+        }
+
+        return tryPopBatch( maxBatchSize );  // re-reads indices, grabs everything available
+    }
+
+    auto shutdown() -> void {
+        _isStopped.store( true, std::memory_order_release );
+        _tail.notify_all();
+    }
+
+    [[nodiscard]]
+    auto isStopped() const -> bool {
+        return _isStopped.load( std::memory_order_acquire );
+    }
+
+private:
+    size_t _capacity;
+    std::vector<T> _buffer;
+
+    // Monotonic counters — never wrap, so `tail - head` is always exact.
+    alignas( std::hardware_destructive_interference_size ) std::atomic<size_t> _head{ 0 };
+    alignas( std::hardware_destructive_interference_size ) std::atomic<size_t> _tail{ 0 };
+    alignas( std::hardware_destructive_interference_size ) std::atomic<bool> _isStopped{ false };
+};
+
 }  // namespace tire::log
