@@ -53,10 +53,8 @@ export struct KuakeServer final {
 
     KuakeServer()
         : _bridge{ std::make_unique<tire::TcpBridge>() } {
-        //
-        // Initialize EngControl singleton.
-        tire::EngControl::init();
-    };
+            //
+        };
 
     ~KuakeServer() = default;
 
@@ -109,8 +107,7 @@ private:
         const auto listenStatus = co_await bridge.listen( std::string{ kServerHost }, kServerPort );
 
         if ( listenStatus != 0 ) {
-            tire::log::error( "ks: listen on {}:{} failed: {}", kServerHost, kServerPort,
-                                uv_strerror( listenStatus ) );
+            tire::log::error( "ks: listen on {}:{} failed: {}", kServerHost, kServerPort, uv_strerror( listenStatus ) );
 
             status = 1;
         } else {

@@ -49,9 +49,6 @@ export struct KuakeClient final
     KuakeClient( int argc, char** argv ) {
         parseCmdLineArgs( argc, argv );
 
-        // Initialize EngControl singleton.
-        tire::EngControl::init();
-
         tire::EngControl::addCommand( "quit", [this]( const tire::CmdArgs& args ) -> void {
             //
             _isRun = false;

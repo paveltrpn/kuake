@@ -93,6 +93,11 @@ export struct Logger final {
         _queue.push( std::move( record ) );
     }
 
+    auto flushAndStop() -> void {
+        //
+        _queue.shutdown();
+    }
+
 private:
     Logger( const std::string& logFile )
         : _file{ logFile, std::ios::app } {
@@ -130,11 +135,6 @@ private:
         }
 
         _file.flush();
-    }
-
-    auto flushAndStop() -> void {
-        //
-        _queue.shutdown();
     }
 
     auto writeToDisk( const LogMessage& msg ) -> void {
