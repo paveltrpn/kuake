@@ -30,11 +30,11 @@ export struct TcpAcceptResult {
 };
 
 export struct TcpListenerState {
-    Scheduler *_scheduler{ nullptr };
+    Scheduler* _scheduler{ nullptr };
     uv_tcp_t _handle{};
-    std::shared_ptr<TcpListenerState> *_lifetime{ nullptr };
-    TcpListenAwaitable *_listenOperation{ nullptr };
-    TcpAcceptAwaitable *_acceptOperation{ nullptr };
+    std::shared_ptr<TcpListenerState>* _lifetime{ nullptr };
+    TcpListenAwaitable* _listenOperation{ nullptr };
+    TcpAcceptAwaitable* _acceptOperation{ nullptr };
     bool _initialized{ false };
     bool _closed{ false };
 };
@@ -44,13 +44,13 @@ export struct TcpListenerState {
 // ======================================================================================
 
 export struct TcpListenAwaitable final : AwaitableState<TcpListenResult> {
-    TcpListenAwaitable( Scheduler *scheduler, std::string host, uint16_t port );
+    TcpListenAwaitable( Scheduler* scheduler, std::string host, uint16_t port );
 
-    TcpListenAwaitable( const TcpListenAwaitable &other ) = delete;
-    TcpListenAwaitable( TcpListenAwaitable &&other ) = delete;
+    TcpListenAwaitable( const TcpListenAwaitable& other ) = delete;
+    TcpListenAwaitable( TcpListenAwaitable&& other ) = delete;
 
-    auto operator=( const TcpListenAwaitable &other ) -> TcpListenAwaitable & = delete;
-    auto operator=( TcpListenAwaitable &&other ) -> TcpListenAwaitable & = delete;
+    auto operator=( const TcpListenAwaitable& other ) -> TcpListenAwaitable& = delete;
+    auto operator=( TcpListenAwaitable&& other ) -> TcpListenAwaitable& = delete;
 
     auto await_ready() noexcept -> bool;
     auto await_suspend( std::coroutine_handle<> coroutine ) -> void;
@@ -58,7 +58,7 @@ export struct TcpListenAwaitable final : AwaitableState<TcpListenResult> {
 
     [[nodiscard]] auto listener() const -> std::shared_ptr<TcpListener>;
 
-    Scheduler *_scheduler{ nullptr };
+    Scheduler* _scheduler{ nullptr };
     std::shared_ptr<TcpListenerState> _server{};
     std::shared_ptr<TcpListener> _listener{};
     std::string _host{};
@@ -70,13 +70,13 @@ export struct TcpListenAwaitable final : AwaitableState<TcpListenResult> {
 // ======================================================================================
 
 export struct TcpAcceptAwaitable final : AwaitableState<TcpAcceptResult> {
-    explicit TcpAcceptAwaitable( const std::shared_ptr<TcpListenerState> &state );
+    explicit TcpAcceptAwaitable( const std::shared_ptr<TcpListenerState>& state );
 
-    TcpAcceptAwaitable( const TcpAcceptAwaitable &other ) = delete;
-    TcpAcceptAwaitable( TcpAcceptAwaitable &&other ) = delete;
+    TcpAcceptAwaitable( const TcpAcceptAwaitable& other ) = delete;
+    TcpAcceptAwaitable( TcpAcceptAwaitable&& other ) = delete;
 
-    auto operator=( const TcpAcceptAwaitable &other ) -> TcpAcceptAwaitable & = delete;
-    auto operator=( TcpAcceptAwaitable &&other ) -> TcpAcceptAwaitable & = delete;
+    auto operator=( const TcpAcceptAwaitable& other ) -> TcpAcceptAwaitable& = delete;
+    auto operator=( TcpAcceptAwaitable&& other ) -> TcpAcceptAwaitable& = delete;
 
     auto await_ready() noexcept -> bool;
     auto await_suspend( std::coroutine_handle<> coroutine ) -> void;
@@ -93,12 +93,12 @@ using ListenerState = tire::TcpListenerState;
 using ListenAwaitable = tire::TcpListenAwaitable;
 using AcceptAwaitable = tire::TcpAcceptAwaitable;
 
-auto completeListen( ListenAwaitable *operation, int status ) -> void {
+auto completeListen( ListenAwaitable* operation, int status ) -> void {
     if ( operation == nullptr ) {
         return;
     }
 
-    auto *state = operation->_server.get();
+    auto* state = operation->_server.get();
     if ( state->_listenOperation == operation ) {
         state->_listenOperation = nullptr;
     }
@@ -109,12 +109,12 @@ auto completeListen( ListenAwaitable *operation, int status ) -> void {
     }
 }
 
-auto completeAccept( AcceptAwaitable *operation, int status ) -> void {
+auto completeAccept( AcceptAwaitable* operation, int status ) -> void {
     if ( operation == nullptr ) {
         return;
     }
 
-    auto *state = operation->_server.get();
+    auto* state = operation->_server.get();
     if ( state->_acceptOperation == operation ) {
         state->_acceptOperation = nullptr;
     }
@@ -125,13 +125,13 @@ auto completeAccept( AcceptAwaitable *operation, int status ) -> void {
     }
 }
 
-auto closeServerHandle( const std::shared_ptr<ListenerState> &state ) -> void {
-    if ( !state->_initialized || uv_is_closing( reinterpret_cast<uv_handle_t *>( &state->_handle ) ) ) {
+auto closeServerHandle( const std::shared_ptr<ListenerState>& state ) -> void {
+    if ( !state->_initialized || uv_is_closing( reinterpret_cast<uv_handle_t*>( &state->_handle ) ) ) {
         return;
     }
 
-    uv_close( reinterpret_cast<uv_handle_t *>( &state->_handle ), []( uv_handle_t *handle ) -> void {
-        auto *lifetime = static_cast<std::shared_ptr<ListenerState> *>( handle->data );
+    uv_close( reinterpret_cast<uv_handle_t*>( &state->_handle ), []( uv_handle_t* handle ) -> void {
+        auto* lifetime = static_cast<std::shared_ptr<ListenerState>*>( handle->data );
         auto state = *lifetime;
         delete lifetime;
         handle->data = nullptr;
@@ -139,15 +139,15 @@ auto closeServerHandle( const std::shared_ptr<ListenerState> &state ) -> void {
     } );
 }
 
-auto closeServer( const std::shared_ptr<ListenerState> &state ) -> void {
+auto closeServer( const std::shared_ptr<ListenerState>& state ) -> void {
     if ( state->_closed ) {
         return;
     }
 
     state->_closed = true;
     closeServerHandle( state );
-    auto *listenOperation = std::exchange( state->_listenOperation, nullptr );
-    auto *acceptOperation = std::exchange( state->_acceptOperation, nullptr );
+    auto* listenOperation = std::exchange( state->_listenOperation, nullptr );
+    auto* acceptOperation = std::exchange( state->_acceptOperation, nullptr );
 
     std::coroutine_handle<> listenCoroutine{};
     if ( listenOperation != nullptr ) {
@@ -167,8 +167,8 @@ auto closeServer( const std::shared_ptr<ListenerState> &state ) -> void {
     }
 }
 
-auto connectionCallback( uv_stream_t *stream, int status ) -> void {
-    auto *lifetime = static_cast<std::shared_ptr<ListenerState> *>( stream->data );
+auto connectionCallback( uv_stream_t* stream, int status ) -> void {
+    auto* lifetime = static_cast<std::shared_ptr<ListenerState>*>( stream->data );
     auto state = *lifetime;
     auto operation = state->_acceptOperation;
 
@@ -188,7 +188,7 @@ auto connectionCallback( uv_stream_t *stream, int status ) -> void {
         return;
     }
 
-    const auto acceptStatus = uv_accept( stream, reinterpret_cast<uv_stream_t *>( connection->nativeHandle() ) );
+    const auto acceptStatus = uv_accept( stream, reinterpret_cast<uv_stream_t*>( connection->nativeHandle() ) );
     if ( operation == nullptr || operation->_completed || acceptStatus != 0 ) {
         state->_scheduler->close( connection );
     }
@@ -206,7 +206,7 @@ auto connectionCallback( uv_stream_t *stream, int status ) -> void {
     completeAccept( operation, 0 );
 }
 
-auto startListen( ListenAwaitable *operation, uv_loop_t *loop ) -> void {
+auto startListen( ListenAwaitable* operation, uv_loop_t* loop ) -> void {
     auto state = operation->_server;
 
     if ( state->_closed ) {
@@ -235,11 +235,11 @@ auto startListen( ListenAwaitable *operation, uv_loop_t *loop ) -> void {
     status = uv_ip4_addr( operation->_host.c_str(), static_cast<int>( operation->_port ), &address );
 
     if ( status == 0 ) {
-        status = uv_tcp_bind( &state->_handle, reinterpret_cast<const sockaddr *>( &address ), 0 );
+        status = uv_tcp_bind( &state->_handle, reinterpret_cast<const sockaddr*>( &address ), 0 );
     }
 
     if ( status == 0 ) {
-        status = uv_listen( reinterpret_cast<uv_stream_t *>( &state->_handle ), 1, connectionCallback );
+        status = uv_listen( reinterpret_cast<uv_stream_t*>( &state->_handle ), 1, connectionCallback );
     }
 
     if ( status != 0 ) {
@@ -253,7 +253,7 @@ auto startListen( ListenAwaitable *operation, uv_loop_t *loop ) -> void {
     completeListen( operation, 0 );
 }
 
-auto startAccept( AcceptAwaitable *operation ) -> void {
+auto startAccept( AcceptAwaitable* operation ) -> void {
     auto state = operation->_server;
 
     if ( state->_closed || !state->_initialized ) {
@@ -277,11 +277,11 @@ TcpListener::TcpListener( std::shared_ptr<TcpListenerState> state )
     : _state{ std::move( state ) } {
 }
 
-auto TcpListener::nativeHandle() const -> uv_tcp_t * {
+auto TcpListener::nativeHandle() const -> uv_tcp_t* {
     return &_state->_handle;
 }
 
-TcpListenAwaitable::TcpListenAwaitable( Scheduler *scheduler, std::string host, uint16_t port )
+TcpListenAwaitable::TcpListenAwaitable( Scheduler* scheduler, std::string host, uint16_t port )
     : _scheduler{ scheduler }
     , _server{ std::make_shared<ListenerState>() }
     , _host{ std::move( host ) }
@@ -297,7 +297,7 @@ auto TcpListenAwaitable::await_ready() noexcept -> bool {
 auto TcpListenAwaitable::await_suspend( std::coroutine_handle<> coroutine ) -> void {
     _coroutine = coroutine;
 
-    _scheduler->schedule( [this]( uv_loop_t *loop ) -> void {
+    _scheduler->schedule( [this]( uv_loop_t* loop ) -> void {
         //
         startListen( this, loop );
     } );
@@ -311,7 +311,7 @@ auto TcpListenAwaitable::listener() const -> std::shared_ptr<TcpListener> {
     return _listener;
 }
 
-TcpAcceptAwaitable::TcpAcceptAwaitable( const std::shared_ptr<TcpListenerState> &state )
+TcpAcceptAwaitable::TcpAcceptAwaitable( const std::shared_ptr<TcpListenerState>& state )
     : _server{ state } {
 }
 
@@ -322,7 +322,7 @@ auto TcpAcceptAwaitable::await_ready() noexcept -> bool {
 auto TcpAcceptAwaitable::await_suspend( std::coroutine_handle<> coroutine ) -> void {
     _coroutine = coroutine;
 
-    _server->_scheduler->schedule( [this]( uv_loop_t * ) -> void {
+    _server->_scheduler->schedule( [this]( uv_loop_t* ) -> void {
         //
         startAccept( this );
     } );
@@ -337,13 +337,13 @@ auto Scheduler::listen( std::string host, uint16_t port ) -> TcpListenAwaitable 
     return TcpListenAwaitable{ this, std::move( host ), port };
 }
 
-auto Scheduler::accept( const std::shared_ptr<TcpListener> &listener ) -> TcpAcceptAwaitable {
+auto Scheduler::accept( const std::shared_ptr<TcpListener>& listener ) -> TcpAcceptAwaitable {
     //
     return TcpAcceptAwaitable{ listener->_state };
 }
 
-auto Scheduler::close( const std::shared_ptr<TcpListener> &listener ) -> void {
-    listener->_state->_scheduler->schedule( [state = listener->_state]( uv_loop_t * ) -> void {
+auto Scheduler::close( const std::shared_ptr<TcpListener>& listener ) -> void {
+    listener->_state->_scheduler->schedule( [state = listener->_state]( uv_loop_t* ) -> void {
         //
         closeServer( state );
     } );
