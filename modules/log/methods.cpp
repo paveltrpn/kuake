@@ -115,7 +115,7 @@ constexpr auto preambleColored( Level level ) -> std::string_view {
 constexpr auto preambleClean( Level level ) -> std::string_view {
     switch ( level ) {
         case Level::INFO: {
-            return "[info] \t\t";
+            return "[info] \t";
         }
         case Level::NOTICE: {
             return "[notice] \t";
@@ -223,7 +223,7 @@ auto fatal( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
 }
 
 export template <bool enable = true>
-auto print_source( const std::source_location& location = std::source_location::current() ) -> void {
+auto printSource( const std::source_location& location = std::source_location::current() ) -> void {
     constexpr char preamble[] = "\033[3;34m[source] \033[0m";
 
     std::print( "{}file: {}({}:{}) `{}`\n", preamble, location.file_name(), location.line(), location.column(),

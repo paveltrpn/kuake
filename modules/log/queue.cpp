@@ -31,7 +31,9 @@ struct MPMCRingBuffer final {
     auto operator=( const MPMCRingBuffer& rhs ) -> MPMCRingBuffer& = delete;
     auto operator=( MPMCRingBuffer&& rhs ) -> MPMCRingBuffer& = delete;
 
-    // Вставка с политикой "вытеснения старого" (Drop Oldest).
+    ~MPMCRingBuffer() = default;
+
+    // Push with the "Drop Oldest" eviction policy.
     auto push( T item ) -> void {
         const auto slotAcquired = _empty.try_acquire();
         {
@@ -48,11 +50,11 @@ struct MPMCRingBuffer final {
         }
     }
 
-    // Пакетное извлечение для высокой производительности записи на диск.
+    // Batch extraction for high-performance disk writes.
     auto tryPopBatch( size_t maxBatchSize ) -> std::vector<T> {
         auto batch = std::vector<T>{};
 
-        // Пытаемся получить хотя бы один элемент. Если нет - возвращаем пустой вектор.
+        // Try to acquire at least one element. If none is available, return an empty vector.
         if ( !_full.try_acquire() ) {
             return batch;
         }
@@ -61,8 +63,8 @@ struct MPMCRingBuffer final {
 
         size_t taken{ 0 };
 
-        // Мы уже гарантированно забрали первый элемент семафором выше.
-        // Остальные забираем без ожидания, пока не достигнут лимит пачки. Один permit = один элемент.
+        // The first element is already guaranteed to be acquired by the semaphore above.
+        // The rest are taken without waiting until the batch limit is reached. One permit equals one element.
         do {
             {
                 const auto lock = std::unique_lock{ _mtx };
@@ -112,13 +114,15 @@ struct MPMCRingBuffer final {
         _isStopped.store( true, std::memory_order_release );
     }
 
+    [[nodiscard]]
     auto isStopped() const -> bool {
         //
         return _isStopped.load( std::memory_order_acquire );
     }
 
 private:
-    [[nodiscard]] auto next( size_t idx ) const noexcept -> size_t {
+    [[nodiscard]]
+    auto next( size_t idx ) const noexcept -> size_t {
         //
         return ( idx + 1 ) % _capacity;
     }

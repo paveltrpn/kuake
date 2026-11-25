@@ -1,6 +1,5 @@
 module;
 
-#include <source_location>
 #include <thread>
 #include <array>
 #include <chrono>
@@ -30,18 +29,17 @@ export struct LogMessage {
     std::thread::id _threadId;
     LogLevel _level;
     std::string _text;
-    std::source_location _location;
 };
 
-// Пакетное извлечение (tryPopBatch): Логер должен забирать из очереди сразу пачку сообщений.
-// Это позволяет сделать один системный вызов записи на диск.
-// Так логер не блокирует мьютекс на каждое сообщение отдельно.
+// Batch extraction (tryPopBatch): The logger must take a whole batch of messages from the queue at once.
+// This allows a single system call to write them to disk.
+// This way the logger does not lock the mutex for every message separately.
 //
-// Политика "Drop Oldest": В твоем коде try_push просто возвращает false.
-// Логер же должен перезаписывать старые сообщения, чтобы не блокировать потоки приложения.
+// "Drop Oldest" policy: A plain try_push simply returns false when full.
+// The logger must instead overwrite old messages, so application threads are never blocked.
 //
-// Корректное завершение (Graceful Shutdown): Семафоры нужно уметь прерывать.
-// Это позволяет фоновому потоку логера завершиться и сбросить остаток буфера при выходе из программы.
+// Graceful shutdown: Semaphores must be interruptible.
+// This lets the background logger thread finish and flush the remaining buffer on program exit.
 
 // ============================================================================
 // ================== Logger ==================================================
@@ -86,12 +84,11 @@ export struct Logger final {
         return *Logger::ptr();
     }
 
-    auto log( LogLevel level, std::string msg, std::source_location loc = std::source_location::current() ) -> void {
+    auto log( LogLevel level, std::string msg ) -> void {
         const auto record = LogMessage{ ._timestamp = std::chrono::system_clock::now(),
                                         ._threadId = std::this_thread::get_id(),
                                         ._level = level,
-                                        ._text = std::move( msg ),
-                                        ._location = loc };
+                                        ._text = std::move( msg ) };
         _queue.push( std::move( record ) );
     }
 
@@ -150,9 +147,9 @@ private:
         auto timeBuf = std::array<char, 32>{};
         std::strftime( timeBuf.data(), timeBuf.size(), "%Y-%m-%d %H:%M:%S", std::localtime( &timeT ) );
 
-        const auto line = std::format( "[{}] [T:{}] [{}:{}] {}\n", timeBuf.data(),
-                                       msg._threadId,  // Форматируется автоматически как "12345678" или аналогично.
-                                       msg._location.file_name(), msg._location.line(), msg._text );
+        const auto line = std::format( "[{}] [T:{}] {}", timeBuf.data(),
+                                       msg._threadId,  // Formatted automatically as "12345678" or similar.
+                                       msg._text );
 
         _file << line;
     }
