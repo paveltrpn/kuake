@@ -5,11 +5,14 @@
 import server;
 import log;
 import engcontrol;
+import io;
 
 auto main( int argc, char** argv ) -> int {
     std::println( "start kuake server..." );
 
     tire::log::Logger::init( "server.log" );
+
+    tire::Scheduler::init();
 
     tire::EngControl::init();
 
@@ -26,6 +29,8 @@ auto main( int argc, char** argv ) -> int {
     }
 
     // NOTE: Finalize other singletons?
+
+    tire::Scheduler::ptr()->shutdown();
 
     tire::log::Logger::ptr()->flushAndStop();
 

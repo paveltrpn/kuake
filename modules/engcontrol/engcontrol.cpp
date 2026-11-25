@@ -281,7 +281,7 @@ private:
         _wait = false;
     }
 
-    // quake Cmd_TokenizeString parity: parse the given string into command
+    // Quake Cmd_TokenizeString parity: parse the given string into command
     // line tokens, the raw remainder after the first token is kept in _args.
     auto tokenizeString( std::string_view text ) -> void {
         // clear the args from the last string
@@ -291,13 +291,13 @@ private:
         auto pos = size_t{ 0 };
 
         for ( ;; ) {
-            // skip whitespace up to a \n
+            // Skip whitespace up to a \n.
             while ( ( pos < text.size() ) && ( text[pos] <= ' ' ) && ( text[pos] != '\n' ) ) {
                 ++pos;
             }
 
+            // A newline separates commands in the buffer.
             if ( ( pos < text.size() ) && ( text[pos] == '\n' ) ) {
-                // a newline separates commands in the buffer
                 ++pos;
 
                 break;
@@ -331,7 +331,7 @@ private:
         _argv.emplace_back( arg );
     }
 
-    // quake COM_ParseEx (CPE_NOTRUNC) parity without truncation: returns the
+    // Quake COM_ParseEx (CPE_NOTRUNC) parity without truncation: returns the
     // next token and the rest of the input after it, nullopt only at end of
     // input (also for an unterminated block comment).
     static auto parseToken( std::string_view data ) -> std::optional<ParsedToken> {

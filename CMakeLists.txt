@@ -69,11 +69,12 @@ endfunction()
 
 kuake_module(algebra BASE_DIR modules)
 
-kuake_module(io       BASE_DIR modules
-                      DEPS uv
-)
-
 kuake_module(log BASE_DIR modules)
+
+kuake_module(io       BASE_DIR modules
+                      DEPS log
+                      uv
+)
 
 kuake_module(image         BASE_DIR modules
                            DEPS log

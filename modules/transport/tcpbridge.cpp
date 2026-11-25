@@ -157,7 +157,7 @@ export struct TcpBridgeMessage {
 
 export struct TcpBridge final {
     explicit TcpBridge( size_t maximumPayload = TcpFrameCodec::_defaultMaximumPayload )
-        : _scheduler{ std::make_unique<Scheduler>() }
+        : _scheduler{ Scheduler::ptr() }
         , _maximumPayload{ maximumPayload } {
         //
     }
@@ -193,7 +193,7 @@ export struct TcpBridge final {
     auto close() -> void;
 
 private:
-    std::unique_ptr<Scheduler> _scheduler{};
+    Scheduler* _scheduler{};
 
     std::atomic<bool> _closing{ false };
     size_t _maximumPayload{ TcpFrameCodec::_defaultMaximumPayload };
