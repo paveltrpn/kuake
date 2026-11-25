@@ -7,9 +7,9 @@ Here is the extended, structurally refined solution. It strictly adheres to your
 This is the exact data flow from keystroke to rendered frame, designed for authoritative server physics and client-side prediction readiness.
 
 1. **Client: Input Accumulation** (Main Thread)  
-   `GLFW` callbacks → `MoveInputState::onKey()` / `onMouseMotion()` → Thread-safe accumulation of boolean flags and raw mouse deltas.
+   `GLFW` callbacks → `MoveInputState::onKey()` / `onMouseMotion()` → Lock-free push of raw `InputEventSct` records into the fixed-capacity `SPSCRingBuffer` (drop-oldest on overflow, never blocks the input thread).
 2. **Client: Command Building** (Net Thread, pre-send)  
-   `MoveInputState::collect()` → `UserCmdBuilder::build()` → Converts raw intent into a deterministic `UserCmdSct` (absolute angles, scaled move values, monotonically increasing `_sequence`).
+   `MoveInputState::collect()` → `tryPopBatch()` drain → In-order replay into latched key flags + accumulated, per-event clamped view angles → `UserCmdBuilder::build()` → Converts replayed intent into a deterministic `UserCmdSct` (absolute angles, scaled move values, monotonically increasing `_sequence`).
 3. **Client: Encode & Send** (Net Thread)  
    `GameMsgCodec` serializes `UserCmdSct` into a little-endian binary payload → Wrapped in `GameMsgType::MOVE` frame → Sent via `libuv` TCP bridge.
 4. **Server: Receive & Decode** (Net Thread)  
@@ -30,19 +30,31 @@ This is the exact data flow from keystroke to rendered frame, designed for autho
 ## 📦 Set 1: Client Input & Command Building
 
 ### `kuake/kc/client/inputstate.cpp`
-*Thread-safe accumulator. Main thread writes, net thread drains.*
+*Lock-free input event queue. Main thread pushes raw events, net thread drains and replays them.*
 
 ```cpp
 module;
 
 #include <array>
-#include <mutex>
+#include <cstdint>
 
 export module client : inputstate;
+
+import log;
 
 import : keys;
 
 namespace tire {
+
+export enum class InputEventType : uint8_t { KEY, MOUSE_MOTION };
+
+export struct InputEventSct {
+    InputEventType _type{ InputEventType::KEY };
+    KeyCode _key{ KeyCode{ 0 } };
+    bool _down{ false };
+    float _dx{ 0.0f };
+    float _dy{ 0.0f };
+};
 
 export struct MoveIntentSct {
     bool _forward{ false };
@@ -50,8 +62,7 @@ export struct MoveIntentSct {
     bool _moveLeft{ false };
     bool _moveRight{ false };
     bool _speedKey{ false };
-    float _mouseDx{ 0.0f };
-    float _mouseDy{ 0.0f };
+    std::array<float, 3> _viewAngles{};
 };
 
 export struct MoveInputState final {
@@ -60,51 +71,61 @@ export struct MoveInputState final {
     auto operator=( const MoveInputState& ) -> MoveInputState& = delete;
     ~MoveInputState() = default;
 
+    // ============ Producer thread only (main thread GLFW callbacks) ============
+
+    // Raw event push only: no sensitivity math, no clamping, no locking.
     auto onKey( KeyCode key, bool down ) -> void {
-        const std::scoped_lock lock{ _mutex };
-        if ( key == KeyCode{ 'w' } ) { _forward = down; return; }
-        if ( key == KeyCode{ 's' } ) { _back = down; return; }
-        if ( key == KeyCode{ 'a' } ) { _moveLeft = down; return; }
-        if ( key == KeyCode{ 'd' } ) { _moveRight = down; return; }
-        if ( key == KeyCode::SHIFT ) { _speedKey = down; return; }
+        _events.push( InputEventSct{ ._type = InputEventType::KEY, ._key = key, ._down = down } );
     }
 
     auto onMouseMotion( float dx, float dy ) -> void {
-        const std::scoped_lock lock{ _mutex };
-        _yaw -= dx * _mouseSensitivity;
-        _pitch -= dy * _mouseSensitivity;
-
-        if ( _pitch > _maxPitch ) { _pitch = _maxPitch; }
-        if ( _pitch < _minPitch ) { _pitch = _minPitch; }
+        _events.push( InputEventSct{ ._type = InputEventType::MOUSE_MOTION, ._dx = dx, ._dy = dy } );
     }
 
+    // ============ Consumer thread only (libuv net-session thread) ============
+
     auto collect() -> MoveIntentSct {
-        const std::scoped_lock lock{ _mutex };
+        // Drain everything pending (up to capacity) in one batch per net tick.
+        const auto events = _events.tryPopBatch( _eventCapacity );
+
+        for ( const auto& event : events ) {
+            if ( event._type == InputEventType::KEY ) {
+                if ( event._key == KeyCode{ 'w' } ) { _forward = event._down; }
+                if ( event._key == KeyCode{ 's' } ) { _back = event._down; }
+                if ( event._key == KeyCode{ 'a' } ) { _moveLeft = event._down; }
+                if ( event._key == KeyCode{ 'd' } ) { _moveRight = event._down; }
+                if ( event._key == KeyCode::SHIFT ) { _speedKey = event._down; }
+                // Untracked keys (console/UI concerns) are silently ignored.
+            } else {
+                _yaw -= event._dx * _mouseSensitivity;
+                _pitch -= event._dy * _mouseSensitivity;
+
+                // Clamp per event: batch-level clamping would differ when intermediate sums overshoot and return.
+                if ( _pitch > _maxPitch ) { _pitch = _maxPitch; }
+                if ( _pitch < _minPitch ) { _pitch = _minPitch; }
+            }
+        }
+
         auto intent = MoveIntentSct{
             ._forward = _forward,
             ._back = _back,
             ._moveLeft = _moveLeft,
             ._moveRight = _moveRight,
             ._speedKey = _speedKey,
-            ._mouseDx = _mouseDx,
-            ._mouseDy = _mouseDy
+            ._viewAngles = { _pitch, _yaw, 0.0f }
         };
-        _mouseDx = 0.0f;
-        _mouseDy = 0.0f;
         return intent;
     }
 
-    auto viewAngles() const -> std::array<float, 3> {
-        const std::scoped_lock lock{ _mutex };
-        return { _pitch, _yaw, 0.0f };
-    }
-
 private:
-    mutable std::mutex _mutex{};
+    static constexpr size_t _eventCapacity{ 256 };
     static constexpr float _mouseSensitivity{ 0.022f };
     static constexpr float _maxPitch{ 80.0f };
     static constexpr float _minPitch{ -80.0f };
 
+    tire::log::SPSCRingBuffer<InputEventSct> _events{ _eventCapacity };
+
+    // Consumer-only latched state: touched by exactly one thread, no locking.
     bool _forward{ false };
     bool _back{ false };
     bool _moveLeft{ false };
@@ -112,12 +133,18 @@ private:
     bool _speedKey{ false };
     float _pitch{ 0.0f };
     float _yaw{ 0.0f };
-    float _mouseDx{ 0.0f };
-    float _mouseDy{ 0.0f };
 };
 
 }  // namespace tire
 ```
+
+#### Concurrency notes
+
+- **SPSC contract**: Exactly one producer — the main thread (GLFW callbacks `onKey()` / `onMouseMotion()`); exactly one consumer — the libuv net-session thread that runs `runNetSession` (the network session lives on the bridge's own libuv thread). `collect()` must be called from exactly that one thread; the latched key flags and accumulated angles then need no locking at all.
+- **Drop-oldest on overflow**: With a fixed capacity of 256 events (~4 KB), overflow is only possible when the net thread stalls across many input events; the oldest events are then evicted. This is the mirror image of Quake3's `com_eventQueue` (`MAX_QUED_EVENTS = 128`, drops the *newest* with a warning): dropping the *oldest* is safer for latch semantics, since the last event per key is more likely retained and the final latched state stays closest to truth.
+- **Producer never blocks**: `push()` is lock-free and drop-oldest, so a stalled net thread can never stall the input thread — the same guarantee Quake's event queue gives the frame thread.
+- **One small allocation per collect**: `tryPopBatch()` returns a `std::vector` — one small allocation per net tick (20-60 Hz) is accepted; the existing `tire::log::SPSCRingBuffer` (`modules/log/queue.cpp`, re-exported by `import log;`) is reused as-is, no queue API changes.
+- **Fixes the previous draft's latent bug**: `collect()` used to read `_mouseDx` / `_mouseDy` that `onMouseMotion()` never wrote, and `viewAngles()` re-acquired the mutex a second time. Both are gone — the intent now carries absolute `_viewAngles` computed during replay.
 
 ### `kuake/kc/client/usercmd.cpp`
 *Mirrors `CL_BaseMove`. Converts boolean intent into scaled, clamped movement values.*
@@ -148,9 +175,9 @@ export struct UserCmdBuilder final {
     auto operator=( const UserCmdBuilder& ) -> UserCmdBuilder& = delete;
     ~UserCmdBuilder() = default;
 
-    auto build( const MoveIntentSct& intent, const std::array<float, 3>& viewAngles, uint32_t sequence ) const -> UserCmdSct {
+    auto build( const MoveIntentSct& intent, uint32_t sequence ) const -> UserCmdSct {
         auto cmd = UserCmdSct{};
-        cmd._viewAngles = viewAngles;
+        cmd._viewAngles = intent._viewAngles;
         cmd._sequence = sequence;
 
         if ( intent._forward ) { cmd._forwardMove += _forwardSpeed; }
@@ -442,6 +469,13 @@ export auto playerApplyUserCmd( PlayerStateSct& state, const UserCmdSct& cmd, fl
    // Pass raw pointers to the net session coroutine
    co_await runNetSession( bridge, moveInput.get(), latestSnapshot.get() );
    ```
+
+   **SPSC contract**: producer = main thread only (GLFW callbacks `onKey()` / `onMouseMotion()`); consumer = the libuv net-session thread only; `collect()` must be called from exactly that one thread. Net-thread pre-send stage:
+   ```cpp
+   const auto intent = moveInput->collect();
+   const auto cmd = UserCmdBuilder{}.build( intent, nextSequence++ );
+   co_await bridge->send( encodeUserCmd( cmd, clientTime ) );
+   ```
 4. **Client `hostFrame()` Application**:
    ```cpp
    if ( const auto snapshot = _latestSnapshot->load(); snapshot.has_value() ) {
@@ -460,4 +494,5 @@ export auto playerApplyUserCmd( PlayerStateSct& state, const UserCmdSct& cmd, fl
 - **No position in client commands**: The client only sends *intent* (`_forwardMove`, `_sideMove`, absolute `_viewAngles`). The server owns the truth.
 - **Absolute angles**: Prevents floating-point desync accumulation over long sessions.
 - **`std::expected` parsing**: Guarantees that malformed network packets fail gracefully with an enum error code, without throwing exceptions or crashing the libuv event loop.
+- **Lock-free input event queue**: Input events flow through a fixed-capacity lock-free SPSC queue exactly like Quake's `com_eventQueue` / the SDL event queue — the main thread never blocks on push (drop-oldest on overflow), and the net thread drains and latches key state per tick.
 - **Stub seams**: `playerApplyFriction` and `playerCollideAndSlide` are isolated. When you are ready to drop in real Quake brush collision (`SV_ClipVelocity`), you only touch those two functions, leaving the `UserCmd` → `Snapshot` pipeline completely untouched.
