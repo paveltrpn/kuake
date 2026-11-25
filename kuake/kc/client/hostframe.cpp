@@ -19,8 +19,12 @@ import : render;
 
 namespace tire {
 
+namespace {
+
 //
-static uint32_t currentFrame{ 0 };
+uint32_t currentFrame{ 0 };
+
+}  // namespace
 
 auto KuakeClient::preLoop() -> void {
     if ( !_scene.get() ) {

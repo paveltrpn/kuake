@@ -9,8 +9,12 @@ import log;
 import engcontrol;
 import io;
 
+namespace {
+
 // Owned ks server process handle.
 std::shared_ptr<tire::Process> serverProcess{};
+
+}  // namespace
 
 auto startServer() -> void {
     const auto path = std::filesystem::read_symlink( "/proc/self/exe" ).parent_path() / "ks";
