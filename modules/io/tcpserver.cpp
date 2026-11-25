@@ -44,7 +44,7 @@ export struct TcpListenerState {
 // ======================================================================================
 
 export struct TcpListenAwaitable final : AwaitableState<TcpListenResult> {
-    TcpListenAwaitable( Scheduler &scheduler, std::string host, uint16_t port );
+    TcpListenAwaitable( Scheduler *scheduler, std::string host, uint16_t port );
 
     TcpListenAwaitable( const TcpListenAwaitable &other ) = delete;
     TcpListenAwaitable( TcpListenAwaitable &&other ) = delete;
@@ -281,12 +281,12 @@ auto TcpListener::nativeHandle() const -> uv_tcp_t * {
     return &_state->_handle;
 }
 
-TcpListenAwaitable::TcpListenAwaitable( Scheduler &scheduler, std::string host, uint16_t port )
-    : _scheduler{ &scheduler }
+TcpListenAwaitable::TcpListenAwaitable( Scheduler *scheduler, std::string host, uint16_t port )
+    : _scheduler{ scheduler }
     , _server{ std::make_shared<ListenerState>() }
     , _host{ std::move( host ) }
     , _port{ port } {
-    _server->_scheduler = &scheduler;
+    _server->_scheduler = scheduler;
     _listener = std::make_shared<TcpListener>( _server );
 }
 
@@ -334,7 +334,7 @@ auto TcpAcceptAwaitable::await_resume() noexcept -> TcpAcceptResult {
 
 auto Scheduler::listen( std::string host, uint16_t port ) -> TcpListenAwaitable {
     //
-    return TcpListenAwaitable{ *this, std::move( host ), port };
+    return TcpListenAwaitable{ this, std::move( host ), port };
 }
 
 auto Scheduler::accept( const std::shared_ptr<TcpListener> &listener ) -> TcpAcceptAwaitable {

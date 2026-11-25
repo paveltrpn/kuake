@@ -28,7 +28,7 @@ export struct FileWatchResult {
 // ======================================================================================
 
 export struct FileWatchAwaitable final : AwaitableState<FileWatchResult> {
-    FileWatchAwaitable( Scheduler& scheduler, std::string path );
+    FileWatchAwaitable( Scheduler* scheduler, std::string path );
 
     FileWatchAwaitable( const FileWatchAwaitable& other ) = delete;
     FileWatchAwaitable( FileWatchAwaitable&& other ) = delete;
@@ -53,8 +53,8 @@ private:
     bool _closing{ false };
 };
 
-FileWatchAwaitable::FileWatchAwaitable( Scheduler& scheduler, std::string path )
-    : _scheduler{ &scheduler }
+FileWatchAwaitable::FileWatchAwaitable( Scheduler* scheduler, std::string path )
+    : _scheduler{ scheduler }
     , _path{ std::move( path ) } {
 }
 
@@ -125,7 +125,7 @@ auto FileWatchAwaitable::await_resume() const noexcept -> FileWatchResult {
 
 auto Scheduler::watchFile( const std::string& path ) -> FileWatchAwaitable {
     //
-    return FileWatchAwaitable{ *this, path };
+    return FileWatchAwaitable{ this, path };
 }
 
 }  // namespace tire

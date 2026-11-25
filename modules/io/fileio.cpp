@@ -28,7 +28,7 @@ export struct FileOpenResult {
 // ======================================================================================
 
 export struct FileOpenAwaitable final : AwaitableState<FileOpenResult> {
-    FileOpenAwaitable( Scheduler& scheduler, std::string path );
+    FileOpenAwaitable( Scheduler* scheduler, std::string path );
 
     FileOpenAwaitable( const FileOpenAwaitable& other ) = delete;
     FileOpenAwaitable( FileOpenAwaitable&& other ) = delete;
@@ -50,8 +50,8 @@ private:
     uv_fs_t _request{};
 };
 
-FileOpenAwaitable::FileOpenAwaitable( Scheduler& scheduler, std::string path )
-    : _scheduler{ &scheduler }
+FileOpenAwaitable::FileOpenAwaitable( Scheduler* scheduler, std::string path )
+    : _scheduler{ scheduler }
     , _path{ std::move( path ) } {
 }
 
@@ -105,7 +105,7 @@ auto FileOpenAwaitable::await_resume() const noexcept -> int {
 
 auto Scheduler::openFile( const std::string& path ) -> FileOpenAwaitable {
     //
-    return FileOpenAwaitable{ *this, path };
+    return FileOpenAwaitable{ this, path };
 }
 
 }  // namespace tire

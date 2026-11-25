@@ -35,8 +35,8 @@ using ConnectAwaitable = tire::TcpConnectAwaitable;
 auto startConnect( ConnectAwaitable* operation ) -> void;
 
 export struct TcpConnectAwaitable final : AwaitableState<TcpConnectResult> {
-    TcpConnectAwaitable( Scheduler& scheduler, std::string host, uint16_t port )
-        : _scheduler{ &scheduler }
+    TcpConnectAwaitable( Scheduler* scheduler, std::string host, uint16_t port )
+        : _scheduler{ scheduler }
         , _host{ std::move( host ) }
         , _port{ port } {}
 
@@ -122,7 +122,7 @@ auto startConnect( ConnectAwaitable* operation ) -> void {
 
 auto Scheduler::connect( std::string host, uint16_t port ) -> TcpConnectAwaitable {
     //
-    return TcpConnectAwaitable{ *this, std::move( host ), port };
+    return TcpConnectAwaitable{ this, std::move( host ), port };
 }
 
 }  // namespace tire

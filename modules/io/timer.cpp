@@ -27,7 +27,7 @@ export struct TimeoutResult {
 // ======================================================================================
 
 export struct TimeoutAwaitable final : AwaitableState<TimeoutResult> {
-    TimeoutAwaitable( Scheduler& scheduler, uint64_t timeout );
+    TimeoutAwaitable( Scheduler* scheduler, uint64_t timeout );
 
     TimeoutAwaitable( const TimeoutAwaitable& other ) = delete;
     TimeoutAwaitable( TimeoutAwaitable&& other ) = delete;
@@ -55,8 +55,8 @@ private:
     bool _closing{ false };
 };
 
-TimeoutAwaitable::TimeoutAwaitable( Scheduler& scheduler, uint64_t timeout )
-    : _scheduler{ &scheduler }
+TimeoutAwaitable::TimeoutAwaitable( Scheduler* scheduler, uint64_t timeout )
+    : _scheduler{ scheduler }
     , _timeout{ timeout } {
 }
 
@@ -123,7 +123,7 @@ auto TimeoutAwaitable::await_resume() const noexcept -> int {
 
 auto Scheduler::timeout( uint64_t timeout ) -> TimeoutAwaitable {
     //
-    return TimeoutAwaitable{ *this, timeout };
+    return TimeoutAwaitable{ this, timeout };
 };
 
 }  // namespace tire
