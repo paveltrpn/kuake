@@ -164,8 +164,6 @@ private:
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};
 
-    uint32_t _currentFrame{ 0 };
-
     // Scene.
     std::shared_ptr<tire::Scene> _scene{};
 

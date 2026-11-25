@@ -19,6 +19,9 @@ import : render;
 
 namespace tire {
 
+//
+static uint32_t currentFrame{ 0 };
+
 auto KuakeClient::preLoop() -> void {
     if ( !_scene.get() ) {
         tire::log::fatal( "No scene attached!!!" );
@@ -38,7 +41,7 @@ auto KuakeClient::hostFrame() -> void {
 
     // Acquire swapchain image before any submit. On failure nothing is
     // acquired and no semaphore will be signaled — skip the whole frame.
-    if ( !ctxHandle.acquireImage( _currentFrame ) ) {
+    if ( !ctxHandle.acquireImage( currentFrame ) ) {
         return;
     }
 
@@ -55,11 +58,11 @@ auto KuakeClient::hostFrame() -> void {
     auto uploadSemaphore = VkSemaphore{};
 
     {
-        auto uploadScope = ctxHandle.uploadCommandScope( _currentFrame );
+        auto uploadScope = ctxHandle.uploadCommandScope( currentFrame );
 
         uploadScope.begin();
 
-        _console->uploadCmd( uploadScope.buffer(), _currentFrame );
+        _console->uploadCmd( uploadScope.buffer(), currentFrame );
 
         uploadSemaphore = uploadScope.semaphores().front();
 
@@ -67,19 +70,19 @@ auto KuakeClient::hostFrame() -> void {
     }
 
     {
-        auto renderScope = ctxHandle.renderCommandScope( _currentFrame, uploadSemaphore );
+        auto renderScope = ctxHandle.renderCommandScope( currentFrame, uploadSemaphore );
 
         renderScope.begin();
 
         _scene->walk( renderScope.buffer(), _timer.frameDuration<float>() );
-        _console->drawCmd( renderScope.buffer(), _currentFrame );
+        _console->drawCmd( renderScope.buffer(), currentFrame );
 
         renderScope.end();
     }
 
-    _console->flush( _currentFrame );
+    _console->flush( currentFrame );
 
-    _currentFrame = ( _currentFrame + 1 ) % ctxHandle.framesCount();
+    currentFrame = ( currentFrame + 1 ) % ctxHandle.framesCount();
 };
 
 auto KuakeClient::postLoop() -> void {
