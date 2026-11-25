@@ -72,6 +72,7 @@ export struct KuakeClient final
 
     ~KuakeClient() {
         _console.reset();
+        _scene.reset();
 
         tire::Context::instance().releaseContext();
 

@@ -217,6 +217,8 @@ export struct Context final {
     auto releaseContext() -> void {
         log::info( "Release vulkan context..." );
 
+        vkDeviceWaitIdle( device() );
+
         vkDestroyFence( device(), _blockingCommandFence, nullptr );
 
         for ( auto i = uint32_t{ 0 }; i < _framesCount; i++ ) {
@@ -234,6 +236,20 @@ export struct Context final {
         _contextPools.reset();
 
         _presentation.reset();
+
+        // Report remaining VMA allocations so leaks are visible in the log before the allocator dies.
+        {
+            auto stats = VmaTotalStatistics{};
+            vmaCalculateStatistics( allocator(), &stats );
+
+            if ( stats.total.statistics.allocationCount > 0 ) {
+                log::warning( "vma: {} allocations in {} blocks were not freed before allocator destruction",
+                              stats.total.statistics.allocationCount, stats.total.statistics.blockCount );
+            } else {
+                log::info( "vma: all allocations freed before allocator destruction" );
+            }
+        }
+
         _allocator.reset();
         _vkSurface.reset();
         _vkDevice.reset();
