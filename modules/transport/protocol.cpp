@@ -38,7 +38,7 @@ export enum EntityUpdateBits : uint32_t {
     ORIGIN2 = 1u << 2,
     ORIGIN3 = 1u << 3,
     ANGLE2 = 1u << 4,
-    STEP = 1u << 5,    // Was U_NOLERP, renamed since it is only used for MOVETYPE_STEP, johnfitz.
+    STEP = 1u << 5,  // Was U_NOLERP, renamed since it is only used for MOVETYPE_STEP, johnfitz.
     FRAME = 1u << 6,
     SIGNAL = 1u << 7,  // Just differentiates from other updates.
 
@@ -53,11 +53,12 @@ export enum EntityUpdateBits : uint32_t {
 
     // New bits for the fitzquake protocol, johnfitz.
     EXTEND1 = 1u << 15,
-    ALPHA = 1u << 16,       // 1 byte, uses entity alpha encoding, not sent if equal to baseline.
-    FRAME2 = 1u << 17,      // 1 byte, this is .frame & 0xFF00 (second byte).
-    MODEL2 = 1u << 18,      // 1 byte, this is .modelindex & 0xFF00 (second byte).
-    LERPFINISH = 1u << 19,  // 1 byte, 0.0-1.0 maps to 0-255, not sent if exactly 0.1, this is ent->v.nextthink - sv.time, used for lerping.
-    SCALE = 1u << 20,       // 1 byte, for the RMQ protocol EDICTSCALE flag.
+    ALPHA = 1u << 16,   // 1 byte, uses entity alpha encoding, not sent if equal to baseline.
+    FRAME2 = 1u << 17,  // 1 byte, this is .frame & 0xFF00 (second byte).
+    MODEL2 = 1u << 18,  // 1 byte, this is .modelindex & 0xFF00 (second byte).
+    LERPFINISH = 1u
+        << 19,  // 1 byte, 0.0-1.0 maps to 0-255, not sent if exactly 0.1, this is ent->v.nextthink - sv.time, used for lerping.
+    SCALE = 1u << 20,  // 1 byte, for the RMQ protocol EDICTSCALE flag.
     UNUSED21 = 1u << 21,
     UNUSED22 = 1u << 22,
     EXTEND2 = 1u << 23,  // Another byte to follow, future expansion.
@@ -76,7 +77,7 @@ export enum ClientDataBits : uint32_t {
     VELOCITY1 = 1u << 5,
     VELOCITY2 = 1u << 6,
     VELOCITY3 = 1u << 7,
-    UNUSED8 = 1u << 8,    // Available bit.
+    UNUSED8 = 1u << 8,  // Available bit.
     ITEMS = 1u << 9,
     ONGROUND = 1u << 10,  // No data follows, the bit is it.
     INWATER = 1u << 11,   // No data follows, the bit is it.
@@ -210,15 +211,16 @@ export enum class ServerCommand : uint8_t {
     BAD = 0,
     NOP = 1,
     DISCONNECT = 2,
-    UPDATESTAT = 3,     // Payload: [byte] [long].
-    VERSION = 4,        // Payload: [long] server version.
-    SETVIEW = 5,        // Payload: [short] entity number.
-    SOUND = 6,          // Payload: <see code>.
-    TIME = 7,           // Payload: [float] server time.
-    PRINT = 8,          // Payload: [string] null terminated string.
-    STUFFTEXT = 9,      // Payload: [string] stuffed into client's console buffer, the string should be \n terminated.
-    SETANGLE = 10,      // Payload: [angle3] set the view angle to this absolute value.
-    SERVERINFO = 11,    // Payload: [long] version, [string] signon string, [string]..[0] model cache, [string]...[0] sounds cache.
+    UPDATESTAT = 3,  // Payload: [byte] [long].
+    VERSION = 4,     // Payload: [long] server version.
+    SETVIEW = 5,     // Payload: [short] entity number.
+    SOUND = 6,       // Payload: <see code>.
+    TIME = 7,        // Payload: [float] server time.
+    PRINT = 8,       // Payload: [string] null terminated string.
+    STUFFTEXT = 9,   // Payload: [string] stuffed into client's console buffer, the string should be \n terminated.
+    SETANGLE = 10,   // Payload: [angle3] set the view angle to this absolute value.
+    SERVERINFO =
+        11,  // Payload: [long] version, [string] signon string, [string]..[0] model cache, [string]...[0] sounds cache.
     LIGHTSTYLE = 12,    // Payload: [byte] [string].
     UPDATENAME = 13,    // Payload: [byte] [string].
     UPDATEFRAGS = 14,   // Payload: [byte] [short].
@@ -232,9 +234,9 @@ export enum class ServerCommand : uint8_t {
     // Value 21 is skipped, it is reserved by the removed svc_spawnbinary.
     SPAWNBASELINE = 22,
     TEMPENTITY = 23,
-    SETPAUSE = 24,          // Payload: [byte] on / off.
-    SIGNONNUM = 25,         // Payload: [byte] used for the signon sequence.
-    CENTERPRINT = 26,       // Payload: [string] to put in center of the screen.
+    SETPAUSE = 24,     // Payload: [byte] on / off.
+    SIGNONNUM = 25,    // Payload: [byte] used for the signon sequence.
+    CENTERPRINT = 26,  // Payload: [string] to put in center of the screen.
     KILLEDMONSTER = 27,
     FOUNDSECRET = 28,
     SPAWNSTATICSOUND = 29,  // Payload: [coord3] [byte] samp [byte] vol [byte] aten.
@@ -252,7 +254,7 @@ export enum class ServerCommand : uint8_t {
     BF = 40,
     FOG = 41,                // Payload: [byte] density [byte] red [byte] green [byte] blue [float] time.
     SPAWNBASELINE2 = 42,     // Support for large modelindex, large framenum, alpha, using flags.
-    SPAWNSTATIC2 = 43,       // Support for large modelindex, large framenum, alpha, using flags.
+    SPAWNSTATIC2 = 43,       // Support fqor large modelindex, large framenum, alpha, using flags.
     SPAWNSTATICSOUND2 = 44,  // Payload: [coord3] [short] samp [byte] vol [byte] aten.
     SETVIEWS = 45,
     UPDATEPING = 46,

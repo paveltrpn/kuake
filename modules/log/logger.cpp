@@ -1,12 +1,17 @@
 module;
 
+#include <source_location>
+#include <thread>
 #include <array>
 #include <chrono>
+#include <atomic>
 #include <format>
 #include <fstream>
-#include <source_location>
+#include <mutex>
+#include <print>
+#include <stdexcept>
 #include <string>
-#include <thread>
+#include <vector>
 
 export module log : logger;
 
@@ -51,13 +56,35 @@ export struct Logger final {
         flushAndStop();
     }
 
-    static auto instance() -> Logger& {
-        static Logger logger;
-        return logger;
+    static auto init( const std::string& logFile = "app.log" ) -> void {
+        if ( _initSuccess ) {
+            // NOTE: warning
+            std::println( "Warning: Singleton already initialized. Ignoring new arguments." );
+        }
+
+        std::call_once( _initFlag, [&]() -> void {
+            _instance.store( new Logger( logFile ) );
+            _initSuccess = true;
+        } );
     }
 
-    auto log( LogLevel level, std::string msg,
-              std::source_location loc = std::source_location::current() ) -> void {
+    [[nodiscard]]
+    static auto ptr() -> Logger* {
+        const auto ptr = _instance.load();
+
+        if ( !ptr ) {
+            throw std::runtime_error( "Logger singleton must be initialized via init() before retrieving a instance." );
+        }
+
+        return ptr;
+    }
+
+    [[nodiscard]]
+    static auto instance() -> Logger& {
+        return *Logger::ptr();
+    }
+
+    auto log( LogLevel level, std::string msg, std::source_location loc = std::source_location::current() ) -> void {
         const auto record = LogMessage{ ._timestamp = std::chrono::system_clock::now(),
                                         ._threadId = std::this_thread::get_id(),
                                         ._level = level,
@@ -67,8 +94,8 @@ export struct Logger final {
     }
 
 private:
-    Logger()
-        : _file{ "app.log", std::ios::app } {
+    Logger( const std::string& logFile )
+        : _file{ logFile, std::ios::app } {
         if ( !_file.is_open() ) {
             throw std::runtime_error( "Failed to open log file" );
         }
@@ -118,13 +145,18 @@ private:
 
         constexpr std::array levelStr = { "DBG", "INF", "WRN", "ERR" };
 
-        const auto line = std::format( "[{}] [{}] [T:{}] [{}:{}] {}\n", timeBuf.data(),
-                                       levelStr[static_cast<int>( msg._level )],
-                                       msg._threadId,  // Форматируется автоматически как "12345678" или аналогично.
-                                       msg._location.file_name(), msg._location.line(), msg._text );
+        const auto line =
+            std::format( "[{}] [{}] [T:{}] [{}:{}] {}\n", timeBuf.data(), levelStr[static_cast<int>( msg._level )],
+                         msg._threadId,  // Форматируется автоматически как "12345678" или аналогично.
+                         msg._location.file_name(), msg._location.line(), msg._text );
 
         _file << line;
     }
+
+private:
+    inline static std::atomic<Logger*> _instance{ nullptr };
+    inline static std::once_flag _initFlag;
+    inline static bool _initSuccess{ false };
 
 private:
     MPMCRingBuffer<LogMessage> _queue{ kQueueCapacity };
