@@ -8,31 +8,36 @@ import engcontrol;
 import io;
 
 auto main( int argc, char** argv ) -> int {
-    std::println( "start kuake server..." );
-
     tire::log::Logger::init( "server.log" );
+
+    tire::log::info( "Kuake server start..." );
 
     tire::Scheduler::init();
 
     tire::EngControl::init();
 
-    auto exitCode{ 0 };
+    const auto finalize = []() -> void {
+        // NOTE: Finalize other singletons?
+
+        tire::Scheduler::ptr()->shutdown();
+
+        tire::log::info( "Kuake server stopped." );
+
+        tire::log::Logger::ptr()->flushAndStop();
+    };
 
     try {
         auto server = tire::KuakeServer{};
-
-        exitCode = server.run();
+        server.run();
     } catch ( const std::exception& e ) {
         std::println( "Caught exception: {}!", e.what() );
 
-        exitCode = 1;
+        finalize();
+
+        return 1;
     }
 
-    // NOTE: Finalize other singletons?
+    finalize();
 
-    tire::Scheduler::ptr()->shutdown();
-
-    tire::log::Logger::ptr()->flushAndStop();
-
-    return exitCode;
+    return 0;
 }
