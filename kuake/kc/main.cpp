@@ -30,7 +30,6 @@ auto startServer() -> void {
 }
 
 auto stopServer() -> void {
-    serverProcess->stop();
     serverProcess.reset();
 }
 

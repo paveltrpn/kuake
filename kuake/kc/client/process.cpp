@@ -25,7 +25,9 @@ constexpr uint64_t kTerminateGraceMilliseconds{ 500 };
 
 export struct Process final {
     explicit Process( Scheduler* scheduler )
-        : _scheduler{ scheduler } {}
+        : _scheduler{ scheduler } {
+        //
+    }
 
     Process( const Process& other ) = delete;
     Process( Process&& other ) = delete;
