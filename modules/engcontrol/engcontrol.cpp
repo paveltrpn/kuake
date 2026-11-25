@@ -105,20 +105,17 @@ export struct EngControl final {
         return EngControl::ptr()->executeStringImpl( text, source );
     }
 
-    // Blessed command registration path with the cvar name-conflict check.
     static auto addCommand( std::string_view name, CmdCallbackType cb, CmdSource source = CmdSource::COMMAND )
         -> CmdFunctionSct* {
         //
         return EngControl::ptr()->addCommandImpl( name, std::move( cb ), source );
     }
 
-    // Blessed cvar registration path with the command name-conflict check.
     static auto registerVariable( CVarSct* var ) -> void {
         //
         EngControl::ptr()->registerVariableImpl( var );
     }
 
-    // Blessed user defined cvar creation path with the command name-conflict check.
     static auto create( std::string_view name, const char* value ) -> CVarSct* {
         //
         return EngControl::ptr()->createImpl( name, value );
