@@ -16,6 +16,7 @@ import transport;
 import : client;
 import : sessiondef;
 import : testscene;
+import : process;
 
 namespace tire {
 
@@ -28,15 +29,13 @@ auto KuakeClient::startServer() -> void {
         return;
     }
 
-    _serverProcess = _scheduler->startProcess( path.string(), "" );
+    _serverProcess = std::make_shared<Process>( tire::Scheduler::ptr() );
+    _serverProcess->start( path.string(), "" );
 }
 
 auto KuakeClient::stopServer() -> void {
-    if ( _serverProcess ) {
-        _scheduler->stopProcess( _serverProcess );
-
-        _serverProcess.reset();
-    }
+    _serverProcess->stop();
+    _serverProcess.reset();
 }
 
 auto KuakeClient::loop() -> void {

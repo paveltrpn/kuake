@@ -10,11 +10,10 @@ module;
 
 #include <uv.h>
 
-export module io : process;
+export module client : process;
 
 import log;
-
-import : scheduler;
+import io;
 
 namespace tire {
 
@@ -26,8 +25,7 @@ constexpr uint64_t kTerminateGraceMilliseconds{ 500 };
 
 export struct Process final {
     explicit Process( Scheduler* scheduler )
-        : _scheduler{ scheduler } {
-    }
+        : _scheduler{ scheduler } {}
 
     Process( const Process& other ) = delete;
     Process( Process&& other ) = delete;
@@ -121,7 +119,7 @@ export struct Process final {
 
             options.exit_cb = exitCallback;
 
-            const auto status = uv_spawn( _scheduler->_loop, &_process, &options );
+            const auto status = uv_spawn( _scheduler->loop(), &_process, &options );
 
             if ( status == 0 ) {
                 {
@@ -182,7 +180,7 @@ export struct Process final {
                         // One-shot escalation timer: if the child ignores SIGTERM it is
                         // killed with SIGKILL after the grace period, so the reap wait
                         // below always terminates.
-                        uv_timer_init( _scheduler->_loop, &_killTimer );
+                        uv_timer_init( _scheduler->loop(), &_killTimer );
                         _killTimer.data = this;
 
                         const auto killTimerCallback = []( uv_timer_t* handle ) -> void {
@@ -304,16 +302,16 @@ private:
     bool _stopped{ false };
 };
 
-auto Scheduler::startProcess( std::string executable, std::string args ) -> std::shared_ptr<Process> {
-    auto process = std::make_shared<Process>( this );
+// auto Scheduler::startProcess( std::string executable, std::string args ) -> std::shared_ptr<Process> {
+//     auto process = std::make_shared<Process>( this );
 
-    process->start( std::move( executable ), std::move( args ) );
+//     process->start( std::move( executable ), std::move( args ) );
 
-    return process;
-}
+//     return process;
+// }
 
-auto Scheduler::stopProcess( const std::shared_ptr<Process>& process ) -> void {
-    process->stop();
-}
+// auto Scheduler::stopProcess( const std::shared_ptr<Process>& process ) -> void {
+//     process->stop();
+// }
 
 }  // namespace tire

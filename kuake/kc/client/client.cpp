@@ -32,6 +32,7 @@ import : input;
 import : render;
 import : sessiondef;
 import : timer;
+import : process;
 
 namespace tire {
 

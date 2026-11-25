@@ -40,8 +40,6 @@ export struct TcpAcceptAwaitable;
 export struct TcpReadAwaitable;
 export struct TcpWriteAwaitable;
 
-export struct Process;
-
 // ======================================================================================
 // ==================== Scheduler =======================================================
 // ======================================================================================
@@ -58,8 +56,6 @@ public:
     friend struct TcpAcceptAwaitable;
     friend struct TcpReadAwaitable;
     friend struct TcpWriteAwaitable;
-
-    friend struct Process;
 
     Scheduler();
 
@@ -137,21 +133,20 @@ public:
     // Close a TCP listener during quiescent session teardown.
     auto close( const std::shared_ptr<TcpListener>& listener ) -> void;
 
-    // Spawn a child process on the scheduler loop thread.
-    auto startProcess( std::string executable, std::string args ) -> std::shared_ptr<Process>;
+    // Submit callback to event loop.
+    auto schedule( std::function<void( uv_loop_t* )> task ) -> void;
 
-    // Stop a child process, blocks the caller until it is reaped and handles are closed.
-    auto stopProcess( const std::shared_ptr<Process>& process ) -> void;
-
+    [[nodiscard]]
+    auto loop() const -> uv_loop_t* {
+        //
+        return _loop;
+    }
+    
 private:
     static auto asyncCallback( uv_async_t* handle ) -> void;
 
     auto dequeue() -> std::optional<std::function<void( uv_loop_t* )>>;
     auto stop() -> void;
-
-    // Submit callback to event loop.
-    auto schedule( std::function<void( uv_loop_t* )> task ) -> void;
-
 private:
     inline static std::atomic<Scheduler*> _instance{ nullptr };
     inline static std::once_flag _initFlag;
