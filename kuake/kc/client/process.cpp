@@ -302,16 +302,4 @@ private:
     bool _stopped{ false };
 };
 
-// auto Scheduler::startProcess( std::string executable, std::string args ) -> std::shared_ptr<Process> {
-//     auto process = std::make_shared<Process>( this );
-
-//     process->start( std::move( executable ), std::move( args ) );
-
-//     return process;
-// }
-
-// auto Scheduler::stopProcess( const std::shared_ptr<Process>& process ) -> void {
-//     process->stop();
-// }
-
 }  // namespace tire
