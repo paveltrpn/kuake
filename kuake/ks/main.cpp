@@ -9,7 +9,7 @@ import engcontrol;
 auto main( int argc, char** argv ) -> int {
     std::println( "start kuake server..." );
 
-    tire::log::Logger::init( "client.log" );
+    tire::log::Logger::init( "server.log" );
 
     tire::EngControl::init();
 

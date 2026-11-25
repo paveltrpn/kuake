@@ -20,6 +20,8 @@ import : queue;
 namespace tire::log {
 
 constexpr size_t kQueueCapacity{ 8192 };
+constexpr size_t kQueueBatchSize{ 256 };
+constexpr size_t kWaitForDataMsec{ 100 };
 
 export enum class LogLevel { DEBUG, INFO, WARN, ERROR };
 
@@ -100,9 +102,9 @@ export struct Logger final {
 
 private:
     Logger( const std::string& logFile )
-        : _file{ logFile, std::ios::app } {
+        : _file{ logFile, std::ios::out | std::ios::trunc } {
         if ( !_file.is_open() ) {
-            throw std::runtime_error( "Failed to open log file" );
+            throw std::runtime_error( "Failed to open log file!" );
         }
 
         _worker = std::jthread( [this]( std::stop_token stoken ) -> void {
@@ -113,8 +115,8 @@ private:
 
     auto workerFunc( std::stop_token stoken ) -> void {
         while ( !stoken.stop_requested() && !_queue.isStopped() ) {
-            if ( _queue.waitForData( std::chrono::milliseconds( 100 ) ) ) {
-                const auto batch = _queue.tryPopBatch( 256 );
+            if ( _queue.waitForData( std::chrono::milliseconds( kWaitForDataMsec ) ) ) {
+                const auto batch = _queue.tryPopBatch( kQueueBatchSize );
 
                 for ( const auto& msg : batch ) {
                     writeToDisk( msg );
@@ -123,7 +125,7 @@ private:
         }
 
         while ( true ) {
-            const auto batch = _queue.tryPopBatch( 256 );
+            const auto batch = _queue.tryPopBatch( kQueueBatchSize );
 
             if ( batch.empty() ) {
                 break;

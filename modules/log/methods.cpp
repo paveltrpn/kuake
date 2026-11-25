@@ -11,6 +11,8 @@ module;
 
 export module log : methods;
 
+import : logger;
+
 namespace tire::log {
 
 /*
@@ -111,6 +113,9 @@ auto write( Level level, const SourceFormatOf<Ts...>& msg, Ts&&... args ) -> voi
     const auto message = std::format( msg.format, std::forward<Ts>( args )... );
 
     std::print( "{}{} {}\n", preambleOf( level ), sourceInfo, message );
+
+    const auto toFile = std::format( "{}{} {}\n", level, sourceInfo, message );
+    Logger::instance().log( LogLevel::DEBUG, toFile );
 }
 
 template <typename... Ts>
