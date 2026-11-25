@@ -88,7 +88,7 @@ using SourceFormatOf = SourceFormat<std::type_identity_t<Ts>...>;
 
 enum class Level { INFO, NOTICE, DEBUG, WARNING };
 
-constexpr auto preambleOf( Level level ) -> std::string_view {
+constexpr auto preambleColored( Level level ) -> std::string_view {
     switch ( level ) {
         case Level::INFO: {
             return "\033[3;32m[info] \033[0m\t\t";
@@ -106,15 +106,33 @@ constexpr auto preambleOf( Level level ) -> std::string_view {
     std::unreachable();
 }
 
+constexpr auto preambleClean( Level level ) -> std::string_view {
+    switch ( level ) {
+        case Level::INFO: {
+            return "[info] \t\t";
+        }
+        case Level::NOTICE: {
+            return "[notice] \t";
+        }
+        case Level::DEBUG: {
+            return "[debug] \t";
+        }
+        case Level::WARNING: {
+            return "[warning] \t";
+        }
+    }
+    std::unreachable();
+}
+
 template <typename... Ts>
 auto write( Level level, const SourceFormatOf<Ts...>& msg, Ts&&... args ) -> void {
     const auto elided = elideLeft( msg.location.file_name(), elideAfter );
     const auto sourceInfo = std::format( "\033[3;90m[{}({})] \033[0m", elided, msg.location.line() );
     const auto message = std::format( msg.format, std::forward<Ts>( args )... );
 
-    std::print( "{}{} {}\n", preambleOf( level ), sourceInfo, message );
+    std::print( "{}{} {}\n", preambleColored( level ), sourceInfo, message );
 
-    const auto toFile = std::format( "{}{} {}\n", level, sourceInfo, message );
+    const auto toFile = std::format( "{}{} {}\n", preambleClean(level), sourceInfo, message );
     Logger::instance().log( LogLevel::DEBUG, toFile );
 }
 
