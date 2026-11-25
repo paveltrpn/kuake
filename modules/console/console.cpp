@@ -61,7 +61,7 @@ using UiComponent = std::variant<Label, Billboard>;
 // =================== UiPushConstants ========================================
 // ============================================================================
 
-// Packed ui push constant block sourced by both per-stage vkCmdPushConstants
+// Packed ui push constant block sourced by two sub-range vkCmdPushConstants
 // calls: vertex stage reads _view, fragment stage reads _textureFlag.
 struct UiPushConstants {
     std::array<float, 4> _view{};
@@ -646,8 +646,8 @@ private:
     }
 
     // Packs the current viewport size and texture usage into one push
-    // constant block and issues the two per-stage pushes expected by the
-    // pipeline layout ranges.
+    // constant block and issues two sub-range pushes into the single merged
+    // vertex and fragment range of the pipeline layout.
     auto pushConstants( const VkCommandBuffer cb ) -> void {
         //
         const auto data = UiPushConstants{
@@ -656,10 +656,12 @@ private:
             ._textureFlag = { static_cast<int32_t>( _textureUsage ), 0, 0, 0 },
         };
 
-        vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof( float ) * 4,
+        vkCmdPushConstants( cb, _pipeline->layout(),
+                            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof( float ) * 4,
                             data._view.data() );
 
-        vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_FRAGMENT_BIT, sizeof( float ) * 4,
+        vkCmdPushConstants( cb, _pipeline->layout(),
+                            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, sizeof( float ) * 4,
                             sizeof( int32_t ) * 4, data._textureFlag.data() );
     }
 

@@ -338,15 +338,6 @@ auto VKDevice::createDevice() -> void {
         .pEnabledFeatures = &enabledFeatures,
     };
 
-    // Force use validation layers
-    if ( EngControl::cvar()->_vk_validation.asBoolean() ) {
-        deviceCreateInfo.enabledLayerCount = static_cast<uint32_t>( instance_->desiredValidationLayerList().size() );
-        deviceCreateInfo.ppEnabledLayerNames = instance_->desiredValidationLayerList().data();
-    } else {
-        deviceCreateInfo.enabledLayerCount = 0;
-        deviceCreateInfo.ppEnabledLayerNames = nullptr;
-    }
-
     // Create a logical device
     if ( const auto err = vkCreateDevice( physicalDevice_, &deviceCreateInfo, nullptr, &device_ ); err != VK_SUCCESS ) {
         log::fatal( "failed to create logical device with code {}!\n", string_VkResult( err ) );

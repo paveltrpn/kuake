@@ -206,21 +206,14 @@ export struct PipelineUi final : Pipeline {
 
         // Setup push constants.
 
-        const auto viewInfoPc = VkPushConstantRange{
+        const auto pushConstantPc = VkPushConstantRange{
             //
-            .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
+            .stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
             .offset = 0,
-            .size = sizeof( float ) * 4,
+            .size = sizeof( float ) * 4 + sizeof( uint32_t ) * 4,
         };
 
-        const auto textureFlagPc = VkPushConstantRange{
-            //
-            .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
-            .offset = sizeof( float ) * 4,
-            .size = sizeof( uint32_t ) * 4,
-        };
-
-        std::array<VkPushConstantRange, 2> constants{ viewInfoPc, textureFlagPc };
+        std::array<VkPushConstantRange, 1> constants{ pushConstantPc };
 
         const auto pipelineLayoutInfo = VkPipelineLayoutCreateInfo{
             //
