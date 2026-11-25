@@ -1,8 +1,6 @@
 
 module;
 
-#include <iostream>
-#include <format>
 #include <string>
 #include <vector>
 
@@ -40,27 +38,26 @@ private:
 
 namespace {
 
-#define STRING_RESET "\033[0m"
-#define STRING_INFO "\033[37m"
-#define STRING_WARNING "\033[33m"
-#define STRING_ERROR "\033[36m"
-
 VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback( VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
                                               VkDebugUtilsMessageTypeFlagsEXT messageTypes,
                                               const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
                                               void* pUserData ) {
     const std::string message{ pCallbackData->pMessage };
 
+    if ( messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT ) {
+        log::debug( "{}\n", message );
+    }
+
     if ( messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT ) {
-        std::cout << std::format( "{}\n\n", STRING_INFO + message + STRING_RESET );
+        log::info( "{}\n", message );
     }
 
     if ( messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT ) {
-        std::cout << std::format( "{}\n\n", STRING_WARNING + message + STRING_RESET );
+        log::warning( "{}\n", message );
     }
 
     if ( messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT ) {
-        std::cout << std::format( "{}\n\n", STRING_ERROR + message + STRING_RESET );
+        log::error( "{}\n", message );
     }
 
     return VK_FALSE;

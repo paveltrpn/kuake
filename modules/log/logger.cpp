@@ -118,8 +118,7 @@ private:
 
     auto workerFunc( std::stop_token stoken ) -> void {
         while ( !stoken.stop_requested() && !_queue.isStopped() ) {
-            const auto batch =
-                _queue.popBatch( kQueueBatchSize, std::chrono::milliseconds( kWaitForDataMsec ) );
+            const auto batch = _queue.popBatch( kQueueBatchSize, std::chrono::milliseconds( kWaitForDataMsec ) );
 
             for ( const auto& msg : batch ) {
                 writeToDisk( msg );
@@ -151,12 +150,9 @@ private:
         auto timeBuf = std::array<char, 32>{};
         std::strftime( timeBuf.data(), timeBuf.size(), "%Y-%m-%d %H:%M:%S", std::localtime( &timeT ) );
 
-        constexpr std::array levelStr = { "DBG", "INF", "WRN", "ERR" };
-
-        const auto line =
-            std::format( "[{}] [{}] [T:{}] [{}:{}] {}\n", timeBuf.data(), levelStr[static_cast<int>( msg._level )],
-                         msg._threadId,  // Форматируется автоматически как "12345678" или аналогично.
-                         msg._location.file_name(), msg._location.line(), msg._text );
+        const auto line = std::format( "[{}] [T:{}] [{}:{}] {}\n", timeBuf.data(),
+                                       msg._threadId,  // Форматируется автоматически как "12345678" или аналогично.
+                                       msg._location.file_name(), msg._location.line(), msg._text );
 
         _file << line;
     }
