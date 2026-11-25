@@ -32,7 +32,6 @@ import : input;
 import : render;
 import : sessiondef;
 import : timer;
-import : process;
 
 namespace tire {
 
@@ -82,12 +81,6 @@ export struct KuakeClient final
     }
 
     auto loop() -> void;
-
-    // Start the ks server process resolved next to this executable.
-    auto startServer() -> void;
-
-    // Stop the ks server process and block until it is reaped.
-    auto stopServer() -> void;
 
 private:
     // Input interface entry points, implemented in the inputhandling partition.
@@ -184,12 +177,6 @@ private:
     std::optional<std::string> _id1Path{ std::nullopt };
     std::string kDefaultIdPath{};
     bool _listPakEntries{ false };
-
-    // Scheduler singleton, server process control runs on its loop thread.
-    Scheduler* _scheduler{ Scheduler::ptr() };
-
-    // Owned ks server process handle.
-    std::shared_ptr<tire::Process> _serverProcess{};
 };
 
 }  // namespace tire

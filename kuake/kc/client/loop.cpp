@@ -1,7 +1,6 @@
 module;
 
 #include <condition_variable>
-#include <filesystem>
 #include <memory>
 #include <mutex>
 
@@ -16,33 +15,10 @@ import transport;
 import : client;
 import : sessiondef;
 import : testscene;
-import : process;
 
 namespace tire {
 
-auto KuakeClient::startServer() -> void {
-    const auto path = std::filesystem::read_symlink( "/proc/self/exe" ).parent_path() / "ks";
-
-    if ( !std::filesystem::exists( path ) ) {
-        tire::log::error( "kc: server executable not found: {}", path.string() );
-
-        return;
-    }
-
-    _serverProcess = std::make_shared<Process>( tire::Scheduler::ptr() );
-    _serverProcess->start( path.string(), "" );
-}
-
-auto KuakeClient::stopServer() -> void {
-    _serverProcess->stop();
-    _serverProcess.reset();
-}
-
 auto KuakeClient::loop() -> void {
-    // Spawn the default ks server with no
-    // arguments, the net session below absorbs its startup latency.
-    startServer();
-
     // Server conection bridge.
     //
     // The network session runs on the bridge's own libuv thread, the
@@ -108,8 +84,6 @@ auto KuakeClient::loop() -> void {
     // Join the event loop thread before the completed session frame is
     // destroyed by ~Task: the coroutine now runs to completion on that thread.
     // bridge.close();
-
-    stopServer();
 }
 
 }  // namespace tire
