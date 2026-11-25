@@ -40,6 +40,8 @@ export struct TcpAcceptAwaitable;
 export struct TcpReadAwaitable;
 export struct TcpWriteAwaitable;
 
+export struct Process;
+
 // ======================================================================================
 // ==================== Scheduler =======================================================
 // ======================================================================================
@@ -56,6 +58,8 @@ public:
     friend struct TcpAcceptAwaitable;
     friend struct TcpReadAwaitable;
     friend struct TcpWriteAwaitable;
+
+    friend struct Process;
 
     Scheduler();
 
@@ -132,6 +136,12 @@ public:
 
     // Close a TCP listener during quiescent session teardown.
     auto close( const std::shared_ptr<TcpListener>& listener ) -> void;
+
+    // Spawn a child process on the scheduler loop thread.
+    auto startProcess( std::string executable, std::string args ) -> std::shared_ptr<Process>;
+
+    // Stop a child process, blocks the caller until it is reaped and handles are closed.
+    auto stopProcess( const std::shared_ptr<Process>& process ) -> void;
 
 private:
     static auto asyncCallback( uv_async_t* handle ) -> void;

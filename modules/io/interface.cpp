@@ -11,3 +11,4 @@ export import : timer;
 export import : tcpconnection;
 export import : tcpclient;
 export import : tcpserver;
+export import : process;

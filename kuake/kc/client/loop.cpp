@@ -1,15 +1,16 @@
 module;
 
 #include <condition_variable>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 
 export module client : loop;
 
 import engcontrol;
+import io;
 import log;
 import pak;
-import process;
 import transport;
 
 import : client;
@@ -18,11 +19,30 @@ import : testscene;
 
 namespace tire {
 
+auto KuakeClient::startServer() -> void {
+    const auto path = std::filesystem::read_symlink( "/proc/self/exe" ).parent_path() / "ks";
+
+    if ( !std::filesystem::exists( path ) ) {
+        tire::log::error( "kc: server executable not found: {}", path.string() );
+
+        return;
+    }
+
+    _serverProcess = _scheduler->startProcess( path.string(), "" );
+}
+
+auto KuakeClient::stopServer() -> void {
+    if ( _serverProcess ) {
+        _scheduler->stopProcess( _serverProcess );
+
+        _serverProcess.reset();
+    }
+}
+
 auto KuakeClient::loop() -> void {
     // Spawn the default ks server with no
     // arguments, the net session below absorbs its startup latency.
-    auto process = tire::Process{};
-    process.start( "" );
+    startServer();
 
     // Server conection bridge.
     //
@@ -64,8 +84,6 @@ auto KuakeClient::loop() -> void {
 
         pollEvents();
 
-        process.pump();
-
         tire::EngControl::execute();
 
         hostFrame();
@@ -92,7 +110,7 @@ auto KuakeClient::loop() -> void {
     // destroyed by ~Task: the coroutine now runs to completion on that thread.
     // bridge.close();
 
-    process.kill();
+    stopServer();
 }
 
 }  // namespace tire
