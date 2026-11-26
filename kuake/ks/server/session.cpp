@@ -4,7 +4,6 @@ module;
 #include <coroutine>
 #include <cstddef>
 #include <cstdint>
-#include <expected>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -46,28 +45,12 @@ auto payloadToString( const std::vector<std::byte>& payload ) -> std::string {
     return message;
 }
 
-// Parses a typed keepalive frame: one GameMsgType byte followed by a
-// little-endian float of the client's time reading; anything else is a
-// protocol error for the current session state.
-auto parseKeepalive( const std::vector<std::byte>& payload ) -> std::expected<float, ParseError> {
-    if ( payload.empty() ) {
-        return std::unexpected( ParseError::InsufficientData );
-    }
-
-    const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
-
-    if ( type != GameMsgType::KEEPALIVE ) {
-        return std::unexpected( ParseError::InvalidMessageType );
-    }
-
-    return GameMsgCodec::readFloat( payload, 1 );
-}
-
 // Serves one connected client: validates the handshake, replies hello, then
-// answers every ping with a pong after a fixed delay until the client leaves.
+// answers every keepalive with its own keepalive carrying the send time until
+// the client leaves.
 auto KuakeServer::runClientSession() -> tire::Task<int> {
     auto state{ ClientSessionState::AWAITING_HANDSHAKE };
-    auto pingCount{ size_t{ 0 } };
+    auto keepaliveCount{ size_t{ 0 } };
 
     while ( state != ClientSessionState::COMPLETE && state != ClientSessionState::FAILED ) {
         switch ( state ) {
@@ -103,11 +86,11 @@ auto KuakeServer::runClientSession() -> tire::Task<int> {
 
                 tire::log::info( "ks: handshake done" );
 
-                state = ClientSessionState::AWAITING_PING;
+                state = ClientSessionState::AWAITING_KEEPALIVE;
                 break;
             }
 
-            case ClientSessionState::AWAITING_PING: {
+            case ClientSessionState::AWAITING_KEEPALIVE: {
                 const auto message = co_await _bridge->read();
 
                 if ( message._status == UV_EOF ) {
@@ -124,41 +107,32 @@ auto KuakeServer::runClientSession() -> tire::Task<int> {
                 const auto keepalive = parseKeepalive( message._payload );
 
                 if ( !keepalive ) {
-                    tire::log::warning( "ks: unexpected ping message" );
+                    tire::log::warning( "ks: unexpected keepalive message" );
                     state = ClientSessionState::FAILED;
                     break;
                 }
+
+                this->_lastKeepaliveTime = *keepalive;
 
                 const auto age = Time::sysDoubleTime() - static_cast<double>( *keepalive );
 
                 tire::log::info( "ks: keepalive received, time = {:.3f} s, age = {:.3f} s", *keepalive, age );
 
-                state = ClientSessionState::DELAYING_PONG;
-                break;
-            }
+                const auto time = static_cast<float>( Time::sysDoubleTime() );
 
-            case ClientSessionState::DELAYING_PONG: {
-                const auto delayStatus = co_await _bridge->delay( kPingDelayMilliseconds );
-
-                if ( delayStatus != 0 ) {
-                    tire::log::warning( "ks: pong delay failed: {}", uv_strerror( delayStatus ) );
-                    state = ClientSessionState::FAILED;
-                    break;
-                }
-
-                const auto sendStatus = co_await _bridge->send( toPayload( kPong ) );
+                const auto sendStatus = co_await _bridge->send( tire::keepalivePayload( time ) );
 
                 if ( sendStatus != 0 ) {
-                    tire::log::warning( "ks: pong send failed: {}", uv_strerror( sendStatus ) );
+                    tire::log::warning( "ks: keepalive send failed: {}", uv_strerror( sendStatus ) );
                     state = ClientSessionState::FAILED;
                     break;
                 }
 
-                ++pingCount;
+                ++keepaliveCount;
 
-                tire::log::info( "ks: ping #{} -> pong sent", pingCount );
+                tire::log::info( "ks: keepalive #{} sent, time = {:.3f} s", keepaliveCount, time );
 
-                state = ClientSessionState::AWAITING_PING;
+                state = ClientSessionState::AWAITING_KEEPALIVE;
                 break;
             }
 

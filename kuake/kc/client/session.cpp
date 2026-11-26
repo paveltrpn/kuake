@@ -22,7 +22,7 @@ namespace tire {
 auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletion* completion ) -> tire::Task<int> {
     auto state{ NetSessionState::CONNECTING };
     auto failureStatus{ 0 };
-    auto pingCount{ size_t{ 0 } };
+    auto keepaliveCount{ size_t{ 0 } };
 
     while ( state != NetSessionState::COMPLETE && state != NetSessionState::FAILED &&
             state != NetSessionState::TRANSPORT_FAILED ) {
@@ -73,14 +73,14 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
                     break;
                 }
 
-                tire::log::info( "kc: handshake done, pinging every {} ms", kPingDelayMilliseconds );
+                tire::log::info( "kc: handshake done, keepalive every {} ms", kKeepaliveDelayMilliseconds );
 
-                state = NetSessionState::PING_DELAY;
+                state = NetSessionState::KEEPALIVE_DELAY;
                 break;
             }
 
-            case NetSessionState::PING_DELAY: {
-                const auto delayStatus = co_await bridge->delay( kPingDelayMilliseconds );
+            case NetSessionState::KEEPALIVE_DELAY: {
+                const auto delayStatus = co_await bridge->delay( kKeepaliveDelayMilliseconds );
 
                 if ( delayStatus == UV_ECANCELED ) {
                     state = NetSessionState::COMPLETE;
@@ -93,11 +93,11 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
                     break;
                 }
 
-                state = NetSessionState::SENDING_PING;
+                state = NetSessionState::SENDING_KEEPALIVE;
                 break;
             }
 
-            case NetSessionState::SENDING_PING: {
+            case NetSessionState::SENDING_KEEPALIVE: {
                 const auto time = static_cast<float>( Time::sysDoubleTime() );
                 const auto sendStatus = co_await bridge->send( keepalivePayload( time ) );
 
@@ -107,13 +107,13 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
                     break;
                 }
 
-                tire::log::info( "kc: ping sent, time = {:.3f} s", time );
+                tire::log::info( "kc: keepalive sent, time = {:.3f} s", time );
 
-                state = NetSessionState::RECEIVING_PONG;
+                state = NetSessionState::RECEIVING_KEEPALIVE;
                 break;
             }
 
-            case NetSessionState::RECEIVING_PONG: {
+            case NetSessionState::RECEIVING_KEEPALIVE: {
                 const auto message = co_await bridge->read();
 
                 if ( message._status == UV_ECANCELED ) {
@@ -133,19 +133,23 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
                     break;
                 }
 
-                const auto payload = payloadToString( message._payload );
+                const auto keepalive = tire::parseKeepalive( message._payload );
 
-                if ( payload != kPong ) {
-                    tire::log::warning( "kc: unexpected message \"{}\"", payload );
+                if ( !keepalive ) {
+                    tire::log::warning( "kc: unexpected keepalive message" );
                     state = NetSessionState::FAILED;
                     break;
                 }
 
-                ++pingCount;
+                ++keepaliveCount;
 
-                tire::log::info( "kc: pong #{} received", pingCount );
+                this->_lastKeepaliveTime = *keepalive;
 
-                state = NetSessionState::PING_DELAY;
+                const auto age = Time::sysDoubleTime() - static_cast<double>( *keepalive );
+
+                tire::log::info( "kc: keepalive #{} received, time = {:.3f} s, age = {:.3f} s", keepaliveCount, *keepalive, age );
+
+                state = NetSessionState::KEEPALIVE_DELAY;
                 break;
             }
 
@@ -173,9 +177,9 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
         case NetSessionState::CONNECTING:
         case NetSessionState::SENDING_HANDSHAKE:
         case NetSessionState::RECEIVING_HANDSHAKE:
-        case NetSessionState::PING_DELAY:
-        case NetSessionState::SENDING_PING:
-        case NetSessionState::RECEIVING_PONG:
+        case NetSessionState::KEEPALIVE_DELAY:
+        case NetSessionState::SENDING_KEEPALIVE:
+        case NetSessionState::RECEIVING_KEEPALIVE:
         case NetSessionState::COMPLETE: {
             break;
         }

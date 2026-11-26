@@ -102,7 +102,7 @@ private:
     auto terminateWindow() -> void;
 
     // Runs alongside the render loop: connects to the ks server with retry,
-    // handshakes, then pings every fixed delay and logs each received pong.
+    // handshakes, then sends keepalives every fixed delay and logs each received keepalive.
     auto runNetSession( tire::TcpBridge* bridge, ClientSessionCompletion* completion ) -> tire::Task<int>;
 
     auto parseCmdLineArgs( int argc, char** argv ) -> void {
@@ -173,6 +173,10 @@ private:
     std::optional<std::string> _id1Path{ std::nullopt };
     std::string kDefaultIdPath{};
     bool _listPakEntries{ false };
+
+    // Time reading of the last keepalive received from the server (cl.mtime[0]
+    // parity); only the net session coroutine writes it on the uv thread.
+    float _lastKeepaliveTime{};
 };
 
 }  // namespace tire
