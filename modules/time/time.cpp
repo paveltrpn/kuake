@@ -2,10 +2,13 @@ module;
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <limits>
+#include <mutex>
 #include <print>
+#include <stdexcept>
 #include <thread>
 
 export module time : time;
@@ -17,26 +20,21 @@ namespace tire {
 // ============================================================================
 
 export struct Time final {
-    explicit Time() {
-        // Initialize consistent with other manager like classes.
-    }
-
     Time( const Time& rhs ) = delete;
     Time( Time&& rhs ) = delete;
     auto operator=( const Time& rhs ) -> Time& = delete;
     auto operator=( Time&& rhs ) -> Time& = delete;
 
-    ~Time() = default;
-
     static auto init() -> void {
-        auto* ptr = Time::ptr();
-
-        if ( ptr->_initialized ) {
+        if ( _initSuccess ) {
             // NOTE: warning
             std::println( "Warning: Singleton already initialized. Ignoring new arguments." );
         }
 
-        ptr->_initialized = true;
+        std::call_once( _initFlag, [&]() -> void {
+            _instance.store( new Time{} );
+            _initSuccess = true;
+        } );
     }
 
     auto shutdown() -> void {
@@ -46,15 +44,18 @@ export struct Time final {
 
     [[nodiscard]]
     static auto ptr() -> Time* {
-        //
-        return &instance();
+        const auto ptr = _instance.load();
+
+        if ( !ptr ) {
+            throw std::runtime_error( "Time singleton must be initialized via init() before retrieving a instance." );
+        }
+
+        return ptr;
     }
 
     [[nodiscard]]
     static auto instance() -> Time& {
-        static Time self{};
-
-        return self;
+        return *Time::ptr();
     }
 
     // Monotonic seconds with an arbitrary epoch, only differences are
@@ -220,8 +221,18 @@ export struct Time final {
     }
 
 private:
-    bool _initialized{};
+    explicit Time() {
+        // Initialize consistent with other manager like classes.
+    }
 
+    ~Time() = default;
+
+private:
+    inline static std::atomic<Time*> _instance{ nullptr };
+    inline static std::once_flag _initFlag;
+    inline static bool _initSuccess{ false };
+
+private:
     // Time accounting, all values in seconds.
     double _realTime{};
     double _oldRealTime{};
