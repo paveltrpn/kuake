@@ -103,7 +103,7 @@ private:
 
     // Runs alongside the render loop: connects to the ks server with retry,
     // handshakes, then sends keepalives every fixed delay and logs each received keepalive.
-    auto runNetSession( tire::TcpBridge* bridge, ClientSessionCompletion* completion ) -> tire::Task<int>;
+    auto runSession( tire::TcpBridge* bridge, SessionCompletion* completion ) -> tire::Task<int>;
 
     auto parseCmdLineArgs( int argc, char** argv ) -> void {
         for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {

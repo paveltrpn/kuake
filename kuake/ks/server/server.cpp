@@ -87,7 +87,7 @@ export struct KuakeServer final {
     }
 
 private:
-    auto runClientSession() -> tire::Task<int>;
+    auto runSession() -> tire::Task<int>;
 
     // Serves clients one after another on a single listener and gives up only on
     // listen or accept failure; per-client errors just move on to the next client.
@@ -109,7 +109,7 @@ private:
             auto serving = true;
 
             while ( serving ) {
-                const auto clientStatus = co_await runClientSession();
+                const auto clientStatus = co_await runSession();
 
                 if ( clientStatus == 0 ) {
                     tire::log::info( "ks: waiting for the next client..." );

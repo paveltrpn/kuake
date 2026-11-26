@@ -13,7 +13,7 @@ constexpr auto kServerHost = std::string_view{ "127.0.0.1" };
 constexpr auto kServerPort = uint16_t{ 45454 };
 constexpr auto kKeepaliveDelayMilliseconds = uint64_t{ 250 };
 
-struct ClientSessionCompletion {
+struct SessionCompletion {
     std::mutex _mutex{};
     std::condition_variable _condition{};
     bool _finished{ false };

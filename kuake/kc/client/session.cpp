@@ -19,7 +19,7 @@ import : sessiondef;
 
 namespace tire {
 
-auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletion* completion ) -> tire::Task<int> {
+auto KuakeClient::runSession( tire::TcpBridge* bridge, SessionCompletion* completion ) -> tire::Task<int> {
     auto state{ NetSessionState::CONNECTING };
     auto failureStatus{ 0 };
     auto keepaliveCount{ size_t{ 0 } };
@@ -153,7 +153,8 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
 
                 const auto age = Time::sysDoubleTime() - static_cast<double>( *keepalive );
 
-                tire::log::info( "kc: keepalive #{} received, time = {:.3f} s, age = {:.3f} s", keepaliveCount, *keepalive, age );
+                tire::log::info( "kc: keepalive #{} received, time = {:.3f} s, age = {:.3f} s", keepaliveCount,
+                                 *keepalive, age );
 
                 state = NetSessionState::KEEPALIVE_DELAY;
                 break;

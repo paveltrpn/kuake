@@ -25,8 +25,8 @@ auto KuakeClient::loop() -> void {
     // The network session runs on the bridge's own libuv thread, the
     // render loop below is untouched by it.
     auto bridge = tire::TcpBridge{};
-    auto sessionCompletion = ClientSessionCompletion{};
-    auto session = runNetSession( &bridge, &sessionCompletion );
+    auto sessionCompletion = SessionCompletion{};
+    auto session = runSession( &bridge, &sessionCompletion );
     // TODO: maybe initial suspend never?
     session.start();
 

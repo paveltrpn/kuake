@@ -23,7 +23,7 @@ namespace tire {
 // Serves one connected client: validates the handshake, replies accept or
 // reject, then answers every keepalive with its own keepalive carrying the
 // send time until the client leaves.
-auto KuakeServer::runClientSession() -> tire::Task<int> {
+auto KuakeServer::runSession() -> tire::Task<int> {
     auto state{ ClientSessionState::AWAITING_HANDSHAKE };
     auto keepaliveCount{ size_t{ 0 } };
 
