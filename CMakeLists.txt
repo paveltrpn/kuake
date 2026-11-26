@@ -147,6 +147,8 @@ kuake_module(transport BASE_DIR modules
 
 kuake_module(engcontrol BASE_DIR modules)
 
+kuake_module(time BASE_DIR modules)
+
 kuake_module(console      BASE_DIR modules
                           DEPS log
                           algebra
@@ -161,6 +163,7 @@ kuake_module(console      BASE_DIR modules
 
 kuake_module(client       BASE_DIR kuake/kc
                           DEPS log
+                          time
                           engcontrol
                           graph
                           context
@@ -183,6 +186,7 @@ kuake_module(client       BASE_DIR kuake/kc
 
 kuake_module(server         BASE_DIR kuake/ks
                             DEPS log
+                            time
                             engcontrol
                             io
                             transport

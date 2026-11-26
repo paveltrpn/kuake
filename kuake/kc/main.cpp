@@ -8,8 +8,11 @@ import client;
 import log;
 import engcontrol;
 import io;
+import time;
 
 auto main( int argc, char** argv ) -> int {
+    tire::Time::init();
+
     tire::log::Logger::init( "client.log" );
 
     tire::log::info<false>( "Kuake client start..." );
@@ -44,6 +47,8 @@ auto main( int argc, char** argv ) -> int {
         tire::log::info( "Kuake client stopped." );
 
         tire::log::Logger::ptr()->flushAndStop();
+
+        tire::Time::ptr()->shutdown();
     };
 
     try {
