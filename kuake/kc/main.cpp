@@ -22,7 +22,8 @@ auto main( int argc, char** argv ) -> int {
     tire::EngControl::init();
 
     // Spawn the default ks server with no
-    // arguments, the net session below absorbs its startup latency.
+    // arguments, the net session below absorbs its
+    // startup latency.
     std::shared_ptr<tire::Process> serverProcess{};
     {
         const auto path = std::filesystem::read_symlink( "/proc/self/exe" ).parent_path() / "ks";

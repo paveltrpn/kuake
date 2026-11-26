@@ -9,5 +9,4 @@ export import : render;
 export import : session;
 export import : sessiondef;
 export import : testscene;
-export import : timer;
 export import : process;

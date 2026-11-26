@@ -10,11 +10,11 @@ module client : hostframe;
 import context;
 import log;
 import program;
+import time;
 import graph;
 import console;
 
 import : client;
-import : timer;
 import : render;
 
 namespace tire {
@@ -49,10 +49,7 @@ auto KuakeClient::hostFrame() -> void {
         return;
     }
 
-    // Update global timer
-    _timer.update();
-
-    _console->frameData( _timer.frameDuration<float>() );
+    _console->frameData( tire::Time::instance().frameTime() );
     _console->cameraPosData( _scene->camera()->eye() );
     _console->cameraAnglesData( _scene->camera()->azimuth(), _scene->camera()->elevation() );
     _console->eyeVectorData( _scene->camera()->look() );
@@ -78,7 +75,7 @@ auto KuakeClient::hostFrame() -> void {
 
         renderScope.begin();
 
-        _scene->walk( renderScope.buffer(), _timer.frameDuration<float>() );
+        _scene->walk( renderScope.buffer(), tire::Time::instance().frameTime() );
         _console->drawCmd( renderScope.buffer(), currentFrame );
 
         renderScope.end();

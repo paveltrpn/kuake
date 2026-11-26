@@ -25,13 +25,13 @@ import log;
 import pak;
 import program;
 import transport;
+import time;
 import console;
 
 import : keys;
 import : input;
 import : render;
 import : sessiondef;
-import : timer;
 
 namespace tire {
 
@@ -169,8 +169,6 @@ private:
 
     // Console.
     std::shared_ptr<tire::Console> _console{};
-
-    tire::Timer _timer{};
 
     std::optional<std::string> _id1Path{ std::nullopt };
     std::string kDefaultIdPath{};

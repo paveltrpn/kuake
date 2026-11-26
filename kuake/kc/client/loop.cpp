@@ -10,6 +10,7 @@ import engcontrol;
 import io;
 import log;
 import pak;
+import time;
 import transport;
 
 import : client;
@@ -51,6 +52,8 @@ auto KuakeClient::loop() -> void {
 
     preLoop();
 
+    auto oldTime = tire::Time::instance().sysDoubleTime();
+
     while ( _isRun ) {
         // glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN );
         // glfwGetWindowSize( _window, &width, &height );
@@ -60,6 +63,11 @@ auto KuakeClient::loop() -> void {
         pollEvents();
 
         tire::EngControl::execute();
+
+        const auto newTime = tire::Time::instance().sysDoubleTime();
+        const auto frameDt = newTime - oldTime;
+        oldTime = newTime;
+        tire::Time::instance().hostAdvanceTime( frameDt );
 
         hostFrame();
     }
