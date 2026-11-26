@@ -108,16 +108,52 @@ struct MPMCRingBuffer final {
         return batch;
     }
 
+    // Pops exactly one element if available.
+    auto tryPop() -> std::optional<T> {
+        if ( !_full.try_acquire() ) {
+            return std::nullopt;
+        }
+        auto item = std::optional<T>{ std::in_place };
+        {
+            const auto lock = std::unique_lock{ _mtx };
+            *item = std::move( _buffer[_head] );
+            _head = next( _head );
+        }
+        _empty.release();
+        return item;
+    }
+
+    // Blocks until an element appears or shutdown() is called.
+    // The semaphore has no "wait with stop", so we poll with a short timeout.
+    //
+    // May be incorrect or performance loss due to timeout. Change semaphore
+    // based to other implementation?
+    auto pop() -> std::optional<T> {
+        while ( !_full.try_acquire_for( std::chrono::milliseconds{ 1 } ) ) {
+            if ( _isStopped.load() ) {
+                return std::nullopt;
+            }
+        }
+        auto item = std::optional<T>{ std::in_place };
+        {
+            const auto lock = std::unique_lock{ _mtx };
+            *item = std::move( _buffer[_head] );
+            _head = next( _head );
+        }
+        _empty.release();
+        return item;
+    }
+
     // Signals the worker to stop. It wakes by timeout and drains the rest via tryPopBatch.
     auto shutdown() -> void {
         //
-        _isStopped.store( true, std::memory_order_release );
+        _isStopped.store( true );
     }
 
     [[nodiscard]]
     auto isStopped() const -> bool {
         //
-        return _isStopped.load( std::memory_order_acquire );
+        return _isStopped.load();
     }
 
 private:
@@ -157,26 +193,30 @@ struct SPSCRingBuffer final {
     // ============ Producer thread only ============
 
     auto push( T item ) -> void {
-        const auto tail = _tail.load( std::memory_order_relaxed );  // only producer writes _tail
-        auto head = _head.load( std::memory_order_acquire );        // see consumer's slot reads
+        // Only producer writes _tail.
+        const auto tail = _tail.load();
+        // See consumer's slot reads.
+        auto head = _head.load();
 
         if ( tail - head >= _capacity ) {
             // Full: drop oldest. The consumer may advance _head concurrently,
             // so this must be a CAS (bounded, rarely contended).
-            _head.compare_exchange_weak( head, head + 1, std::memory_order_acquire, std::memory_order_relaxed );
+            _head.compare_exchange_weak( head, head + 1 );
         }
 
         _buffer[tail % _capacity] = std::move( item );
-        _tail.store( tail + 1, std::memory_order_release );
-        _tail.notify_one();  // wake a parked consumer, if any
+        _tail.store( tail + 1 );
+
+        // Wake a parked consumer, if any.
+        _tail.notify_one();
     }
 
     // ============ Consumer thread only ============
 
     auto tryPopBatch( size_t maxBatchSize ) -> std::vector<T> {
         auto batch = std::vector<T>{};
-        const auto head = _head.load( std::memory_order_relaxed );
-        const auto tail = _tail.load( std::memory_order_acquire );
+        const auto head = _head.load();
+        const auto tail = _tail.load();
 
         const auto taken = std::min( tail - head, maxBatchSize );
         if ( taken == 0 ) return batch;
@@ -185,35 +225,76 @@ struct SPSCRingBuffer final {
         for ( size_t i = 0; i < taken; ++i ) {
             batch.push_back( std::move( _buffer[( head + i ) % _capacity] ) );
         }
-        _head.store( head + taken, std::memory_order_release );
+        _head.store( head + taken );
         return batch;
     }
 
     template <typename Rep, typename Period>
     auto popBatch( size_t maxBatchSize, std::chrono::duration<Rep, Period> timeout ) -> std::vector<T> {
         const auto deadline = std::chrono::steady_clock::now() + timeout;
-        auto head = _head.load( std::memory_order_relaxed );
-        auto tail = _tail.load( std::memory_order_acquire );
+        auto head = _head.load();
+        auto tail = _tail.load();
 
         while ( tail == head ) {
-            if ( std::chrono::steady_clock::now() >= deadline || _isStopped.load( std::memory_order_acquire ) ) {
-                return {};  // worker drains the rest via tryPopBatch
+            if ( std::chrono::steady_clock::now() >= deadline || _isStopped.load() ) {
+                // Worker drains the rest via tryPopBatch.
+                return {};
             }
-            _tail.wait( tail, std::memory_order_relaxed );  // parks in userspace
-            tail = _tail.load( std::memory_order_acquire );
+
+            // Parks in userspace.
+            _tail.wait( tail );
+
+            tail = _tail.load();
         }
 
-        return tryPopBatch( maxBatchSize );  // re-reads indices, grabs everything available
+        // Re-reads indices, grabs everything available.
+        return tryPopBatch( maxBatchSize );
+    }
+
+    // ============ Consumer thread only ============
+
+    // Pops exactly one element if available.
+    auto tryPop() -> std::optional<T> {
+        const auto head = _head.load();
+        const auto tail = _tail.load();
+
+        if ( tail == head ) {
+            return std::nullopt;
+        }
+
+        auto item = std::optional<T>{ std::in_place };
+        *item = std::move( _buffer[head % _capacity] );
+        _head.store( head + 1 );
+        return item;
+    }
+
+    // Parks in userspace until an element appears or shutdown() is called.
+    auto pop() -> std::optional<T> {
+        auto head = _head.load();
+        auto tail = _tail.load();
+
+        while ( tail == head ) {
+            if ( _isStopped.load() ) {
+                return std::nullopt;
+            }
+            _tail.wait( tail );
+            tail = _tail.load();
+        }
+
+        auto item = std::optional<T>{ std::in_place };
+        *item = std::move( _buffer[head % _capacity] );
+        _head.store( head + 1 );
+        return item;
     }
 
     auto shutdown() -> void {
-        _isStopped.store( true, std::memory_order_release );
+        _isStopped.store( true );
         _tail.notify_all();
     }
 
     [[nodiscard]]
     auto isStopped() const -> bool {
-        return _isStopped.load( std::memory_order_acquire );
+        return _isStopped.load();
     }
 
 private:
@@ -221,9 +302,9 @@ private:
     std::vector<T> _buffer;
 
     // Monotonic counters — never wrap, so `tail - head` is always exact.
-    alignas( std::hardware_destructive_interference_size ) std::atomic<size_t> _head{ 0 };
-    alignas( std::hardware_destructive_interference_size ) std::atomic<size_t> _tail{ 0 };
-    alignas( std::hardware_destructive_interference_size ) std::atomic<bool> _isStopped{ false };
+    std::atomic<size_t> _head{ 0 };
+    std::atomic<size_t> _tail{ 0 };
+    std::atomic<bool> _isStopped{ false };
 };
 
 }  // namespace tire::log
