@@ -155,6 +155,7 @@ constexpr auto elideLeft( std::string_view str, size_t after ) -> std::pair<std:
 
 template <typename... Ts>
 auto write( Level level, const SourceFormatOf<Ts...>& msg, Ts&&... args ) -> void {
+    // Obtain source info string.
     const auto [tail, truncated] = elideLeft( msg.location.file_name(), elideAfter );
     const auto dots = truncated ? std::string_view{ "..." } : std::string_view{};
 
@@ -162,15 +163,19 @@ auto write( Level level, const SourceFormatOf<Ts...>& msg, Ts&&... args ) -> voi
     constexpr auto colorSuffix = std::string_view{ "\033[0m" };
 
     const auto sourceInfoColored =
-        std::format( "{}[{}({})] {}{}", colorPrefix, dots, tail, msg.location.line(), colorSuffix );
+        std::format( "{}[{}{}({})]{}", colorPrefix, dots, tail, msg.location.line(), colorSuffix );
 
     const auto sourceInfoPlain = std::string_view{ sourceInfoColored }.substr(
         colorPrefix.size(), sourceInfoColored.size() - colorPrefix.size() - colorSuffix.size() );
 
+    // Format message string.
     const auto message = std::format( msg.format, std::forward<Ts>( args )... );
 
-    std::print( "{}{} {}\n", preambleColored( level ), sourceInfoColored, message );
+    // Print to terminal.
+    const auto toTerminal = std::format( "{}{} {}\n", preambleColored( level ), sourceInfoColored, message );
+    std::print( "{}", toTerminal );
 
+    // Print to file.
     const auto toFile = std::format( "{}{} {}\n", preambleClean( level ), sourceInfoPlain, message );
     Logger::instance().log( toLogLevel( level ), toFile );
 }
