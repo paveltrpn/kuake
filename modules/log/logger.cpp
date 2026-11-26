@@ -14,7 +14,7 @@ module;
 
 export module log : logger;
 
-import : queue;
+import common;
 
 namespace tire::log {
 
@@ -166,7 +166,7 @@ private:
     inline static bool _initSuccess{ false };
 
 private:
-    MPMCRingBuffer<LogMessage> _queue{ kQueueCapacity };
+    common::MPMCRingBuffer<LogMessage> _queue{ kQueueCapacity };
     std::jthread _worker;
     std::ofstream _file;
 };

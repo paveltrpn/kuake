@@ -6,9 +6,9 @@ module;
 #include <semaphore>
 #include <atomic>
 
-export module log : queue;
+export module common : queue;
 
-namespace tire::log {
+namespace tire::common {
 
 // ============================================================================
 // ============= MPMCRingBuffer ===============================================
@@ -307,4 +307,4 @@ private:
     std::atomic<bool> _isStopped{ false };
 };
 
-}  // namespace tire::log
+}  // namespace tire::common
