@@ -141,7 +141,8 @@ export struct Time final {
             return 0.0f;
         }
 
-        return static_cast<float>( static_cast<double>( ptr->_frameCountAccumulator ) / ptr->_frameDurationAccumulator );
+        return static_cast<float>( static_cast<double>( ptr->_frameCountAccumulator ) /
+                                   ptr->_frameDurationAccumulator );
     }
 
     [[nodiscard]]
@@ -221,9 +222,7 @@ export struct Time final {
     }
 
 private:
-    explicit Time() {
-        // Initialize consistent with other manager like classes.
-    }
+    Time() = default;
 
     ~Time() = default;
 

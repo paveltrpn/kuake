@@ -67,6 +67,7 @@ auto KuakeClient::loop() -> void {
         const auto newTime = tire::Time::instance().sysDoubleTime();
         const auto frameDt = newTime - oldTime;
         oldTime = newTime;
+
         tire::Time::instance().hostAdvanceTime( frameDt );
 
         hostFrame();
