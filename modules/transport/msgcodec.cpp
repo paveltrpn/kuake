@@ -4,6 +4,8 @@ module;
 #include <span>
 #include <cstdint>
 #include <expected>
+#include <string>
+#include <string_view>
 
 export module transport : msgcodec;
 
@@ -56,6 +58,41 @@ export auto readFloat( std::span<const std::byte> in, size_t offset ) -> std::ex
         return std::unexpected( raw.error() );
     }
     return std::bit_cast<float>( *raw );
+}
+
+export auto readUint8( std::span<const std::byte> in, size_t offset ) -> std::expected<uint8_t, ParseError> {
+    if ( ( offset + 1 ) > in.size() ) {
+        return std::unexpected( ParseError::InsufficientData );
+    }
+    return std::to_integer<uint8_t>( in[offset] );
+}
+
+export auto writeString( std::vector<std::byte>& out, std::string_view value ) -> void {
+    for ( const auto character : value ) {
+        out.push_back( static_cast<std::byte>( character ) );
+    }
+
+    out.push_back( static_cast<std::byte>( 0 ) );
+}
+
+export auto readString( std::span<const std::byte> in, size_t offset ) -> std::expected<std::string, ParseError> {
+    if ( offset > in.size() ) {
+        return std::unexpected( ParseError::InsufficientData );
+    }
+
+    auto message = std::string{};
+
+    for ( auto index = offset; index < in.size(); ++index ) {
+        const auto character = std::to_integer<char>( in[index] );
+
+        if ( character == '\0' ) {
+            return message;
+        }
+
+        message.push_back( character );
+    }
+
+    return std::unexpected( ParseError::MalformedPayload );
 }
 
 }  // namespace tire::msgcodec

@@ -6,3 +6,4 @@ export import : netquake;
 export import : protocol;
 export import : msgcodec;
 export import : keepalive;
+export import : handshake;

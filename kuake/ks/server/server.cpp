@@ -20,9 +20,6 @@ namespace tire {
 constexpr auto kServerHost = std::string_view{ "127.0.0.1" };
 constexpr auto kServerPort = uint16_t{ 45454 };
 
-constexpr auto kHandshakeFromKc = std::string_view{ "handshake_from_kc" };
-constexpr auto kHelloFromKs = std::string_view{ "hello_from_ks" };
-
 struct SessionCompletion {
     std::mutex _mutex{};
     std::condition_variable _condition{};

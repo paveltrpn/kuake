@@ -44,7 +44,7 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
             }
 
             case NetSessionState::SENDING_HANDSHAKE: {
-                const auto sendStatus = co_await bridge->send( toPayload( kHandshakeFromKc ) );
+                const auto sendStatus = co_await bridge->send( tire::handshakeRequestPayload() );
 
                 if ( sendStatus != 0 ) {
                     failureStatus = sendStatus;
@@ -65,10 +65,16 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
                     break;
                 }
 
-                const auto handshake = payloadToString( message._payload );
+                const auto handshake = tire::parseHandshakeReply( message._payload );
 
-                if ( handshake != kHelloFromKs ) {
-                    tire::log::warning( "kc: unexpected handshake reply \"{}\"", handshake );
+                if ( !handshake ) {
+                    tire::log::warning( "kc: unexpected handshake reply" );
+                    state = NetSessionState::FAILED;
+                    break;
+                }
+
+                if ( handshake->_type == HandshakeReply::REJECT ) {
+                    tire::log::warning( "kc: handshake rejected: {}", handshake->_reason );
                     state = NetSessionState::FAILED;
                     break;
                 }

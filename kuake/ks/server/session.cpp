@@ -5,10 +5,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
-#include <string>
-#include <string_view>
 #include <utility>
-#include <vector>
 
 #include <uv.h>
 
@@ -23,31 +20,9 @@ import : server;
 
 namespace tire {
 
-auto toPayload( std::string_view message ) -> std::vector<std::byte> {
-    auto payload = std::vector<std::byte>{};
-    payload.reserve( message.size() );
-
-    for ( const auto character : message ) {
-        payload.push_back( static_cast<std::byte>( character ) );
-    }
-
-    return payload;
-}
-
-auto payloadToString( const std::vector<std::byte>& payload ) -> std::string {
-    auto message = std::string{};
-    message.reserve( payload.size() );
-
-    for ( const auto byte : payload ) {
-        message.push_back( static_cast<char>( byte ) );
-    }
-
-    return message;
-}
-
-// Serves one connected client: validates the handshake, replies hello, then
-// answers every keepalive with its own keepalive carrying the send time until
-// the client leaves.
+// Serves one connected client: validates the handshake, replies accept or
+// reject, then answers every keepalive with its own keepalive carrying the
+// send time until the client leaves.
 auto KuakeServer::runClientSession() -> tire::Task<int> {
     auto state{ ClientSessionState::AWAITING_HANDSHAKE };
     auto keepaliveCount{ size_t{ 0 } };
@@ -68,15 +43,31 @@ auto KuakeServer::runClientSession() -> tire::Task<int> {
                     break;
                 }
 
-                const auto handshake = payloadToString( message._payload );
+                const auto handshake = tire::parseHandshakeRequest( message._payload );
 
-                if ( handshake != kHandshakeFromKc ) {
-                    tire::log::warning( "ks: unexpected handshake \"{}\"", handshake );
+                if ( !handshake ) {
+                    tire::log::warning( "ks: unexpected handshake" );
                     state = ClientSessionState::FAILED;
                     break;
                 }
 
-                const auto sendStatus = co_await _bridge->send( toPayload( kHelloFromKs ) );
+                if ( *handshake != kHandshakeProtocolVersion ) {
+                    const auto sendStatus =
+                        co_await _bridge->send( tire::handshakeRejectPayload( kHandshakeVersionMismatchReason ) );
+
+                    if ( sendStatus != 0 ) {
+                        tire::log::warning( "ks: handshake reply send failed: {}", uv_strerror( sendStatus ) );
+                        state = ClientSessionState::FAILED;
+                        break;
+                    }
+
+                    tire::log::warning( "ks: rejected client protocol version {}", *handshake );
+
+                    state = ClientSessionState::FAILED;
+                    break;
+                }
+
+                const auto sendStatus = co_await _bridge->send( tire::handshakeAcceptPayload() );
 
                 if ( sendStatus != 0 ) {
                     tire::log::warning( "ks: handshake reply send failed: {}", uv_strerror( sendStatus ) );
