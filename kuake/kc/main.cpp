@@ -12,7 +12,7 @@ import io;
 auto main( int argc, char** argv ) -> int {
     tire::log::Logger::init( "client.log" );
 
-    tire::log::info( "Kuake client start..." );
+    tire::log::info<false>( "Kuake client start..." );
 
     tire::Scheduler::init();
 

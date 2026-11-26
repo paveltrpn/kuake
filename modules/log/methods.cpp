@@ -46,30 +46,6 @@ namespace tire::log {
  * inverse off      27
  **/
 
-constexpr size_t elideAfter{ 18 };
-
-export auto elideRight( std::string_view str, size_t after ) -> std::string {
-    const auto length{ str.size() };
-
-    if ( length > after ) {
-        return std::format( "{}...", str.substr( 0, length - after ) );
-    } else {
-        return std::string{ str };
-    }
-}
-
-export auto elideLeft( std::string_view str, size_t after ) -> std::string {
-    const auto length{ str.size() };
-
-    if ( length > after ) {
-        return std::format( "...{}", str.substr( length - after ) );
-    } else {
-        return std::string{ str };
-    }
-}
-
-namespace detail {
-
 // Barry Revzin on Stackoverflow proposed solution.
 template <typename... Ts>
 struct SourceFormat {
@@ -161,59 +137,83 @@ constexpr auto toLogLevel( Level level ) -> LogLevel {
     std::unreachable();
 }
 
+constexpr size_t elideAfter{ 18 };
+
+constexpr auto elideRight( std::string_view str, size_t after ) -> std::pair<std::string_view, bool> {
+    if ( str.size() > after ) {
+        return { str.substr( 0, str.size() - after ), true };
+    }
+    return { str, false };
+}
+
+constexpr auto elideLeft( std::string_view str, size_t after ) -> std::pair<std::string_view, bool> {
+    if ( str.size() > after ) {
+        return { str.substr( str.size() - after ), true };
+    }
+    return { str, false };
+}
+
 template <typename... Ts>
 auto write( Level level, const SourceFormatOf<Ts...>& msg, Ts&&... args ) -> void {
-    const auto elided = elideLeft( msg.location.file_name(), elideAfter );
-    const auto sourceInfo = std::format( "\033[3;90m[{}({})] \033[0m", elided, msg.location.line() );
+    const auto [tail, truncated] = elideLeft( msg.location.file_name(), elideAfter );
+    const auto dots = truncated ? std::string_view{ "..." } : std::string_view{};
+
+    constexpr auto colorPrefix = std::string_view{ "\033[3;90m" };
+    constexpr auto colorSuffix = std::string_view{ "\033[0m" };
+
+    const auto sourceInfoColored =
+        std::format( "{}[{}({})] {}{}", colorPrefix, dots, tail, msg.location.line(), colorSuffix );
+
+    const auto sourceInfoPlain = std::string_view{ sourceInfoColored }.substr(
+        colorPrefix.size(), sourceInfoColored.size() - colorPrefix.size() - colorSuffix.size() );
+
     const auto message = std::format( msg.format, std::forward<Ts>( args )... );
 
-    std::print( "{}{} {}\n", preambleColored( level ), sourceInfo, message );
+    std::print( "{}{} {}\n", preambleColored( level ), sourceInfoColored, message );
 
-    const auto toFile = std::format( "{}{} {}\n", preambleClean( level ), sourceInfo, message );
+    const auto toFile = std::format( "{}{} {}\n", preambleClean( level ), sourceInfoPlain, message );
     Logger::instance().log( toLogLevel( level ), toFile );
 }
 
-}  // namespace detail
-
 export template <bool enable = true, typename... Ts>
-auto info( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
+auto info( SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
     if constexpr ( enable ) {
-        detail::write( detail::Level::INFO, msg, std::forward<Ts>( args )... );
+        write( Level::INFO, msg, std::forward<Ts>( args )... );
     }
 }
 
 export template <bool enable = true, typename... Ts>
-auto notice( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
+auto notice( SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
     if constexpr ( enable ) {
-        detail::write( detail::Level::NOTICE, msg, std::forward<Ts>( args )... );
+        write( Level::NOTICE, msg, std::forward<Ts>( args )... );
     }
 }
 
 export template <bool enable = true, typename... Ts>
-auto debug( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
+auto debug( SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
     if constexpr ( enable ) {
-        detail::write( detail::Level::DEBUG, msg, std::forward<Ts>( args )... );
+        write( Level::DEBUG, msg, std::forward<Ts>( args )... );
     }
 }
 
 export template <bool enable = true, typename... Ts>
-auto warning( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
+auto warning( SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
     if constexpr ( enable ) {
-        detail::write( detail::Level::WARNING, msg, std::forward<Ts>( args )... );
+        write( Level::WARNING, msg, std::forward<Ts>( args )... );
     }
 }
 
 export template <bool enable = true, typename... Ts>
-auto error( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
+auto error( SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
     if constexpr ( enable ) {
-        detail::write( detail::Level::ERROR, msg, std::forward<Ts>( args )... );
+        write( Level::ERROR, msg, std::forward<Ts>( args )... );
     }
 }
 
 export template <bool enable = true, typename... Ts>
-auto fatal( detail::SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
+auto fatal( SourceFormatOf<Ts...> msg, Ts&&... args ) -> void {
     if constexpr ( enable ) {
-        detail::write( detail::Level::FATAL, msg, std::forward<Ts>( args )... );
+        write( Level::FATAL, msg, std::forward<Ts>( args )... );
     }
 
     Logger::instance().flushAndStop();

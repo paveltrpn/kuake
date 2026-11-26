@@ -22,7 +22,13 @@ constexpr size_t kQueueCapacity{ 8192 };
 constexpr size_t kQueueBatchSize{ 256 };
 constexpr size_t kWaitForDataMsec{ 100 };
 
-export enum class LogLevel { DEBUG, INFO, WARN, ERROR };
+export enum class LogLevel {
+    //
+    DEBUG,
+    INFO,
+    WARN,
+    ERROR
+};
 
 export struct LogMessage {
     std::chrono::system_clock::time_point _timestamp;
