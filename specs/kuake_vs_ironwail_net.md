@@ -380,6 +380,194 @@ else {
 
 Если же атомарность «статус + данные» в одном вызове принципиальна (не хочется двух локов на кадр) — ближе к вашему стилю не `tuple`, а переиспользование `TcpBridgeMessage`: `_status == 0` → сообщение в `_payload`, `UV_EAGAIN` → пусто и живы, остальное — мертвы. Но два коротких лока на кадр — несущественная цена, а API с `optional` чище.
 
+### Новый слой: `NetSession` — чей это интерфейс
+
+> pump-корутина, очереди, `trySend`/`tryPop`/`status` — чьим интерфейсом это будет?
+
+Отдельным классом `NetSession` в модуле `transport`, поверх `TcpBridge` — не в
+`TcpBridge`, не в `io`, не в `kc`. Слои после переделки:
+
+```
+io::Scheduler / TcpConnection / TcpListener   — uv-цикл, awaitables, ноль знания о кадрах
+        ▲
+transport::TcpBridge                          — фрейминг, кодек, корутинный API, свой _sessionMutex
+        ▲
+transport::NetSession                         ← новый слой: pump, очереди, статус
+        ▲  синхронно, неблокирующе
+KuakeClient / KuakeServer                     — игровая плоскость
+```
+
+Аналогия с ironwail точная: это уровень `net_dgrm.c` / будущего `net_bridge.c` —
+драйвер, сидящий НАД голым транспортом, а не внутри него. Почему не иначе:
+
+- **не `TcpBridge`** — бридж это рамка + кодек + корутинный API над uv, им пользуется
+  и сервер (accept-путь), и тесты. Влить в него pump, очереди и handshake-логику —
+  значит склеить «транспорт» и «политику сессии»; серверный путь (много сессий на
+  одном listener) станет кривым: pump нужен на каждое соединение, бридж один;
+- **не `io`** — io не знает ни про кадры, ни про протокол и переиспользуется всеми
+  (fileio, filewatch);
+- **не `kc/client`** — серверу нужен тот же слой; клиентская стейт-машина из
+  `runSession` уезжает внутрь pump целиком.
+
+`NetSessionState` из `sessiondef` переезжает в transport как `NetSessionStatus` —
+им владеет сессия, а не клиент.
+
+Этот раздел заменяет deque+мьютекс-вариант из «Пример tryPop» / «Вариант с
+optional»: API-семантика та же, хранилище — SPSC-кольца, владелец — `NetSession`,
+а не `TcpBridge`.
+
+### Контракт NetSession
+
+```cpp
+export struct NetSession final {
+    // Игровая плоскость — синхронно, неблокирующе, из любого потока:
+    auto connect( std::string host, uint16_t port ) -> void;  // fire-and-forget, стартует pump
+    auto status() -> NetSessionStatus;  // CONNECTING / CONNECTED / FAILED / CLOSED
+    auto trySend( const std::vector<std::byte>& message ) -> int;
+    auto tryPop( std::vector<std::byte>& payload ) -> int;
+    auto close() -> void;
+
+private:
+    // uv-плоскость — единственная корутина слоя, живёт на uv-потоке:
+    auto pump() -> Task<void>;
+
+    common::SPSCRingBuffer<std::vector<std::byte>> _incoming{ kIncomingSlots };  // uv -> game
+    common::SPSCRingBuffer<std::vector<std::byte>> _outgoing{ kOutgoingSlots };  // game -> uv
+    std::atomic<NetSessionStatus> _status{};
+    std::atomic<int> _sessionError{};
+    TcpBridge _bridge{};
+    Task<void> _pump{};  // объявлен ДО _bridge: гаснет раньше его деструкции
+};
+```
+
+Return-коды `trySend`/`tryPop` — как в наброске `tryPop` выше: `0` — сообщение
+ушло/получено, `UV_EAGAIN` — очередь полна/пуста и сессия жива, `UV_ECANCELED` —
+закрываемся, `UV_ENOTCONN` — нет соединения, остальное — терминальная ошибка
+(`UV_EOF`, `UV_ECONNRESET`, `UV_EPROTO`, ...).
+
+Маппинг на ironwail — один в один:
+
+| ironwail | NetSession |
+|---|---|
+| `NET_GetMessage` → 0/1/2/-1 | `tryPop` → UV_EAGAIN/0/.../err |
+| `NET_SendMessage` → 0/1/-1 | `trySend` → UV_EAGAIN/0/err |
+| `NET_CanSendMessage` | `status() == CONNECTED` и очередь не полна |
+| `NET_Poll` | не нужен — uv-loop event-driven (единственное честное улучшение) |
+| CTL-handshake с resend-таймером | handshake внутри pump, наружу — `status()` |
+
+### pump: вся корутинность в одном месте
+
+Единственная корутина слоя, живёт на uv-потоке. Внутри — всё, что было
+`runSession`: connect с retry, handshake, keepalive-цикл, плюс две новые петли:
+
+- reader: вечный `co_await bridge->read()` → push в `_incoming`; кольцо полно →
+  читатель останавливается (см. backpressure ниже);
+- writer: спит до поста job / uv_async от `trySend`, дренирует `_outgoing` через
+  `co_await bridge->send(...)`.
+
+Стейт-машина не исчезает — она уезжает внутрь pump, где ей место. Наружу торчат
+только пять синхронных методов и статус.
+
+### Очереди вместо дек с мьютексом
+
+Обе передачи — SPSC по построению:
+
+| Очередь | Продюсер | Консьюмер |
+|---|---|---|
+| `_incoming` | pump на uv-потоке — один | игровой поток, раз в кадр — один |
+| `_outgoing` | `trySend` из игры — один | writer на uv-потоке — один |
+
+Берём `common::SPSCRingBuffer` — атомарные индексы, без мьютекса. MPMC не нужен и
+вреден: внутри это всё тот же мьютекс + два семафора, а его блокирующий `pop()`
+поллит с 1-мс таймаутом (комментарий в коде сам это признаёт). По спеке
+«один потребитель на фрейм» — MPCM оправдан только при нескольких консьюмерах,
+которых нет.
+
+Что это даёт: мьютекс уходит с покадрового пути; `tryPop` — два acquire-load,
+`trySend` — load + store. `_sessionMutex` в NetSession умирает целиком.
+
+#### Что очередь НЕ заменяет
+
+1. **Статус.** Очередь переносит только payload. `_status` / `_sessionError` —
+   отдельные атомики. Правило «сначала дренируем очередь, потом смотрим ошибку»
+   сохраняется; порядок публикации: pump — push, затем release-store статуса;
+   консьюмер — acquire-load статуса, затем pop. На seq_cst по умолчанию это
+   работает само. Окошко «последний кадр перед смертью соединения можно не
+   увидеть» — то же монотонное самокорректирующееся рассуждение, что и в
+   «Варианте с optional».
+2. **Пробуждение uv-стороны.** push будит только ждущего консьюмера
+   (`_tail.notify_one()`), а на uv-стороне никто не ждёт — uv-поток парковать
+   нельзя. Поэтому `trySend` после push постит job в `Scheduler` (или дёргает
+   uv_async). Очередь убирает мьютекс, а не нотификацию. Соответственно
+   `pop` / `popBatch` / `shutdown` из SPSCRingBuffer в этой схеме не используются
+   вовсе — оба конца живут на try-методах.
+3. **Кодек и коннекция.** Остаются собственностью pump (один поток) — потому
+   мьютекс и не нужен.
+
+### Мина в SPSCRingBuffer::push: tryPush вместо drop-oldest
+
+Эвикция drop-oldest в lock-free варианте гонится с консьюмером за один слот.
+Буфер полон: `tail - head == _capacity`, при этом
+`tail % _capacity == head % _capacity` — **один и тот же слот**. Консьюмер в
+`tryPopBatch` загрузил `head = H` и пошёл move-ить `_buffer[H % _capacity]`;
+продюсер в это время делает CAS `head H→H+1` (успешно — консьюмер ещё не сохранил
+новый head) и перезаписывает тот же слот. Два конкурентных move-assignment на
+одном `std::vector` — data race; вдобавок консьюмер может унести новое сообщение
+вместо старого. Комментарий «bounded, rarely contended» лечит не то: проблема не
+в частоте, а в самом окне.
+
+Лечение совпадает с семантикой, которая всё равно нужна: `tryPush(T) -> bool` —
+отказ при заполненности. Продюсер никогда не пишет в слот, которым может владеть
+консьюмер, — гонка исчезает. И это ровно контракт `trySend` для надёжных данных:
+EAGAIN вместо тихого дропа — reliable копится на игровом слое (как `cls.message`
+у ironwail), а не выбрасывается. Drop-oldest оставить на будущее для
+unreliable-класса: там он совпадает с квейковской семантикой «пришёл более
+новый — старый выкинули». Любопытно, что MPMC-версия от этой гонки не страдает —
+эвикция у неё под тем же мьютексом, что и pop.
+
+### Политика переполнения входящей очереди
+
+TCP-поток надёжный и один — тихо дропать декодированные кадры нельзя, это потеря
+reliable-данных. Варианты:
+
+- (а) щедрая ёмкость кольца + reject — достаточно для текущего keepalive/тестового
+  трафика;
+- (б) честный backpressure: pump перестаёт `co_await read()`, пока `_incoming`
+  полна; ядро забьёт TCP-буфер, пиер затормозится сам; на опустошение кольца
+  игровой поток постит job/uv_async, reader просыпается. Консьюмер впервые
+  получает легальную роль «будить продюсера» — симметрия с `trySend` полная.
+
+Закладывать (б) на стадию игрового протокола. Ёмкости: слоты кольца — пустые
+векторы, preallocation дешёвый; payload-аллокации происходят в момент push.
+Размер подбирается под worst case кадра (~64 КиБ) и частоту тиков — точные цифры
+при интеграции.
+
+### Жизненный цикл и деструкция
+
+- `connect()` — fire-and-forget: стартует pump, статус уходит в CONNECTING;
+  лоадскрин рисует «connecting...», ESC — `close()`.
+- `close()` — отменяет pump; reader получит `UV_ECANCELED`, pump доходит до
+  конца, статус → CLOSED / FAILED.
+- Порядок членов: `_pump` объявлен ДО `_bridge` — корутина гаснет раньше бриджа
+  и его scheduler-зависимостей; джойн в деструкторе. `SessionCompletion`
+  (mutex + condvar + join) умирает.
+- Игровой поток никогда не трогает корутины — только пять синхронных методов.
+
+### Переезд из текущего кода
+
+| Сейчас | Станет |
+|---|---|
+| `KuakeClient::runSession` (CONNECTING→...→RECEIVING_KEEPALIVE) | внутренности `pump()` |
+| `NetSessionState` в `kc/client/sessiondef` | `NetSessionStatus` в transport |
+| `SessionCompletion` | умирает: `close()` + статус-поллинг + джойн в деструкторе |
+| `bridge->send/read/delay` из клиентской корутины | `co_await` внутри pump; keepalive-таймер — внутреннее дело uv-плоскости |
+| `handshake.cpp` / `keepalive.cpp` (строители payload) | остаются в transport, их зовёт pump |
+| `hostFrame`: только рендер | + раз в кадр: дренировать `tryPop` → парсинг → `trySend`; EAGAIN → сообщение остаётся в игровом буфере до следующего тика (паттерн `CL_SendCmd`) |
+
+Сервер потом получает ту же фигуру зеркально: listener + accept-корутина, на
+каждое соединение — своя `NetSession` (accept вместо connect), и серверная
+стейт-машина умирает так же.
+
 # Протокол Quake: что лежит в `data` у `NET_SendMessage`
 
 ## Часть 1. Структуры-источники и wire-формат
