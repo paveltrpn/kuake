@@ -10,6 +10,7 @@ module;
 export module client : session;
 
 import io;
+import time;
 import transport;
 import log;
 
@@ -97,13 +98,16 @@ auto KuakeClient::runNetSession( tire::TcpBridge* bridge, ClientSessionCompletio
             }
 
             case NetSessionState::SENDING_PING: {
-                const auto sendStatus = co_await bridge->send( toPayload( kPing ) );
+                const auto time = static_cast<float>( Time::sysDoubleTime() );
+                const auto sendStatus = co_await bridge->send( keepalivePayload( time ) );
 
                 if ( sendStatus != 0 ) {
                     failureStatus = sendStatus;
                     state = NetSessionState::TRANSPORT_FAILED;
                     break;
                 }
+
+                tire::log::info( "kc: ping sent, time = {:.3f} s", time );
 
                 state = NetSessionState::RECEIVING_PONG;
                 break;

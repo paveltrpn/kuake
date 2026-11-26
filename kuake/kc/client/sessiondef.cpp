@@ -22,7 +22,6 @@ constexpr auto kPingDelayMilliseconds = uint64_t{ 250 };
 
 constexpr auto kHandshakeFromKc = std::string_view{ "handshake_from_kc" };
 constexpr auto kHelloFromKs = std::string_view{ "hello_from_ks" };
-constexpr auto kPing = std::string_view{ "ping" };
 constexpr auto kPong = std::string_view{ "pong" };
 
 auto toPayload( std::string_view message ) -> std::vector<std::byte> {
@@ -32,6 +31,19 @@ auto toPayload( std::string_view message ) -> std::vector<std::byte> {
     for ( const auto character : message ) {
         payload.push_back( static_cast<std::byte>( character ) );
     }
+
+    return payload;
+}
+
+// Typed keepalive frame: one GameMsgType byte followed by the client's
+// sysDoubleTime() reading as a little-endian float (ironwail clc_move time
+// echo parity, so the server can get ping times).
+auto keepalivePayload( float time ) -> std::vector<std::byte> {
+    auto payload = std::vector<std::byte>{};
+    payload.reserve( 5 );
+
+    payload.push_back( static_cast<std::byte>( GameMsgType::KEEPALIVE ) );
+    GameMsgCodec::writeFloat( payload, time );
 
     return payload;
 }

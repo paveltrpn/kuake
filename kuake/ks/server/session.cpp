@@ -4,6 +4,7 @@ module;
 #include <coroutine>
 #include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -15,6 +16,7 @@ module;
 export module server : session;
 
 import io;
+import time;
 import transport;
 import log;
 
@@ -42,6 +44,23 @@ auto payloadToString( const std::vector<std::byte>& payload ) -> std::string {
     }
 
     return message;
+}
+
+// Parses a typed keepalive frame: one GameMsgType byte followed by a
+// little-endian float of the client's time reading; anything else is a
+// protocol error for the current session state.
+auto parseKeepalive( const std::vector<std::byte>& payload ) -> std::expected<float, ParseError> {
+    if ( payload.empty() ) {
+        return std::unexpected( ParseError::InsufficientData );
+    }
+
+    const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
+
+    if ( type != GameMsgType::KEEPALIVE ) {
+        return std::unexpected( ParseError::InvalidMessageType );
+    }
+
+    return GameMsgCodec::readFloat( payload, 1 );
 }
 
 // Serves one connected client: validates the handshake, replies hello, then
@@ -102,13 +121,17 @@ auto KuakeServer::runClientSession() -> tire::Task<int> {
                     break;
                 }
 
-                const auto payload = payloadToString( message._payload );
+                const auto keepalive = parseKeepalive( message._payload );
 
-                if ( payload != kPing ) {
-                    tire::log::warning( "ks: unexpected message \"{}\"", payload );
+                if ( !keepalive ) {
+                    tire::log::warning( "ks: unexpected ping message" );
                     state = ClientSessionState::FAILED;
                     break;
                 }
+
+                const auto age = Time::sysDoubleTime() - static_cast<double>( *keepalive );
+
+                tire::log::info( "ks: keepalive received, time = {:.3f} s, age = {:.3f} s", *keepalive, age );
 
                 state = ClientSessionState::DELAYING_PONG;
                 break;

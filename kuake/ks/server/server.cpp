@@ -23,7 +23,6 @@ constexpr auto kPingDelayMilliseconds = uint64_t{ 250 };
 
 constexpr auto kHandshakeFromKc = std::string_view{ "handshake_from_kc" };
 constexpr auto kHelloFromKs = std::string_view{ "hello_from_ks" };
-constexpr auto kPing = std::string_view{ "ping" };
 constexpr auto kPong = std::string_view{ "pong" };
 
 struct SessionCompletion {
