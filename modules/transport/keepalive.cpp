@@ -7,7 +7,7 @@ module;
 
 export module transport : keepalive;
 
-import : gamemsgcodec;
+import : msgcodec;
 
 namespace tire {
 
@@ -21,7 +21,7 @@ export auto keepalivePayload( float time ) -> std::vector<std::byte> {
     payload.reserve( 5 );
 
     payload.push_back( static_cast<std::byte>( GameMsgType::KEEPALIVE ) );
-    GameMsgCodec::writeFloat( payload, time );
+    msgcodec::writeFloat( payload, time );
 
     return payload;
 }
@@ -39,7 +39,7 @@ export auto parseKeepalive( std::span<const std::byte> payload ) -> std::expecte
         return std::unexpected( ParseError::InvalidMessageType );
     }
 
-    return GameMsgCodec::readFloat( payload, 1 );
+    return msgcodec::readFloat( payload, 1 );
 }
 
 }  // namespace tire

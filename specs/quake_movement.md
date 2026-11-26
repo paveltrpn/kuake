@@ -11,7 +11,7 @@ This is the exact data flow from keystroke to rendered frame, designed for autho
 2. **Client: Command Building** (Net Thread, pre-send)  
    `MoveInputState::collect()` → `tryPopBatch()` drain → In-order replay into latched key flags + accumulated, per-event clamped view angles → `UserCmdBuilder::build()` → Converts replayed intent into a deterministic `UserCmdSct` (absolute angles, scaled move values, monotonically increasing `_sequence`).
 3. **Client: Encode & Send** (Net Thread)  
-   `GameMsgCodec` serializes `UserCmdSct` into a little-endian binary payload → Wrapped in `GameMsgType::MOVE` frame → Sent via `libuv` TCP bridge.
+   `tire::msgcodec` free functions serialize `UserCmdSct` into a little-endian binary payload → Wrapped in `GameMsgType::MOVE` frame → Sent via `libuv` TCP bridge.
 4. **Server: Receive & Decode** (Net Thread)  
    `libuv` read callback → `decodeUserCmd()` parses the frame using `std::expected` for zero-cost, exception-free error handling.
 5. **Server: Compute Physics** (Net/Server Thread)  
@@ -207,7 +207,7 @@ export struct UserCmdBuilder final {
 
 *Upgraded to use C++23 `std::expected` and `std::span` for robust, zero-allocation parsing.*
 
-### `modules/transport/gamemsg.cpp`
+### `modules/transport/msgcodec.cpp`
 
 ```cpp
 module;
@@ -218,7 +218,7 @@ module;
 #include <span>
 #include <vector>
 
-export module transport : gamemsg;
+export module transport : msgcodec;
 
 import : protocol;
 
@@ -237,50 +237,56 @@ export enum class ParseError : uint8_t {
     MalformedPayload
 };
 
-export struct GameMsgCodec final {
-    GameMsgCodec() = delete;
+}  // namespace tire
 
-    static auto writeUint32( std::vector<std::byte>& out, uint32_t value ) -> void {
-        out.push_back( static_cast<std::byte>( value & 0xffU ) );
-        out.push_back( static_cast<std::byte>( ( value >> 8U ) & 0xffU ) );
-        out.push_back( static_cast<std::byte>( ( value >> 16U ) & 0xffU ) );
-        out.push_back( static_cast<std::byte>( ( value >> 24U ) & 0xffU ) );
-    }
+namespace tire::msgcodec {
 
-    static auto writeFloat( std::vector<std::byte>& out, float value ) -> void {
-        writeUint32( out, std::bit_cast<uint32_t>( value ) );
-    }
+export auto writeUint32( std::vector<std::byte>& out, uint32_t value ) -> void {
+    out.push_back( static_cast<std::byte>( value & 0xffU ) );
+    out.push_back( static_cast<std::byte>( ( value >> 8U ) & 0xffU ) );
+    out.push_back( static_cast<std::byte>( ( value >> 16U ) & 0xffU ) );
+    out.push_back( static_cast<std::byte>( ( value >> 24U ) & 0xffU ) );
+}
 
-    static auto readUint32( std::span<const std::byte> in, size_t offset ) -> std::expected<uint32_t, ParseError> {
-        if ( ( offset + 4 ) > in.size() ) {
-            return std::unexpected( ParseError::InsufficientData );
-        }
-        const auto value = static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset] ) ) |
-                           ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 1] ) ) << 8U ) |
-                           ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 2] ) ) << 16U ) |
-                           ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 3] ) ) << 24U );
-        return value;
-    }
+export auto writeFloat( std::vector<std::byte>& out, float value ) -> void {
+    writeUint32( out, std::bit_cast<uint32_t>( value ) );
+}
 
-    static auto readFloat( std::span<const std::byte> in, size_t offset ) -> std::expected<float, ParseError> {
-        const auto raw = readUint32( in, offset );
-        if ( !raw ) { return std::unexpected( raw.error() ); }
-        return std::bit_cast<float>( *raw );
+export auto readUint32( std::span<const std::byte> in, size_t offset ) -> std::expected<uint32_t, ParseError> {
+    if ( ( offset + 4 ) > in.size() ) {
+        return std::unexpected( ParseError::InsufficientData );
     }
-};
+    const auto value = static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset] ) ) |
+                       ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 1] ) ) << 8U ) |
+                       ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 2] ) ) << 16U ) |
+                       ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 3] ) ) << 24U );
+    return value;
+}
+
+export auto readFloat( std::span<const std::byte> in, size_t offset ) -> std::expected<float, ParseError> {
+    const auto raw = readUint32( in, offset );
+    if ( !raw ) {
+        return std::unexpected( raw.error() );
+    }
+    return std::bit_cast<float>( *raw );
+}
+
+}  // namespace tire::msgcodec
+
+namespace tire {
 
 export auto encodeUserCmd( const UserCmdSct& cmd, float clientTime ) -> std::vector<std::byte> {
     auto payload = std::vector<std::byte>{};
     payload.reserve( 32 );
 
-    GameMsgCodec::writeUint32( payload, cmd._sequence );
-    GameMsgCodec::writeFloat( payload, clientTime );
-    GameMsgCodec::writeFloat( payload, cmd._viewAngles[0] );
-    GameMsgCodec::writeFloat( payload, cmd._viewAngles[1] );
-    GameMsgCodec::writeFloat( payload, cmd._viewAngles[2] );
-    GameMsgCodec::writeFloat( payload, cmd._forwardMove );
-    GameMsgCodec::writeFloat( payload, cmd._sideMove );
-    GameMsgCodec::writeFloat( payload, cmd._upMove );
+    msgcodec::writeUint32( payload, cmd._sequence );
+    msgcodec::writeFloat( payload, clientTime );
+    msgcodec::writeFloat( payload, cmd._viewAngles[0] );
+    msgcodec::writeFloat( payload, cmd._viewAngles[1] );
+    msgcodec::writeFloat( payload, cmd._viewAngles[2] );
+    msgcodec::writeFloat( payload, cmd._forwardMove );
+    msgcodec::writeFloat( payload, cmd._sideMove );
+    msgcodec::writeFloat( payload, cmd._upMove );
 
     auto frame = std::vector<std::byte>{};
     frame.reserve( payload.size() + 1 );
@@ -300,20 +306,20 @@ export auto decodeUserCmd( std::span<const std::byte> frame ) -> std::expected<U
 
     auto cmd = UserCmdSct{};
 
-    const auto seq = GameMsgCodec::readUint32( payload, 0 );
+    const auto seq = msgcodec::readUint32( payload, 0 );
     if ( !seq ) { return std::unexpected( seq.error() ); }
     cmd._sequence = *seq;
 
-    const auto cTime = GameMsgCodec::readFloat( payload, 4 );
+    const auto cTime = msgcodec::readFloat( payload, 4 );
     if ( !cTime ) { return std::unexpected( cTime.error() ); }
     cmd._clientTime = *cTime;
 
-    const auto pitch = GameMsgCodec::readFloat( payload, 8 );
-    const auto yaw = GameMsgCodec::readFloat( payload, 12 );
-    const auto roll = GameMsgCodec::readFloat( payload, 16 );
-    const auto forward = GameMsgCodec::readFloat( payload, 20 );
-    const auto side = GameMsgCodec::readFloat( payload, 24 );
-    const auto up = GameMsgCodec::readFloat( payload, 28 );
+    const auto pitch = msgcodec::readFloat( payload, 8 );
+    const auto yaw = msgcodec::readFloat( payload, 12 );
+    const auto roll = msgcodec::readFloat( payload, 16 );
+    const auto forward = msgcodec::readFloat( payload, 20 );
+    const auto side = msgcodec::readFloat( payload, 24 );
+    const auto up = msgcodec::readFloat( payload, 28 );
 
     if ( !pitch || !yaw || !roll || !forward || !side || !up ) {
         return std::unexpected( ParseError::MalformedPayload );
