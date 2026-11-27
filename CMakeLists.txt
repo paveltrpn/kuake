@@ -169,6 +169,7 @@ kuake_module(console      BASE_DIR modules
 
 kuake_module(client       BASE_DIR kuake/kc
                           DEPS log
+                          common
                           time
                           engcontrol
                           graph
@@ -192,6 +193,7 @@ kuake_module(client       BASE_DIR kuake/kc
 
 kuake_module(server         BASE_DIR kuake/ks
                             DEPS log
+                            common
                             time
                             engcontrol
                             io

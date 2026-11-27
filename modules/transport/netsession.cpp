@@ -4,6 +4,7 @@ module;
 #include <coroutine>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
@@ -18,7 +19,6 @@ import common;
 import log;
 
 import : tcpbridge;
-import : msgcodec;
 
 namespace tire {
 
@@ -104,7 +104,7 @@ export struct NetSession final {
     // Queues a payload copy for the writer coroutine. Returns 0 when queued,
     // UV_EMSGSIZE over the frame codec limit, UV_ECANCELED when closing or
     // closed, the session error when FAILED, UV_ENOTCONN when not connected.
-    auto trySend( const std::vector<std::byte>& message ) -> int;
+    auto trySend( std::span<const std::byte> message ) -> int;
 
     // Drains one queued incoming payload, then reports the session status.
     // Returns 0 with a payload, UV_EAGAIN when alive and empty (also while
@@ -207,7 +207,7 @@ auto NetSession::status() -> NetSessionStatus {
     return _status.load();
 }
 
-auto NetSession::trySend( const std::vector<std::byte>& message ) -> int {
+auto NetSession::trySend( std::span<const std::byte> message ) -> int {
     if ( message.size() > TcpFrameCodec::_defaultMaximumPayload ) {
         return UV_EMSGSIZE;
     }
@@ -231,7 +231,7 @@ auto NetSession::trySend( const std::vector<std::byte>& message ) -> int {
     }
 
     // A full ring silently evicts the oldest payload, accepted by design.
-    _outgoing.push( message );
+    _outgoing.push( std::vector<std::byte>{ message.begin(), message.end() } );
 
     return 0;
 }

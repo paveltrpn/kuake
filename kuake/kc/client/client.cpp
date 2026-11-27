@@ -19,6 +19,7 @@ module;
 export module client : client;
 
 import engcontrol;
+import common;
 import context;
 import graph;
 import log;
@@ -211,6 +212,10 @@ private:
 
     // Guards the one-shot terminal session failure log.
     bool _failureLogged{ false };
+
+    // Persistent outgoing message buffer: reused for every send, no
+    // per-send payload allocation on the game plane.
+    common::SendBuffer _sendBuffer{};
 
     // Server connection owned by the transport session layer; its uv-thread
     // coroutines are joined by the destructor before the scheduler shuts

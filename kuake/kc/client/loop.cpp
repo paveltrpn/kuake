@@ -7,6 +7,7 @@ module;
 
 export module client : loop;
 
+import common;
 import engcontrol;
 import log;
 import pak;
@@ -100,17 +101,22 @@ auto KuakeClient::sendHandshake() -> void {
 
     // Build the CCREQ_CONNECT request: [HANDSHAKE][CONNECT]["QUAKE" + NUL]
     // [version].
-    auto payload = std::vector<std::byte>{};
-    payload.reserve( 1 + 1 + kHandshakeMagic.size() + 1 + 1 );
+    _sendBuffer.flush();
 
-    msgcodec::writeByte( payload, GameMsgType::HANDSHAKE );
-    msgcodec::writeByte( payload, static_cast<uint8_t>( HandshakeCode::CONNECT ) );
-    msgcodec::writeString( payload, kHandshakeMagic );
-    msgcodec::writeByte( payload, kHandshakeProtocolVersion );
+    _sendBuffer.writeByte( GameMsgType::HANDSHAKE );
+    _sendBuffer.writeByte( static_cast<uint8_t>( HandshakeCode::CONNECT ) );
+    _sendBuffer.writeString( kHandshakeMagic );
+    _sendBuffer.writeByte( kHandshakeProtocolVersion );
+
+    if ( !_sendBuffer.check() ) {
+        log::warning( "kc: handshake request does not fit the send buffer" );
+
+        return;
+    }
 
     // A non-zero send result stays silent, the send-once guard stays false
     // and the next frame retries.
-    const auto sendStatus = _session.trySend( payload );
+    const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
     if ( sendStatus == 0 ) {
         _handshakeSent = true;
@@ -132,13 +138,18 @@ auto KuakeClient::sendKeepAlive() -> void {
     const auto now = tire::Time::sysDoubleTime();
 
     if ( now - static_cast<double>( _lastKeepaliveSentTime ) >= kKeepaliveDelayMilliseconds / 1000.0 ) {
-        auto payload = std::vector<std::byte>{};
-        payload.reserve( 5 );
+        _sendBuffer.flush();
 
-        msgcodec::writeByte( payload, GameMsgType::KEEPALIVE );
-        msgcodec::writeFloat( payload, static_cast<float>( now ) );
+        _sendBuffer.writeByte( GameMsgType::KEEPALIVE );
+        _sendBuffer.writeFloat( static_cast<float>( now ) );
 
-        const auto sendStatus = _session.trySend( payload );
+        if ( !_sendBuffer.check() ) {
+            log::warning( "kc: keepalive does not fit the send buffer" );
+
+            return;
+        }
+
+        const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
         if ( sendStatus == 0 ) {
             _lastKeepaliveSentTime = static_cast<float>( now );
@@ -182,6 +193,10 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
         }
 
         case GameMsgType::MOVE: {
+            break;
+        }
+
+        default: {
             break;
         }
     }

@@ -12,6 +12,7 @@ module;
 export module server : server;
 
 import transport;
+import common;
 import log;
 import time;
 
@@ -171,14 +172,19 @@ private:
             // Build the CCREP_REJECT reply: [HANDSHAKE][REJECT][reason +
             // NUL]. A UV_ENOTCONN send is silent, there is no client
             // between accepts.
-            auto reject = std::vector<std::byte>{};
-            reject.reserve( 1 + 1 + kHandshakeVersionMismatchReason.size() + 1 );
+            _sendBuffer.flush();
 
-            msgcodec::writeByte( reject, GameMsgType::HANDSHAKE );
-            msgcodec::writeByte( reject, static_cast<uint8_t>( HandshakeCode::REJECT ) );
-            msgcodec::writeString( reject, kHandshakeVersionMismatchReason );
+            _sendBuffer.writeByte( GameMsgType::HANDSHAKE );
+            _sendBuffer.writeByte( static_cast<uint8_t>( HandshakeCode::REJECT ) );
+            _sendBuffer.writeString( kHandshakeVersionMismatchReason );
 
-            const auto sendStatus = _session.trySend( reject );
+            if ( !_sendBuffer.check() ) {
+                log::warning( "ks: handshake reject does not fit the send buffer" );
+
+                return;
+            }
+
+            const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
             if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
                 log::warning( "ks: handshake reject send failed: {}", uv_strerror( sendStatus ) );
@@ -192,13 +198,18 @@ private:
         }
 
         // Build the CCREP_ACCEPT reply: [HANDSHAKE][ACCEPT].
-        auto accept = std::vector<std::byte>{};
-        accept.reserve( 1 + 1 );
+        _sendBuffer.flush();
 
-        msgcodec::writeByte( accept, GameMsgType::HANDSHAKE );
-        msgcodec::writeByte( accept, static_cast<uint8_t>( HandshakeCode::ACCEPT ) );
+        _sendBuffer.writeByte( GameMsgType::HANDSHAKE );
+        _sendBuffer.writeByte( static_cast<uint8_t>( HandshakeCode::ACCEPT ) );
 
-        const auto sendStatus = _session.trySend( accept );
+        if ( !_sendBuffer.check() ) {
+            log::warning( "ks: handshake accept does not fit the send buffer" );
+
+            return;
+        }
+
+        const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
         if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
             log::warning( "ks: handshake accept send failed: {}", uv_strerror( sendStatus ) );
@@ -237,13 +248,17 @@ private:
                 // client between accepts.
                 const auto now = static_cast<float>( Time::sysDoubleTime() );
 
-                auto payload = std::vector<std::byte>{};
-                payload.reserve( 5 );
+                _sendBuffer.flush();
 
-                msgcodec::writeByte( payload, GameMsgType::KEEPALIVE );
-                msgcodec::writeFloat( payload, static_cast<float>( now ) );
+                _sendBuffer.writeByte( GameMsgType::KEEPALIVE );
+                _sendBuffer.writeFloat( static_cast<float>( now ) );
 
-                const auto sendStatus = _session.trySend( payload );
+                if ( !_sendBuffer.check() ) {
+                    log::warning( "ks: keepalive does not fit the send buffer" );
+                    break;
+                }
+
+                const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
                 if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
                     log::warning( "ks: keepalive send failed: {}", uv_strerror( sendStatus ) );
@@ -275,6 +290,10 @@ private:
     float _lastKeepaliveTime{};
 
     size_t _keepaliveCount{ 0 };
+
+    // Persistent outgoing message buffer: reused for every send, no
+    // per-send payload allocation on the game plane.
+    common::SendBuffer _sendBuffer{};
 
     tire::NetSession _session{};
 };
