@@ -90,7 +90,12 @@ export struct KuakeClient final
     auto loop() -> void;
 
 private:
-    // Input interface entry points, implemented in the inputhandling partition.
+    // Framework (i.e. SDL) input.
+    // void IN_SendKeyEvents {
+    //
+    //      Key_EventWithKeycode(); // keys.c
+    //
+    // }
     auto eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void override;
     auto mouseMotion( int dx, int dy ) -> void override;
 
