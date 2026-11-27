@@ -5,19 +5,11 @@ module;
 #include <cmath>
 #include <cstdint>
 
-export module transport : protocol;
+export module protocol : protocol;
 
 namespace tire {
 
 // Quake network protocol constants and wire structures.
-
-export enum GameMsgType : uint8_t {
-    //
-    MOVE = 1,
-    SNAPSHOT = 2,
-    KEEPALIVE = 3,
-    HANDSHAKE = 4,
-};
 
 /* Protocol version numbers negotiated during signon */
 export enum class ProtocolVersion : int32_t {

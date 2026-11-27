@@ -28,6 +28,7 @@ import program;
 import transport;
 import time;
 import console;
+import protocol;
 
 import : keys;
 import : input;

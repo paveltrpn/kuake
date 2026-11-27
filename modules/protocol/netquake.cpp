@@ -3,7 +3,7 @@ module;
 #include <cstdint>
 #include <vector>
 
-export module transport : netquake;
+export module protocol : netquake;
 
 namespace tire {
 

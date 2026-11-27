@@ -15,6 +15,7 @@ import transport;
 import common;
 import log;
 import time;
+import protocol;
 
 namespace tire {
 
