@@ -68,6 +68,8 @@ auto KuakeClient::loop() -> void {
         // failures and must not stall the keepalive traffic.
         pumpNetSession();
 
+        sendKeepAlive();
+
         hostFrame();
     }
 
@@ -80,14 +82,13 @@ auto KuakeClient::loop() -> void {
     windowShouldClose();
 }
 
-auto KuakeClient::pumpNetSession() -> void {
+auto KuakeClient::sendKeepAlive() -> void {
     // Send: pace keepalives against the fixed delay while connected. A
     // non-zero send result stays silent, the drain step reports the
     // terminal state.
     const auto now = tire::Time::sysDoubleTime();
 
-    if ( _session.status() == NetSessionStatus::CONNECTED &&
-         now - static_cast<double>( _lastKeepaliveSentTime ) >= kKeepaliveDelayMilliseconds / 1000.0 ) {
+    if ( now - static_cast<double>( _lastKeepaliveSentTime ) >= kKeepaliveDelayMilliseconds / 1000.0 ) {
         const auto sendStatus = _session.trySend( keepalivePayload( static_cast<float>( now ) ) );
 
         if ( sendStatus == 0 ) {
@@ -96,10 +97,16 @@ auto KuakeClient::pumpNetSession() -> void {
             log::info( "kc: keepalive sent, time = {:.3f} s", static_cast<float>( now ) );
         }
     }
+}
 
+auto KuakeClient::pumpNetSession() -> void {
     // Drain: pop every queued incoming frame. UV_EAGAIN (alive and empty)
     // and UV_ENOTCONN (never connected) are the normal ways out.
     while ( true ) {
+        if ( _session.status() != NetSessionStatus::CONNECTED ) {
+            break;
+        }
+
         const auto message = _session.tryPop();
 
         if ( message._status == UV_EAGAIN || message._status == UV_ENOTCONN ) {
@@ -117,21 +124,26 @@ auto KuakeClient::pumpNetSession() -> void {
             break;
         }
 
-        const auto keepalive = parseKeepalive( message._payload );
+        const auto checkKeepAlive = [this]( const auto& payload ) -> void {
+            const auto keepalive = parseKeepalive( payload );
 
-        if ( !keepalive ) {
-            log::warning( "kc: unexpected keepalive message" );
+            if ( !keepalive ) {
+                log::warning( "kc: unexpected keepalive message" );
 
-            continue;
-        }
+                return;
+            }
 
-        ++_keepaliveCount;
+            ++_keepaliveCount;
 
-        _lastKeepaliveTime = *keepalive;
+            _lastKeepaliveTime = *keepalive;
 
-        const auto age = tire::Time::sysDoubleTime() - static_cast<double>( *keepalive );
+            const auto age = tire::Time::sysDoubleTime() - static_cast<double>( *keepalive );
 
-        log::info( "kc: keepalive #{} received, time = {:.3f} s, age = {:.3f} s", _keepaliveCount, *keepalive, age );
+            log::info( "kc: keepalive #{} received, time = {:.3f} s, age = {:.3f} s", _keepaliveCount, *keepalive,
+                       age );
+        };
+
+        checkKeepAlive( message._payload );
     }
 }
 

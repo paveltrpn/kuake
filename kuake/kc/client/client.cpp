@@ -105,6 +105,8 @@ private:
     // keepalives.
     auto pumpNetSession() -> void;
 
+    auto sendKeepAlive() -> void;
+
     auto parseCmdLineArgs( int argc, char** argv ) -> void {
         for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
             const auto arg = std::string{ argv[i] };
