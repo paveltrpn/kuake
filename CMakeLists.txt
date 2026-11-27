@@ -145,6 +145,9 @@ kuake_module(level BASE_DIR modules)
 
 kuake_module(transport BASE_DIR modules
                        DEPS io
+                       common
+                       time
+                       log
                        uv
 )
 
