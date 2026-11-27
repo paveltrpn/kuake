@@ -4,6 +4,7 @@ module;
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <uv.h>
 
@@ -79,7 +80,13 @@ export struct KuakeServer final {
                 // client between accepts.
                 const auto now = static_cast<float>( Time::sysDoubleTime() );
 
-                const auto sendStatus = _session.trySend( keepalivePayload( now ) );
+                auto payload = std::vector<std::byte>{};
+                payload.reserve( 5 );
+
+                msgcodec::writeByte( payload, GameMsgType::KEEPALIVE );
+                msgcodec::writeFloat( payload, static_cast<float>( now ) );
+
+                const auto sendStatus = _session.trySend( payload );
 
                 if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
                     log::warning( "ks: keepalive send failed: {}", uv_strerror( sendStatus ) );

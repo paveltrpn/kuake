@@ -1,7 +1,7 @@
 module;
 
 #include <memory>
-
+#include <vector>
 #include <uv.h>
 
 export module client : loop;
@@ -89,7 +89,13 @@ auto KuakeClient::sendKeepAlive() -> void {
     const auto now = tire::Time::sysDoubleTime();
 
     if ( now - static_cast<double>( _lastKeepaliveSentTime ) >= kKeepaliveDelayMilliseconds / 1000.0 ) {
-        const auto sendStatus = _session.trySend( keepalivePayload( static_cast<float>( now ) ) );
+        auto payload = std::vector<std::byte>{};
+        payload.reserve( 5 );
+
+        msgcodec::writeByte( payload, GameMsgType::KEEPALIVE );
+        msgcodec::writeFloat( payload, static_cast<float>( now ) );
+
+        const auto sendStatus = _session.trySend( payload );
 
         if ( sendStatus == 0 ) {
             _lastKeepaliveSentTime = static_cast<float>( now );

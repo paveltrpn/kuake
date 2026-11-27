@@ -11,7 +11,7 @@ export module transport : msgcodec;
 
 namespace tire {
 
-export enum class GameMsgType : uint8_t {
+export enum GameMsgType : uint8_t {
     //
     MOVE = 1,
     SNAPSHOT = 2,
@@ -39,6 +39,10 @@ export auto writeUint32( std::vector<std::byte>& out, uint32_t value ) -> void {
 
 export auto writeFloat( std::vector<std::byte>& out, float value ) -> void {
     writeUint32( out, std::bit_cast<uint32_t>( value ) );
+}
+
+export auto writeByte( std::vector<std::byte>& out, uint8_t value ) -> void {
+    out.push_back( static_cast<std::byte>( value ) );
 }
 
 export auto readUint32( std::span<const std::byte> in, size_t offset ) -> std::expected<uint32_t, ParseError> {
