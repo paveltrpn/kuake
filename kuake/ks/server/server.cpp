@@ -277,6 +277,10 @@ private:
             case GameMsgType::MOVE: {
                 break;
             }
+
+            default: {
+                break;
+            }
         }
     }
 

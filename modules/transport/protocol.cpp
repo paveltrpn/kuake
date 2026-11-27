@@ -11,6 +11,14 @@ namespace tire {
 
 // Quake network protocol constants and wire structures.
 
+export enum GameMsgType : uint8_t {
+    //
+    MOVE = 1,
+    SNAPSHOT = 2,
+    KEEPALIVE = 3,
+    HANDSHAKE = 4,
+};
+
 /* Protocol version numbers negotiated during signon */
 export enum class ProtocolVersion : int32_t {
     NETQUAKE = 15,    // Standard quake protocol, johnfitz.

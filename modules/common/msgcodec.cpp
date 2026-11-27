@@ -11,14 +11,6 @@ export module common : msgcodec;
 
 namespace tire {
 
-export enum GameMsgType : uint8_t {
-    //
-    MOVE = 1,
-    SNAPSHOT = 2,
-    KEEPALIVE = 3,
-    HANDSHAKE = 4,
-};
-
 export enum class ParseError : uint8_t {
     //
     Success = 0,
