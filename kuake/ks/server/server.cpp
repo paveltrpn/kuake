@@ -22,6 +22,31 @@ constexpr auto kServerPort = uint16_t{ 45454 };
 
 constexpr auto kServerTickMilliseconds = uint64_t{ 16 };
 
+// Server side of the Ironwail-style control handshake, endpoint owned by
+// design: the client sends [HANDSHAKE][CONNECT]["QUAKE" + NUL][version], the
+// server answers with either [HANDSHAKE][ACCEPT] or [HANDSHAKE][REJECT]
+// [reason + NUL]. Duplicated version constants are intentional, a skew
+// between client and server is exactly what the negotiation catches.
+
+constexpr auto kHandshakeMagic = std::string_view{ "QUAKE" };
+
+constexpr auto kHandshakeProtocolVersion = uint8_t{ 3 };
+
+constexpr auto kHandshakeVersionMismatchReason = std::string_view{ "Incompatible version." };
+
+enum class HandshakeCode : uint8_t {
+    //
+    CONNECT = 0x01,
+    ACCEPT = 0x81,
+    REJECT = 0x82,
+};
+
+enum class ServerStateEnum {
+    //
+    ALONE,
+    HANDHAKE_DONE
+};
+
 // ============================================================================
 // ============== KuakeServer =================================================
 // ============================================================================
@@ -61,7 +86,7 @@ export struct KuakeServer final {
                     break;
                 }
 
-                respond( message._payload );
+                handleMessage( message._payload );
             }
 
             // A terminal tryPop status carries the session error; log it
@@ -78,6 +103,112 @@ export struct KuakeServer final {
     }
 
 private:
+    // Dispatches one drained message. Message driven, not status polled: a
+    // fresh handshake request is handled regardless of the state, because a
+    // status poll can miss a fast disconnect and re-accept swap between
+    // ticks.
+    auto handleMessage( std::span<std::byte> payload ) -> void {
+        if ( payload.empty() ) {
+            log::warning( "ks: empty message, dropped" );
+
+            return;
+        }
+
+        const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
+
+        if ( type == GameMsgType::HANDSHAKE ) {
+            handleHandshake( payload );
+
+            return;
+        }
+
+        if ( _networkState == ServerStateEnum::HANDHAKE_DONE ) {
+            respond( payload );
+
+            return;
+        }
+
+        log::warning( "ks: unexpected message before handshake, dropped" );
+    }
+
+    // Handles a handshake request regardless of the current state. A bad
+    // request is logged and dropped, a version mismatch additionally sends
+    // a reject, no session teardown either way.
+    auto handleHandshake( std::span<std::byte> payload ) -> void {
+        if ( payload.size() < 2 ) {
+            log::warning( "ks: short handshake request, dropped" );
+
+            return;
+        }
+
+        const auto code = static_cast<HandshakeCode>( std::to_integer<uint8_t>( payload[1] ) );
+
+        if ( code != HandshakeCode::CONNECT ) {
+            log::warning( "ks: unexpected handshake request code, dropped" );
+
+            return;
+        }
+
+        const auto magic = msgcodec::readString( payload, 2 );
+
+        if ( !magic || *magic != kHandshakeMagic ) {
+            log::warning( "ks: unexpected handshake magic, dropped" );
+
+            return;
+        }
+
+        const auto version = msgcodec::readUint8( payload, 2 + kHandshakeMagic.size() + 1 );
+
+        if ( !version ) {
+            log::warning( "ks: short handshake version, dropped" );
+
+            return;
+        }
+
+        log::info( "ks: handshake request received, version = {}", *version );
+
+        if ( *version != kHandshakeProtocolVersion ) {
+            // Build the CCREP_REJECT reply: [HANDSHAKE][REJECT][reason +
+            // NUL]. A UV_ENOTCONN send is silent, there is no client
+            // between accepts.
+            auto reject = std::vector<std::byte>{};
+            reject.reserve( 1 + 1 + kHandshakeVersionMismatchReason.size() + 1 );
+
+            msgcodec::writeByte( reject, GameMsgType::HANDSHAKE );
+            msgcodec::writeByte( reject, static_cast<uint8_t>( HandshakeCode::REJECT ) );
+            msgcodec::writeString( reject, kHandshakeVersionMismatchReason );
+
+            const auto sendStatus = _session.trySend( reject );
+
+            if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
+                log::warning( "ks: handshake reject send failed: {}", uv_strerror( sendStatus ) );
+            }
+
+            log::warning( "ks: rejected client protocol version {}", *version );
+
+            // Stay alone, the client exits itself; the EOF read then makes
+            // the pump accept the next client.
+            return;
+        }
+
+        // Build the CCREP_ACCEPT reply: [HANDSHAKE][ACCEPT].
+        auto accept = std::vector<std::byte>{};
+        accept.reserve( 1 + 1 );
+
+        msgcodec::writeByte( accept, GameMsgType::HANDSHAKE );
+        msgcodec::writeByte( accept, static_cast<uint8_t>( HandshakeCode::ACCEPT ) );
+
+        const auto sendStatus = _session.trySend( accept );
+
+        if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
+            log::warning( "ks: handshake accept send failed: {}", uv_strerror( sendStatus ) );
+        }
+
+        _networkState = ServerStateEnum::HANDHAKE_DONE;
+
+        log::info( "ks: handshake done" );
+    }
+
     auto respond( std::span<std::byte> payload ) -> void {
         // DEAR AGENT: Do not touch this.
         // if ( payload.empty() ) {
@@ -135,6 +266,10 @@ private:
     }
 
 private:
+    // Network state of the current connection: game traffic is answered
+    // only after the handshake is done.
+    ServerStateEnum _networkState{ ServerStateEnum::ALONE };
+
     // Time reading of the last keepalive received from the client (senttime
     // parity); written by the server loop thread.
     float _lastKeepaliveTime{};

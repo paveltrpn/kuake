@@ -69,6 +69,8 @@ auto KuakeClient::loop() -> void {
         // failures and must not stall the keepalive traffic.
         pumpNetSession();
 
+        sendHandshake();
+
         sendKeepAlive();
 
         hostFrame();
@@ -83,7 +85,47 @@ auto KuakeClient::loop() -> void {
     windowShouldClose();
 }
 
+auto KuakeClient::sendHandshake() -> void {
+    if ( _session.status() != NetSessionStatus::CONNECTED ) {
+        return;
+    }
+
+    if ( _networkState != KlientStateEnum::ALONE ) {
+        return;
+    }
+
+    if ( _handshakeSent ) {
+        return;
+    }
+
+    // Build the CCREQ_CONNECT request: [HANDSHAKE][CONNECT]["QUAKE" + NUL]
+    // [version].
+    auto payload = std::vector<std::byte>{};
+    payload.reserve( 1 + 1 + kHandshakeMagic.size() + 1 + 1 );
+
+    msgcodec::writeByte( payload, GameMsgType::HANDSHAKE );
+    msgcodec::writeByte( payload, static_cast<uint8_t>( HandshakeCode::CONNECT ) );
+    msgcodec::writeString( payload, kHandshakeMagic );
+    msgcodec::writeByte( payload, kHandshakeProtocolVersion );
+
+    // A non-zero send result stays silent, the send-once guard stays false
+    // and the next frame retries.
+    const auto sendStatus = _session.trySend( payload );
+
+    if ( sendStatus == 0 ) {
+        _handshakeSent = true;
+
+        log::info( "kc: handshake request sent, version = {}", kHandshakeProtocolVersion );
+    }
+}
+
 auto KuakeClient::sendKeepAlive() -> void {
+    // Game traffic starts only after the handshake is done; previously the
+    // connected transport status implied the handshake.
+    if ( _networkState != KlientStateEnum::HANDHAKE_DONE ) {
+        return;
+    }
+
     // Send: pace keepalives against the fixed delay while connected. A
     // non-zero send result stays silent, the drain step reports the
     // terminal state.
@@ -172,22 +214,60 @@ auto KuakeClient::pumpNetSession() -> void {
 
         switch ( _networkState ) {
             case KlientStateEnum::ALONE: {
-                // Do a handshake.
-                break;
+                const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( message._payload.front() ) );
+
+                if ( type != GameMsgType::HANDSHAKE ) {
+                    log::warning( "kc: unexpected message before handshake, dropped" );
+
+                    break;
+                }
+
+                const auto code = static_cast<HandshakeCode>( std::to_integer<uint8_t>( message._payload[1] ) );
+
+                switch ( code ) {
+                    case HandshakeCode::ACCEPT: {
+                        _networkState = KlientStateEnum::HANDHAKE_DONE;
+
+                        log::info( "kc: handshake accepted" );
+
+                        break;
+                    }
+
+                    case HandshakeCode::REJECT: {
+                        log::warning( "kc: handshake rejected" );
+                        const auto reason = msgcodec::readString( message._payload, 2 );
+
+                        if ( reason ) {
+                            log::warning( "reason: {}", *reason );
+                        }
+
+                        _networkState = KlientStateEnum::HANDHSAKE_REFUSED;
+
+                        _isRun = false;
+
+                        break;
+                    }
+
+                    default: {
+                        log::warning( "kc: unexpected handshake reply code, dropped" );
+                        _isRun = false;
+
+                        break;
+                    }
+                }
             }
 
             case KlientStateEnum::HANDHAKE_DONE: {
-                // Do updateState(message._payload).
+                updateState( message._payload );
+
                 break;
             }
 
-            case KlientStateEnum::HANDHAKE_REFUSED: {
-                // exit app by now.
+            case KlientStateEnum::HANDHSAKE_REFUSED: {
+                // The app is exiting by now.
                 break;
             }
         }
-
-        updateState( message._payload );
     }
 }
 

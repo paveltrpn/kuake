@@ -115,6 +115,11 @@ private:
     // Update client state according to latest server data.
     auto updateState( std::span<std::byte> payload ) -> void;
 
+    // Sends the connection handshake request once per session, only when
+    // the transport is connected and the client is still alone. TCP needs
+    // no resend, a failed queue attempt retries on the next frame.
+    auto sendHandshake() -> void;
+
     // Utility function that sends keep alive in some period.
     auto sendKeepAlive() -> void;
 
@@ -175,6 +180,10 @@ private:
     bool _isRun{ true };
 
     KlientStateEnum _networkState{ KlientStateEnum::ALONE };
+
+    // Send-once guard for the handshake request; a non-zero trySend keeps
+    // it false and the next frame retries.
+    bool _handshakeSent{ false };
 
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};

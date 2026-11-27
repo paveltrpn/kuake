@@ -6,4 +6,3 @@ export import : netsession;
 export import : netquake;
 export import : protocol;
 export import : msgcodec;
-export import : handshake;
