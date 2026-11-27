@@ -35,6 +35,12 @@ import : sessiondef;
 
 namespace tire {
 
+enum class KlientStateEnum {
+    ALONE,
+    HANDHAKE_DONE,
+    HANDHSAKE_REFUSED,
+};
+
 // ============================================================================
 // ============== KuakeClient =================================================
 // ============================================================================
@@ -167,6 +173,8 @@ private:
 
 private:
     bool _isRun{ true };
+
+    KlientStateEnum _networkState{ KlientStateEnum::ALONE };
 
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};

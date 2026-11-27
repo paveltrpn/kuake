@@ -170,6 +170,23 @@ auto KuakeClient::pumpNetSession() -> void {
             break;
         }
 
+        switch ( _networkState ) {
+            case KlientStateEnum::ALONE: {
+                // Do a handshake.
+                break;
+            }
+
+            case KlientStateEnum::HANDHAKE_DONE: {
+                // Do updateState(message._payload).
+                break;
+            }
+
+            case KlientStateEnum::HANDHAKE_REFUSED: {
+                // exit app by now.
+                break;
+            }
+        }
+
         updateState( message._payload );
     }
 }
