@@ -36,6 +36,16 @@ export enum class NetSessionStatus {
     CLOSED
 };
 
+enum class PumpState {
+    //
+    CONNECTING,
+    ACCEPTING,
+    SENDING_HANDSHAKE,
+    RECEIVING_HANDSHAKE,
+    READING,
+    COMPLETE
+};
+
 // ======================================================================================
 // ==================== NetSession ======================================================
 // ======================================================================================
@@ -289,8 +299,6 @@ auto NetSession::restartAccept() -> void {
 }
 
 auto NetSession::pumpClient() -> Task<void> {
-    enum class PumpState { CONNECTING, SENDING_HANDSHAKE, RECEIVING_HANDSHAKE, READING, COMPLETE };
-
     auto state{ PumpState::CONNECTING };
 
     while ( state != PumpState::COMPLETE ) {
@@ -370,6 +378,10 @@ auto NetSession::pumpClient() -> Task<void> {
             case PumpState::COMPLETE: {
                 break;
             }
+
+            default: {
+                break;
+            }
         }
     }
 
@@ -377,8 +389,6 @@ auto NetSession::pumpClient() -> Task<void> {
 }
 
 auto NetSession::pumpServer() -> Task<void> {
-    enum class PumpState { ACCEPTING, RECEIVING_HANDSHAKE, READING, COMPLETE };
-
     auto state{ PumpState::ACCEPTING };
     auto firstClient{ true };
 
@@ -488,6 +498,10 @@ auto NetSession::pumpServer() -> Task<void> {
             case PumpState::COMPLETE: {
                 break;
             }
+
+            default: {
+                break;
+            }
         }
     }
 
@@ -520,8 +534,7 @@ auto NetSession::writer() -> Task<void> {
 
         const auto currentStatus = _status.load();
 
-        if ( currentStatus == NetSessionStatus::FAILED ||
-             currentStatus == NetSessionStatus::CLOSED ) {
+        if ( currentStatus == NetSessionStatus::FAILED || currentStatus == NetSessionStatus::CLOSED ) {
             break;
         }
 
