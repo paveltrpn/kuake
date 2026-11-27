@@ -50,13 +50,17 @@ auto KuakeClient::loop() -> void {
 
     auto oldTime = tire::Time::instance().sysDoubleTime();
 
+    // Host_frame, actually.
     while ( _isRun ) {
         // glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN );
         // glfwGetWindowSize( _window, &width, &height );
         // glfwSetCursorPos( _window, static_cast<double>( width ) * 0.5, static_cast<double>( height ) * 0.5 );
         // glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_NORMAL );
 
+        // Collect key events from callbacks.
         pollEvents();
+
+        sendKeyEvents();
 
         tire::EngControl::execute();
 
@@ -66,15 +70,13 @@ auto KuakeClient::loop() -> void {
 
         tire::Time::instance().hostAdvanceTime( frameDt );
 
-        // Not inside hostFrame(): it early-returns on swapchain and acquire
-        // failures and must not stall the keepalive traffic.
-        pumpNetSession();
+        readFromServer();
 
         sendHandshake();
 
         sendKeepAlive();
 
-        hostFrame();
+        updateScreen();
     }
 
     postLoop();
@@ -108,12 +110,6 @@ auto KuakeClient::sendHandshake() -> void {
     _sendBuffer.writeString( kHandshakeMagic );
     _sendBuffer.writeByte( kHandshakeProtocolVersion );
 
-    if ( !_sendBuffer.check() ) {
-        log::warning( "kc: handshake request does not fit the send buffer" );
-
-        return;
-    }
-
     // A non-zero send result stays silent, the send-once guard stays false
     // and the next frame retries.
     const auto sendStatus = _session.trySend( _sendBuffer.data() );
@@ -143,12 +139,6 @@ auto KuakeClient::sendKeepAlive() -> void {
         // Build keepalive msg: [KEEPALIVE][NOW TIME]
         _sendBuffer.writeByte( sproto::GameMsgType::KEEPALIVE );
         _sendBuffer.writeFloat( static_cast<float>( now ) );
-
-        if ( !_sendBuffer.check() ) {
-            log::warning( "kc: keepalive does not fit the send buffer" );
-
-            return;
-        }
 
         const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
@@ -203,8 +193,8 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
     }
 }
 
-auto KuakeClient::pumpNetSession() -> void {
-    // Drain: pop every queued incoming frame. UV_EAGAIN (alive and empty)
+auto KuakeClient::readFromServer() -> void {
+    // Drain: pop every queued incoming message. UV_EAGAIN (alive and empty)
     // and UV_ENOTCONN (never connected) are the normal ways out.
     while ( true ) {
         if ( _session.status() != NetSessionStatus::CONNECTED ) {

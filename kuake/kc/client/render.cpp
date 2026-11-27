@@ -24,7 +24,7 @@ export struct Render {
     virtual ~Render() = default;
 
     virtual auto preLoop() -> void = 0;
-    virtual auto hostFrame() -> void = 0;
+    virtual auto updateScreen() -> void = 0;
     virtual auto postLoop() -> void = 0;
 
     virtual auto attachScene( std::shared_ptr<Scene> scene ) -> void = 0;

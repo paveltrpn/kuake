@@ -5,7 +5,7 @@ module;
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>
 
-module client : hostframe;
+module client : updatescreen;
 
 import context;
 import log;
@@ -34,7 +34,7 @@ auto KuakeClient::preLoop() -> void {
     tire::log::notice( "Render loop starts here..." );
 }
 
-auto KuakeClient::hostFrame() -> void {
+auto KuakeClient::updateScreen() -> void {
     auto& ctxHandle = tire::Context::instance();
 
     if ( ctxHandle.swapchainOutdated() ) {

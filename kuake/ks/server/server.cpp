@@ -21,27 +21,7 @@ namespace tire {
 
 constexpr auto kServerHost = std::string_view{ "127.0.0.1" };
 constexpr auto kServerPort = uint16_t{ 45454 };
-
 constexpr auto kServerTickMilliseconds = uint64_t{ 16 };
-
-// Server side of the Ironwail-style control handshake, endpoint owned by
-// design: the client sends [HANDSHAKE][CONNECT]["QUAKE" + NUL][version], the
-// server answers with either [HANDSHAKE][ACCEPT] or [HANDSHAKE][REJECT]
-// [reason + NUL]. Duplicated version constants are intentional, a skew
-// between client and server is exactly what the negotiation catches.
-
-constexpr auto kHandshakeMagic = std::string_view{ "QUAKE" };
-
-constexpr auto kHandshakeProtocolVersion = uint8_t{ 3 };
-
-constexpr auto kHandshakeVersionMismatchReason = std::string_view{ "Incompatible version." };
-
-enum class HandshakeCode : uint8_t {
-    //
-    CONNECT = 0x01,
-    ACCEPT = 0x81,
-    REJECT = 0x82,
-};
 
 enum class ServerStateEnum {
     //
@@ -138,6 +118,12 @@ private:
         log::warning( "ks: unexpected message before handshake, dropped" );
     }
 
+    // Server side of the Ironwail-style control handshake, endpoint owned by
+    // design: the client sends [HANDSHAKE][CONNECT]["QUAKE" + NUL][version], the
+    // server answers with either [HANDSHAKE][ACCEPT] or [HANDSHAKE][REJECT]
+    // [reason + NUL]. Duplicated version constants are intentional, a skew
+    // between client and server is exactly what the negotiation catches.
+    //
     // Handles a handshake request regardless of the current state. A bad
     // request is logged and dropped, a version mismatch additionally sends
     // a reject, no session teardown either way.
@@ -148,9 +134,9 @@ private:
             return;
         }
 
-        const auto code = static_cast<HandshakeCode>( std::to_integer<uint8_t>( payload[1] ) );
+        const auto code = static_cast<sproto::HandshakeCode>( std::to_integer<uint8_t>( payload[1] ) );
 
-        if ( code != HandshakeCode::CONNECT ) {
+        if ( code != sproto::HandshakeCode::CONNECT ) {
             log::warning( "ks: unexpected handshake request code, dropped" );
 
             return;
@@ -158,13 +144,13 @@ private:
 
         const auto magic = msgcodec::readString( payload, 2 );
 
-        if ( !magic || *magic != kHandshakeMagic ) {
+        if ( !magic || *magic != sproto::kHandshakeMagic ) {
             log::warning( "ks: unexpected handshake magic, dropped" );
 
             return;
         }
 
-        const auto version = msgcodec::readUint8( payload, 2 + kHandshakeMagic.size() + 1 );
+        const auto version = msgcodec::readUint8( payload, 2 + sproto::kHandshakeMagic.size() + 1 );
 
         if ( !version ) {
             log::warning( "ks: short handshake version, dropped" );
@@ -174,21 +160,15 @@ private:
 
         log::info( "ks: handshake request received, version = {}", *version );
 
-        if ( *version != kHandshakeProtocolVersion ) {
+        if ( *version != sproto::kHandshakeProtocolVersion ) {
             // Build the CCREP_REJECT reply:
             // [HANDSHAKE][REJECT][reason + NUL]. A UV_ENOTCONN send
             // is silent, there is no client between accepts.
             _sendBuffer.flush();
 
             _sendBuffer.writeByte( sproto::GameMsgType::HANDSHAKE );
-            _sendBuffer.writeByte( static_cast<uint8_t>( HandshakeCode::REJECT ) );
-            _sendBuffer.writeString( kHandshakeVersionMismatchReason );
-
-            if ( !_sendBuffer.check() ) {
-                log::warning( "ks: handshake reject does not fit the send buffer" );
-
-                return;
-            }
+            _sendBuffer.writeByte( static_cast<uint8_t>( sproto::HandshakeCode::REJECT ) );
+            _sendBuffer.writeString( sproto::kHandshakeVersionMismatchReason );
 
             const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
@@ -207,13 +187,7 @@ private:
         _sendBuffer.flush();
 
         _sendBuffer.writeByte( sproto::GameMsgType::HANDSHAKE );
-        _sendBuffer.writeByte( static_cast<uint8_t>( HandshakeCode::ACCEPT ) );
-
-        if ( !_sendBuffer.check() ) {
-            log::warning( "ks: handshake accept does not fit the send buffer" );
-
-            return;
-        }
+        _sendBuffer.writeByte( static_cast<uint8_t>( sproto::HandshakeCode::ACCEPT ) );
 
         const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
@@ -259,11 +233,6 @@ private:
                 _sendBuffer.writeByte( sproto::GameMsgType::KEEPALIVE );
                 _sendBuffer.writeFloat( static_cast<float>( now ) );
 
-                if ( !_sendBuffer.check() ) {
-                    log::warning( "ks: keepalive does not fit the send buffer" );
-                    break;
-                }
-
                 const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
                 if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
@@ -273,6 +242,7 @@ private:
 
                     log::info( "ks: keepalive #{} sent, time = {:.3f} s", _keepaliveCount, now );
                 }
+
                 break;
             }
 

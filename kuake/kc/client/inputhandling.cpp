@@ -62,4 +62,8 @@ auto KuakeClient::mouseMotion( int dx, int dy ) -> void {
     //
 }
 
+auto KuakeClient::sendKeyEvents() -> void {
+    //
+}
+
 }  // namespace tire

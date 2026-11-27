@@ -94,9 +94,11 @@ private:
     auto eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void override;
     auto mouseMotion( int dx, int dy ) -> void override;
 
+    auto sendKeyEvents() -> void;
+
     // Render interface entry points, implemented in the hostframe partition.
     auto preLoop() -> void override;
-    auto hostFrame() -> void override;
+    auto updateScreen() -> void override;
     auto postLoop() -> void override;
     auto attachScene( std::shared_ptr<tire::Scene> scene ) -> void override;
 
@@ -111,7 +113,7 @@ private:
     // Runs every frame alongside the render loop: sends keepalives on the
     // fixed delay while the session is connected and drains received
     // keepalives.
-    auto pumpNetSession() -> void;
+    auto readFromServer() -> void;
 
     // Update client state according to latest server data.
     auto updateState( std::span<std::byte> payload ) -> void;
