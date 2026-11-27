@@ -187,8 +187,6 @@ export struct TcpBridge final {
     // Send one framed message.
     auto send( std::vector<std::byte> message ) -> Task<int>;
 
-    auto delay( uint64_t timeoutMilliseconds ) -> Task<int>;
-
     // Reject new work and close resources after all session Tasks have completed.
     auto close() -> void;
 
@@ -200,12 +198,11 @@ private:
     TcpFrameCodec _codec{ _maximumPayload };
 
     // Protects session state shared by scheduler coroutines and external threads, including
-    // connection handles, delay policy, codec state, and queued messages.
+    // connection handles, codec state, and queued messages.
     std::mutex _sessionMutex{};
 
     std::shared_ptr<TcpListener> _listener{};
     std::shared_ptr<TcpConnection> _connection{};
-    bool _delayActive{ false };
 
     // Messages decoded ahead of the last co_awaited read.
     std::deque<std::vector<std::byte>> _pendingMessages{};
@@ -515,35 +512,6 @@ auto TcpBridge::send( std::vector<std::byte> message ) -> Task<int> {
     const auto writeResult = co_await _scheduler->write( connection, std::move( framed ) );
 
     co_return writeResult._status;
-}
-
-auto TcpBridge::delay( uint64_t timeoutMilliseconds ) -> Task<int> {
-    auto status = 0;
-
-    {
-        std::scoped_lock lock{ _sessionMutex };
-
-        if ( _closing ) {
-            status = UV_ECANCELED;
-        } else if ( _delayActive ) {
-            status = UV_EBUSY;
-        } else {
-            _delayActive = true;
-        }
-    }
-
-    if ( status != 0 ) {
-        co_return status;
-    }
-
-    status = co_await _scheduler->timeout( timeoutMilliseconds );
-
-    {
-        std::scoped_lock lock{ _sessionMutex };
-        _delayActive = false;
-    }
-
-    co_return status;
 }
 
 auto TcpBridge::close() -> void {

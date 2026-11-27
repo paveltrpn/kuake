@@ -1,13 +1,12 @@
 module;
 
-#include <condition_variable>
 #include <memory>
-#include <mutex>
+
+#include <uv.h>
 
 export module client : loop;
 
 import engcontrol;
-import io;
 import log;
 import pak;
 import time;
@@ -20,15 +19,10 @@ import : testscene;
 namespace tire {
 
 auto KuakeClient::loop() -> void {
-    // Server conection bridge.
-    //
-    // The network session runs on the bridge's own libuv thread, the
-    // render loop below is untouched by it.
-    auto bridge = tire::TcpBridge{};
-    auto sessionCompletion = SessionCompletion{};
-    auto session = runSession( &bridge, &sessionCompletion );
-    // TODO: maybe initial suspend never?
-    session.start();
+    // Server connection session: its coroutines run on the libuv thread,
+    // the render loop below only talks to them via the non-blocking
+    // session API.
+    _session.connect( std::string{ kServerHost }, kServerPort );
 
     // All pak work happens here, before the render loop: every *.pak
     // file from the id directory is loaded at startup and the mdl test
@@ -70,29 +64,75 @@ auto KuakeClient::loop() -> void {
 
         tire::Time::instance().hostAdvanceTime( frameDt );
 
+        // Not inside hostFrame(): it early-returns on swapchain and acquire
+        // failures and must not stall the keepalive traffic.
+        pumpNetSession();
+
         hostFrame();
     }
 
     postLoop();
 
-    bridge.close();
+    // Rejects new session work; the uv-thread coroutines are joined by the
+    // NetSession destructor when this object dies.
+    _session.close();
 
     windowShouldClose();
+}
 
-    std::unique_lock lock{ sessionCompletion._mutex };
-    sessionCompletion._condition.wait( lock, [&sessionCompletion]() -> bool {
-        //
-        return sessionCompletion._finished;
-    } );
-    lock.unlock();
+auto KuakeClient::pumpNetSession() -> void {
+    // Send: pace keepalives against the fixed delay while connected. A
+    // non-zero send result stays silent, the drain step reports the
+    // terminal state.
+    const auto now = tire::Time::sysDoubleTime();
 
-    if ( session.exception() ) {
-        tire::log::error( "kc: network session terminated by exception" );
+    if ( _session.status() == NetSessionStatus::CONNECTED &&
+         now - static_cast<double>( _lastKeepaliveSentTime ) >= kKeepaliveDelayMilliseconds / 1000.0 ) {
+        const auto sendStatus = _session.trySend( keepalivePayload( static_cast<float>( now ) ) );
+
+        if ( sendStatus == 0 ) {
+            _lastKeepaliveSentTime = static_cast<float>( now );
+
+            log::info( "kc: keepalive sent, time = {:.3f} s", static_cast<float>( now ) );
+        }
     }
 
-    // Join the event loop thread before the completed session frame is
-    // destroyed by ~Task: the coroutine now runs to completion on that thread.
-    // bridge.close();
+    // Drain: pop every queued incoming frame. UV_EAGAIN (alive and empty)
+    // and UV_ENOTCONN (never connected) are the normal ways out.
+    while ( true ) {
+        const auto message = _session.tryPop();
+
+        if ( message._status == UV_EAGAIN || message._status == UV_ENOTCONN ) {
+            break;
+        }
+
+        if ( message._status != 0 ) {
+            // Any other status carries the terminal session error, log it once.
+            if ( !_failureLogged ) {
+                _failureLogged = true;
+
+                log::warning( "kc: network session failed: {}", uv_strerror( message._status ) );
+            }
+
+            break;
+        }
+
+        const auto keepalive = parseKeepalive( message._payload );
+
+        if ( !keepalive ) {
+            log::warning( "kc: unexpected keepalive message" );
+
+            continue;
+        }
+
+        ++_keepaliveCount;
+
+        _lastKeepaliveTime = *keepalive;
+
+        const auto age = tire::Time::sysDoubleTime() - static_cast<double>( *keepalive );
+
+        log::info( "kc: keepalive #{} received, time = {:.3f} s, age = {:.3f} s", _keepaliveCount, *keepalive, age );
+    }
 }
 
 }  // namespace tire

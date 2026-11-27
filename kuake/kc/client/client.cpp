@@ -20,7 +20,6 @@ export module client : client;
 import engcontrol;
 import context;
 import graph;
-import io;
 import log;
 import pak;
 import program;
@@ -101,9 +100,10 @@ private:
     auto windowShouldClose() -> void;
     auto terminateWindow() -> void;
 
-    // Runs alongside the render loop: connects to the ks server with retry,
-    // handshakes, then sends keepalives every fixed delay and logs each received keepalive.
-    auto runSession( tire::TcpBridge* bridge, SessionCompletion* completion ) -> tire::Task<int>;
+    // Runs every frame alongside the render loop: sends keepalives on the
+    // fixed delay while the session is connected and drains received
+    // keepalives.
+    auto pumpNetSession() -> void;
 
     auto parseCmdLineArgs( int argc, char** argv ) -> void {
         for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
@@ -175,8 +175,23 @@ private:
     bool _listPakEntries{ false };
 
     // Time reading of the last keepalive received from the server (cl.mtime[0]
-    // parity); only the net session coroutine writes it on the uv thread.
+    // parity); only the game loop writes it.
     float _lastKeepaliveTime{};
+
+    // Time reading of the last keepalive sent to the server; the game loop
+    // paces the next send against it.
+    float _lastKeepaliveSentTime{};
+
+    // Total keepalives received from the server, for the log counter.
+    size_t _keepaliveCount{};
+
+    // Guards the one-shot terminal session failure log.
+    bool _failureLogged{ false };
+
+    // Server connection owned by the transport session layer; its uv-thread
+    // coroutines are joined by the destructor before the scheduler shuts
+    // down, since this object dies in main before Scheduler::shutdown().
+    tire::NetSession _session{};
 };
 
 }  // namespace tire

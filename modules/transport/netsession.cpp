@@ -41,10 +41,12 @@ export enum class NetSessionStatus {
 // ======================================================================================
 
 // Synchronous non-blocking session layer on top of TcpBridge for the game
-// plane. A uv-thread pump coroutine owns connect with retry, the handshake
-// and the eternal reader loop feeding an incoming ring; a writer coroutine
-// drains an outgoing ring. The game plane only ever touches connect, status,
-// trySend, tryPop and close from any thread.
+// plane. A uv-thread pump coroutine owns the transport side: the client role
+// connects with retry, handshakes and reads forever into an incoming ring,
+// the server role accepts clients one after another, handshakes each one and
+// reads until it leaves; a writer coroutine drains an outgoing ring. The
+// game plane only ever touches connect, listen, status, trySend, tryPop and
+// close from any thread.
 //
 // Reader and writer are two separate coroutines because one coroutine cannot
 // run two eternal loops: the reader blocks in read() while the game plane
@@ -76,10 +78,17 @@ export struct NetSession final {
     auto operator=( const NetSession& ) -> NetSession& = delete;
     auto operator=( NetSession&& ) -> NetSession& = delete;
 
-    // Fire-and-forget connect: the coroutine prologues run on the calling
-    // thread until the first suspension, the rest happens on the uv thread.
-    // A NetSession is single shot, a second connect is ignored.
+    // Fire-and-forget connect in the client role: the coroutine prologues
+    // run on the calling thread until the first suspension, the rest happens
+    // on the uv thread. A NetSession is single shot, a second connect is
+    // ignored.
     auto connect( std::string host, uint16_t port ) -> void;
+
+    // Fire-and-forget listen in the server role: the pump accepts clients
+    // one after another on the stored listener and serves each one with the
+    // same handshake and ring mechanics. A NetSession is single shot, a
+    // second listen is ignored.
+    auto listen( std::string host, uint16_t port ) -> void;
 
     // Current session status.
     auto status() -> NetSessionStatus;
@@ -100,12 +109,33 @@ export struct NetSession final {
     auto close() -> void;
 
 private:
-    // Connect, handshake and eternal reader loop, transplanted from the
-    // client session state machine.
+    // Which side of the connection this session drives.
+    enum class SessionRole {
+        //
+        CLIENT,
+        SERVER
+    };
+
+    // Client role: connect with retry, handshake and eternal reader. Server
+    // role: accept clients one after another, handshake each one and read
+    // until it leaves, then accept the next one.
     auto pump() -> Task<void>;
 
-    // Eternal writer loop: drains the outgoing ring into the bridge.
+    // Eternal writer loop: drains the outgoing ring into the bridge. A send
+    // failing with UV_ENOTCONN is not an error: there is no client between
+    // server-role accepts, and the game plane cannot enqueue while the
+    // status is not CONNECTED, so this is insurance for the enqueue-vs-
+    // disconnect race.
     auto writer() -> Task<void>;
+
+    // Server role only: flips the status back to CONNECTING first, so a
+    // game-plane trySend during the drain window is rejected with
+    // UV_ENOTCONN, then drains the outgoing ring of the departed client.
+    // Legal SPSC use: pump and writer both run on the uv thread, so this
+    // stays the single consumer. The incoming ring is not drained, its
+    // producer cannot pop it, and a stale keepalive of a dead client is
+    // harmless.
+    auto restartAccept() -> void;
 
     // CAS to CLOSED from CONNECTING or CONNECTED only, so a writer-side
     // FAILED and its error code are never downgraded by the close path.
@@ -135,6 +165,9 @@ private:
     TcpBridge _bridge{};
     std::string _host{};
     uint16_t _port{};
+
+    // Set by connect() or listen(), drives the role branches in pump().
+    SessionRole _role{ SessionRole::CLIENT };
 };
 
 auto NetSession::connect( std::string host, uint16_t port ) -> void {
@@ -142,6 +175,21 @@ auto NetSession::connect( std::string host, uint16_t port ) -> void {
         return;
     }
 
+    _role = SessionRole::CLIENT;
+    _host = std::move( host );
+    _port = port;
+    _status = NetSessionStatus::CONNECTING;
+
+    _pump = pump();
+    _writer = writer();
+}
+
+auto NetSession::listen( std::string host, uint16_t port ) -> void {
+    if ( !_pump.empty() ) {
+        return;
+    }
+
+    _role = SessionRole::SERVER;
     _host = std::move( host );
     _port = port;
     _status = NetSessionStatus::CONNECTING;
@@ -229,26 +277,61 @@ auto NetSession::failWith( int status ) -> void {
     _status = NetSessionStatus::FAILED;
 }
 
+auto NetSession::restartAccept() -> void {
+    // The status flip first: a game-plane trySend during the drain window
+    // then sees CONNECTING and is rejected with UV_ENOTCONN.
+    _status = NetSessionStatus::CONNECTING;
+
+    while ( true ) {
+        const auto message = _outgoing.tryPop();
+
+        if ( !message ) {
+            break;
+        }
+    }
+}
+
 auto NetSession::pump() -> Task<void> {
     enum class PumpState { CONNECTING, SENDING_HANDSHAKE, RECEIVING_HANDSHAKE, READING, COMPLETE };
 
     auto state{ PumpState::CONNECTING };
+    auto firstClient{ true };
 
     while ( state != PumpState::COMPLETE ) {
         switch ( state ) {
             case PumpState::CONNECTING: {
-                const auto connectStatus =
-                    co_await _bridge.connect( _host, _port, TcpBridgeRetryOptions{} );
+                auto transportStatus = 0;
 
-                if ( connectStatus == UV_ECANCELED ) {
+                if ( _role == SessionRole::CLIENT ) {
+                    transportStatus = co_await _bridge.connect( _host, _port, TcpBridgeRetryOptions{} );
+                } else {
+                    if ( firstClient ) {
+                        // TcpBridge listen already accepts the first client.
+                        firstClient = false;
+
+                        transportStatus = co_await _bridge.listen( _host, _port );
+
+                        if ( transportStatus == 0 ) {
+                            log::info( "netsession: listening on {}:{}", _host, _port );
+                        }
+                    } else {
+                        transportStatus = co_await _bridge.accept();
+                    }
+                }
+
+                if ( transportStatus == UV_ECANCELED ) {
                     tryClose();
                     state = PumpState::COMPLETE;
-                } else if ( connectStatus != 0 ) {
-                    failWith( connectStatus );
+                } else if ( transportStatus != 0 ) {
+                    failWith( transportStatus );
                     state = PumpState::COMPLETE;
                 } else {
-                    log::info( "netsession: connected to {}:{}", _host, _port );
-                    state = PumpState::SENDING_HANDSHAKE;
+                    if ( _role == SessionRole::CLIENT ) {
+                        log::info( "netsession: connected to {}:{}", _host, _port );
+                        state = PumpState::SENDING_HANDSHAKE;
+                    } else {
+                        state = PumpState::RECEIVING_HANDSHAKE;
+                    }
                 }
                 break;
             }
@@ -275,9 +358,20 @@ auto NetSession::pump() -> Task<void> {
                     tryClose();
                     state = PumpState::COMPLETE;
                 } else if ( message._status != 0 ) {
-                    failWith( message._status );
-                    state = PumpState::COMPLETE;
-                } else {
+                    if ( _role == SessionRole::CLIENT ) {
+                        failWith( message._status );
+                        state = PumpState::COMPLETE;
+                    } else {
+                        if ( message._status == UV_EOF ) {
+                            log::info( "netsession: client disconnected" );
+                        } else {
+                            log::warning( "netsession: client read failed: {}", uv_strerror( message._status ) );
+                        }
+
+                        restartAccept();
+                        state = PumpState::CONNECTING;
+                    }
+                } else if ( _role == SessionRole::CLIENT ) {
                     const auto reply = parseHandshakeReply( message._payload );
 
                     if ( !reply ) {
@@ -291,6 +385,41 @@ auto NetSession::pump() -> Task<void> {
                         log::info( "netsession: handshake accepted" );
                         _status = NetSessionStatus::CONNECTED;
                         state = PumpState::READING;
+                    }
+                } else {
+                    const auto request = parseHandshakeRequest( message._payload );
+
+                    if ( !request ) {
+                        log::warning( "netsession: unexpected handshake" );
+
+                        restartAccept();
+                        state = PumpState::CONNECTING;
+                    } else if ( *request != kHandshakeProtocolVersion ) {
+                        const auto sendStatus =
+                            co_await _bridge.send( handshakeRejectPayload( kHandshakeVersionMismatchReason ) );
+
+                        if ( sendStatus != 0 ) {
+                            log::warning( "netsession: handshake reply send failed: {}", uv_strerror( sendStatus ) );
+                        }
+
+                        log::warning( "netsession: rejected client protocol version {}", *request );
+
+                        restartAccept();
+                        state = PumpState::CONNECTING;
+                    } else {
+                        const auto sendStatus = co_await _bridge.send( handshakeAcceptPayload() );
+
+                        if ( sendStatus != 0 ) {
+                            log::warning( "netsession: handshake reply send failed: {}", uv_strerror( sendStatus ) );
+
+                            restartAccept();
+                            state = PumpState::CONNECTING;
+                        } else {
+                            log::info( "netsession: handshake done" );
+
+                            _status = NetSessionStatus::CONNECTED;
+                            state = PumpState::READING;
+                        }
                     }
                 }
                 break;
@@ -307,8 +436,19 @@ auto NetSession::pump() -> Task<void> {
                     }
 
                     if ( message._status != 0 ) {
-                        failWith( message._status );
-                        state = PumpState::COMPLETE;
+                        if ( _role == SessionRole::CLIENT ) {
+                            failWith( message._status );
+                            state = PumpState::COMPLETE;
+                        } else {
+                            if ( message._status == UV_EOF ) {
+                                log::info( "netsession: client disconnected" );
+                            } else {
+                                log::warning( "netsession: client read failed: {}", uv_strerror( message._status ) );
+                            }
+
+                            restartAccept();
+                            state = PumpState::CONNECTING;
+                        }
                         break;
                     }
 
@@ -362,7 +502,7 @@ auto NetSession::writer() -> Task<void> {
             sendStatus = co_await _bridge.send( std::move( *message ) );
         }
 
-        if ( sendStatus != 0 && sendStatus != UV_ECANCELED ) {
+        if ( sendStatus != 0 && sendStatus != UV_ECANCELED && sendStatus != UV_ENOTCONN ) {
             _sessionError = sendStatus;
             _status = NetSessionStatus::FAILED;
             _bridge.close();

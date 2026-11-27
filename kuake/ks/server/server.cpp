@@ -1,38 +1,24 @@
 module;
 
-#include <condition_variable>
-#include <coroutine>
-#include <memory>
-#include <mutex>
+#include <cstddef>
+#include <cstdint>
 #include <string>
+#include <string_view>
 
 #include <uv.h>
 
 export module server : server;
 
-import engcontrol;
 import transport;
 import log;
-import io;
+import time;
 
 namespace tire {
 
 constexpr auto kServerHost = std::string_view{ "127.0.0.1" };
 constexpr auto kServerPort = uint16_t{ 45454 };
 
-struct SessionCompletion {
-    std::mutex _mutex{};
-    std::condition_variable _condition{};
-    bool _finished{ false };
-};
-
-enum class ClientSessionState {
-    //
-    AWAITING_HANDSHAKE,
-    AWAITING_KEEPALIVE,
-    COMPLETE,
-    FAILED
-};
+constexpr auto kServerTickMilliseconds = uint64_t{ 16 };
 
 // ============================================================================
 // ============== KuakeServer =================================================
@@ -44,108 +30,85 @@ export struct KuakeServer final {
     auto operator=( const KuakeServer& other ) -> KuakeServer& = delete;
     auto operator=( KuakeServer&& other ) -> KuakeServer& = delete;
 
-    KuakeServer()
-        : _bridge{ std::make_unique<tire::TcpBridge>() } {
-            //
-        };
+    KuakeServer() = default;
 
     ~KuakeServer() = default;
 
+    // Serves keepalives until the process is killed: accepts one client
+    // after another on the session and answers every received keepalive
+    // with its own time reading. Returns 1 only on a terminal session
+    // failure, for example a listen failure.
     auto run() -> int {
-        _session = serveClients();
+        _session.listen( std::string{ kServerHost }, kServerPort );
 
-        // TODO: maybe initial suspend never?
-        _session.start();
+        auto keepaliveCount = size_t{ 0 };
+        auto sessionError = 0;
 
-        // TODO: working cycle of server.
-        // while ( 1 ) {
-        //     // Do server stuff
-        //     tire::EngControl::execute();
-        // }
+        while ( true ) {
+            // Drain every queued incoming frame; UV_EAGAIN (alive and
+            // empty) and UV_ENOTCONN (no client between accepts) are the
+            // normal ways out.
+            while ( true ) {
+                const auto message = _session.tryPop();
 
-        std::unique_lock lock{ _sessionCompletion._mutex };
-        _sessionCompletion._condition.wait( lock, [this]() -> bool {
-            //
-            return _sessionCompletion._finished;
-        } );
-
-        lock.unlock();
-
-        _bridge->close();
-
-        // Join the event loop thread before the completed session frame is
-        // destroyed by ~Task: the coroutine now runs to completion on that thread.
-        _bridge.reset();
-
-        if ( _session.exception() ) {
-            tire::log::error( "ks: session terminated by exception" );
-
-            return 1;
-        }
-
-        return _session.get();
-    }
-
-private:
-    auto runSession() -> tire::Task<int>;
-
-    // Serves clients one after another on a single listener and gives up only on
-    // listen or accept failure; per-client errors just move on to the next client.
-    auto serveClients() -> tire::Task<int> {
-        auto& bridge = *_bridge;
-        auto& completion = _sessionCompletion;
-
-        auto status = 0;
-
-        const auto listenStatus = co_await bridge.listen( std::string{ kServerHost }, kServerPort );
-
-        if ( listenStatus != 0 ) {
-            tire::log::error( "ks: listen on {}:{} failed: {}", kServerHost, kServerPort, uv_strerror( listenStatus ) );
-
-            status = 1;
-        } else {
-            tire::log::info( "ks: listening on {}:{}", kServerHost, kServerPort );
-
-            auto serving = true;
-
-            while ( serving ) {
-                const auto clientStatus = co_await runSession();
-
-                if ( clientStatus == 0 ) {
-                    tire::log::info( "ks: waiting for the next client..." );
-                } else {
-                    tire::log::warning( "ks: client session failed, waiting for the next client..." );
+                if ( message._status == UV_EAGAIN || message._status == UV_ENOTCONN ) {
+                    break;
                 }
 
-                const auto acceptStatus = co_await bridge.accept();
+                if ( message._status != 0 ) {
+                    sessionError = message._status;
+                    break;
+                }
 
-                if ( acceptStatus != 0 ) {
-                    tire::log::error( "ks: accept failed: {}", uv_strerror( acceptStatus ) );
+                const auto keepalive = parseKeepalive( message._payload );
 
-                    serving = false;
-                    status = 1;
+                if ( !keepalive ) {
+                    log::warning( "ks: unexpected keepalive message" );
+
+                    continue;
+                }
+
+                _lastKeepaliveTime = *keepalive;
+
+                const auto age = Time::sysDoubleTime() - static_cast<double>( *keepalive );
+
+                log::info( "ks: keepalive received, time = {:.3f} s, age = {:.3f} s", *keepalive, age );
+
+                // The reply carries the server's own time reading, not the
+                // received one. A UV_ENOTCONN send is silent, there is no
+                // client between accepts.
+                const auto now = static_cast<float>( Time::sysDoubleTime() );
+
+                const auto sendStatus = _session.trySend( keepalivePayload( now ) );
+
+                if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
+                    log::warning( "ks: keepalive send failed: {}", uv_strerror( sendStatus ) );
+                } else if ( sendStatus == 0 ) {
+                    ++keepaliveCount;
+
+                    log::info( "ks: keepalive #{} sent, time = {:.3f} s", keepaliveCount, now );
                 }
             }
+
+            // A terminal tryPop status carries the session error; log it
+            // once and give up, listen and accept failures are terminal.
+            if ( sessionError != 0 && _session.status() == NetSessionStatus::FAILED ) {
+                log::error( "ks: network session failed: {}", uv_strerror( sessionError ) );
+
+                return 1;
+            }
+
+            // The loop runs until the process is killed otherwise.
+            Time::sysSleep( static_cast<double>( kServerTickMilliseconds ) );
         }
-
-        {
-            const std::scoped_lock lock{ completion._mutex };
-            completion._finished = true;
-        }
-
-        completion._condition.notify_all();
-
-        co_return status;
     }
 
 private:
-    std::unique_ptr<tire::TcpBridge> _bridge{};
-    tire::Task<int> _session{};
-    SessionCompletion _sessionCompletion{};
-
     // Time reading of the last keepalive received from the client (senttime
-    // parity); only the client session coroutine writes it on the uv thread.
+    // parity); written by the server loop thread.
     float _lastKeepaliveTime{};
+
+    tire::NetSession _session{};
 };
 
 }  // namespace tire
