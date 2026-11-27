@@ -260,6 +260,7 @@ auto NetSession::tryPop() -> TcpBridgeMessage {
     }
 
     // CONNECTING or CONNECTED with an empty queue: alive, nothing to read.
+    // NOTE: strange logic to signal of empty incoming queue, change it!
     return TcpBridgeMessage{ UV_EAGAIN, {} };
 }
 

@@ -78,7 +78,12 @@ export struct KuakeServer final {
             while ( true ) {
                 auto message = _session.tryPop();
 
-                if ( message._status == UV_EAGAIN || message._status == UV_ENOTCONN ) {
+                // NOTE: Signal that queue is empty, strange and unclear, change it.
+                if ( message._status == UV_EAGAIN ) {
+                    break;
+                }
+
+                if ( message._status == UV_ENOTCONN ) {
                     break;
                 }
 
@@ -117,16 +122,18 @@ private:
 
         const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
 
-        if ( type == GameMsgType::HANDSHAKE ) {
-            handleHandshake( payload );
+        switch ( type ) {
+            case: GameMsgType::HANDSHAKE ) {
+                    handleHandshake( payload );
 
-            return;
-        }
+                    return;
+                }
 
-        if ( _networkState == ServerStateEnum::HANDHAKE_DONE ) {
-            respond( payload );
+                if ( _networkState == ServerStateEnum::HANDHAKE_DONE ) {
+                    respond( payload );
 
-            return;
+                    return;
+                }
         }
 
         log::warning( "ks: unexpected message before handshake, dropped" );

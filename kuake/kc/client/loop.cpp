@@ -213,7 +213,12 @@ auto KuakeClient::pumpNetSession() -> void {
 
         auto message = _session.tryPop();
 
-        if ( message._status == UV_EAGAIN || message._status == UV_ENOTCONN ) {
+        // NOTE: Signal that queue is empty, strange and unclear, change it.
+        if ( message._status == UV_EAGAIN ) {
+            break;
+        }
+
+        if ( message._status == UV_ENOTCONN ) {
             break;
         }
 
