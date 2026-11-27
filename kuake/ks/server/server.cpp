@@ -122,18 +122,16 @@ private:
 
         const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
 
-        switch ( type ) {
-            case: GameMsgType::HANDSHAKE ) {
-                    handleHandshake( payload );
+        if ( type == GameMsgType::HANDSHAKE ) {
+            handleHandshake( payload );
 
-                    return;
-                }
+            return;
+        }
 
-                if ( _networkState == ServerStateEnum::HANDHAKE_DONE ) {
-                    respond( payload );
+        if ( _networkState == ServerStateEnum::HANDHAKE_DONE ) {
+            respond( payload );
 
-                    return;
-                }
+            return;
         }
 
         log::warning( "ks: unexpected message before handshake, dropped" );
