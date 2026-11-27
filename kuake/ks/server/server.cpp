@@ -121,9 +121,9 @@ private:
             return;
         }
 
-        const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
+        const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
 
-        if ( type == GameMsgType::HANDSHAKE ) {
+        if ( type == sproto::GameMsgType::HANDSHAKE ) {
             handleHandshake( payload );
 
             return;
@@ -180,7 +180,7 @@ private:
             // is silent, there is no client between accepts.
             _sendBuffer.flush();
 
-            _sendBuffer.writeByte( GameMsgType::HANDSHAKE );
+            _sendBuffer.writeByte( sproto::GameMsgType::HANDSHAKE );
             _sendBuffer.writeByte( static_cast<uint8_t>( HandshakeCode::REJECT ) );
             _sendBuffer.writeString( kHandshakeVersionMismatchReason );
 
@@ -206,7 +206,7 @@ private:
         // Build the CCREP_ACCEPT reply: [HANDSHAKE][ACCEPT].
         _sendBuffer.flush();
 
-        _sendBuffer.writeByte( GameMsgType::HANDSHAKE );
+        _sendBuffer.writeByte( sproto::GameMsgType::HANDSHAKE );
         _sendBuffer.writeByte( static_cast<uint8_t>( HandshakeCode::ACCEPT ) );
 
         if ( !_sendBuffer.check() ) {
@@ -232,10 +232,10 @@ private:
         //     return std::unexpected( ParseError::InsufficientData );
         // }
 
-        const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
+        const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
 
         switch ( type ) {
-            case GameMsgType::KEEPALIVE: {
+            case sproto::GameMsgType::KEEPALIVE: {
                 const auto keepalive = msgcodec::readFloat( payload, 1 );
 
                 if ( !keepalive ) {
@@ -256,7 +256,7 @@ private:
 
                 _sendBuffer.flush();
 
-                _sendBuffer.writeByte( GameMsgType::KEEPALIVE );
+                _sendBuffer.writeByte( sproto::GameMsgType::KEEPALIVE );
                 _sendBuffer.writeFloat( static_cast<float>( now ) );
 
                 if ( !_sendBuffer.check() ) {
@@ -276,11 +276,11 @@ private:
                 break;
             }
 
-            case GameMsgType::SNAPSHOT: {
+            case sproto::GameMsgType::SNAPSHOT: {
                 break;
             }
 
-            case GameMsgType::MOVE: {
+            case sproto::GameMsgType::MOVE: {
                 break;
             }
 

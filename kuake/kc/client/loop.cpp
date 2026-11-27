@@ -103,7 +103,7 @@ auto KuakeClient::sendHandshake() -> void {
     // [version].
     _sendBuffer.flush();
 
-    _sendBuffer.writeByte( GameMsgType::HANDSHAKE );
+    _sendBuffer.writeByte( sproto::GameMsgType::HANDSHAKE );
     _sendBuffer.writeByte( static_cast<uint8_t>( HandshakeCode::CONNECT ) );
     _sendBuffer.writeString( kHandshakeMagic );
     _sendBuffer.writeByte( kHandshakeProtocolVersion );
@@ -141,7 +141,7 @@ auto KuakeClient::sendKeepAlive() -> void {
         _sendBuffer.flush();
 
         // Build keepalive msg: [KEEPALIVE][NOW TIME]
-        _sendBuffer.writeByte( GameMsgType::KEEPALIVE );
+        _sendBuffer.writeByte( sproto::GameMsgType::KEEPALIVE );
         _sendBuffer.writeFloat( static_cast<float>( now ) );
 
         if ( !_sendBuffer.check() ) {
@@ -166,10 +166,10 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
     //     return std::unexpected( ParseError::InsufficientData );
     // }
 
-    const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
+    const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
 
     switch ( type ) {
-        case GameMsgType::KEEPALIVE: {
+        case sproto::GameMsgType::KEEPALIVE: {
             const auto keepalive = msgcodec::readFloat( payload, 1 );
 
             if ( !keepalive ) {
@@ -189,11 +189,11 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
             break;
         }
 
-        case GameMsgType::SNAPSHOT: {
+        case sproto::GameMsgType::SNAPSHOT: {
             break;
         }
 
-        case GameMsgType::MOVE: {
+        case sproto::GameMsgType::MOVE: {
             break;
         }
 
@@ -235,9 +235,10 @@ auto KuakeClient::pumpNetSession() -> void {
 
         switch ( _networkState ) {
             case KlientStateEnum::ALONE: {
-                const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( message._payload.front() ) );
+                const auto type =
+                    static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( message._payload.front() ) );
 
-                if ( type != GameMsgType::HANDSHAKE ) {
+                if ( type != sproto::GameMsgType::HANDSHAKE ) {
                     log::warning( "kc: unexpected message before handshake, dropped" );
 
                     break;
