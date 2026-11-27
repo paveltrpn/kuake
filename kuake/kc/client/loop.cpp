@@ -257,8 +257,6 @@ auto KuakeClient::pumpNetSession() -> void {
                             log::warning( "reason: {}", *reason );
                         }
 
-                        _networkState = KlientStateEnum::HANDHSAKE_REFUSED;
-
                         _isRun = false;
 
                         break;
@@ -276,11 +274,6 @@ auto KuakeClient::pumpNetSession() -> void {
             case KlientStateEnum::HANDHAKE_DONE: {
                 updateState( message._payload );
 
-                break;
-            }
-
-            case KlientStateEnum::HANDHSAKE_REFUSED: {
-                // The app is exiting by now.
                 break;
             }
         }

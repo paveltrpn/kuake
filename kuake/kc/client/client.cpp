@@ -39,7 +39,6 @@ namespace tire {
 enum class KlientStateEnum {
     ALONE,
     HANDHAKE_DONE,
-    HANDHSAKE_REFUSED,
 };
 
 // ============================================================================
