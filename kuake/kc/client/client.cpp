@@ -8,6 +8,7 @@ module;
 #include <string>
 #include <string_view>
 #include <vector>
+#include <span>
 
 #include <GLFW/glfw3.h>
 
@@ -105,6 +106,10 @@ private:
     // keepalives.
     auto pumpNetSession() -> void;
 
+    // Update client state according to latest server data.
+    auto updateState( std::span<std::byte> payload ) -> void;
+
+    // Utility function that sends keep alive in some period.
     auto sendKeepAlive() -> void;
 
     auto parseCmdLineArgs( int argc, char** argv ) -> void {

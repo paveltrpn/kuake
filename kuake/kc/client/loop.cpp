@@ -3,6 +3,7 @@ module;
 #include <memory>
 #include <vector>
 #include <uv.h>
+#include <span>
 
 export module client : loop;
 
@@ -105,6 +106,50 @@ auto KuakeClient::sendKeepAlive() -> void {
     }
 }
 
+auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
+    // if ( payload.empty() ) {
+    //     return std::unexpected( ParseError::InsufficientData );
+    // }
+
+    const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
+
+    switch ( type ) {
+        case GameMsgType::KEEPALIVE: {
+            const auto keepalive = msgcodec::readFloat( payload, 1 );
+
+            if ( !keepalive ) {
+                log::warning( "ks: unexpected keepalive message" );
+                break;
+            }
+
+            if ( !keepalive ) {
+                log::warning( "kc: unexpected keepalive message" );
+
+                break;
+            }
+
+            ++_keepaliveCount;
+
+            _lastKeepaliveTime = *keepalive;
+
+            const auto age = tire::Time::sysDoubleTime() - static_cast<double>( *keepalive );
+
+            log::info( "kc: keepalive #{} received, time = {:.3f} s, age = {:.3f} s", _keepaliveCount, *keepalive,
+                       age );
+
+            break;
+        }
+
+        case GameMsgType::SNAPSHOT: {
+            break;
+        }
+
+        case GameMsgType::MOVE: {
+            break;
+        }
+    }
+}
+
 auto KuakeClient::pumpNetSession() -> void {
     // Drain: pop every queued incoming frame. UV_EAGAIN (alive and empty)
     // and UV_ENOTCONN (never connected) are the normal ways out.
@@ -113,7 +158,7 @@ auto KuakeClient::pumpNetSession() -> void {
             break;
         }
 
-        const auto message = _session.tryPop();
+        auto message = _session.tryPop();
 
         if ( message._status == UV_EAGAIN || message._status == UV_ENOTCONN ) {
             break;
@@ -130,26 +175,7 @@ auto KuakeClient::pumpNetSession() -> void {
             break;
         }
 
-        const auto checkKeepAlive = [this]( const auto& payload ) -> void {
-            const auto keepalive = parseKeepalive( payload );
-
-            if ( !keepalive ) {
-                log::warning( "kc: unexpected keepalive message" );
-
-                return;
-            }
-
-            ++_keepaliveCount;
-
-            _lastKeepaliveTime = *keepalive;
-
-            const auto age = tire::Time::sysDoubleTime() - static_cast<double>( *keepalive );
-
-            log::info( "kc: keepalive #{} received, time = {:.3f} s, age = {:.3f} s", _keepaliveCount, *keepalive,
-                       age );
-        };
-
-        checkKeepAlive( message._payload );
+        updateState( message._payload );
     }
 }
 

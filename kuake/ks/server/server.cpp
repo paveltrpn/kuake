@@ -5,6 +5,7 @@ module;
 #include <string>
 #include <string_view>
 #include <vector>
+#include <span>
 
 #include <uv.h>
 
@@ -42,7 +43,6 @@ export struct KuakeServer final {
     auto run() -> int {
         _session.listen( std::string{ kServerHost }, kServerPort );
 
-        auto keepaliveCount = size_t{ 0 };
         auto sessionError = 0;
 
         while ( true ) {
@@ -50,7 +50,7 @@ export struct KuakeServer final {
             // empty) and UV_ENOTCONN (no client between accepts) are the
             // normal ways out.
             while ( true ) {
-                const auto message = _session.tryPop();
+                auto message = _session.tryPop();
 
                 if ( message._status == UV_EAGAIN || message._status == UV_ENOTCONN ) {
                     break;
@@ -61,12 +61,37 @@ export struct KuakeServer final {
                     break;
                 }
 
-                const auto keepalive = parseKeepalive( message._payload );
+                respond( message._payload );
+            }
+
+            // A terminal tryPop status carries the session error; log it
+            // once and give up, listen and accept failures are terminal.
+            if ( sessionError != 0 && _session.status() == NetSessionStatus::FAILED ) {
+                log::error( "ks: network session failed: {}", uv_strerror( sessionError ) );
+
+                return 1;
+            }
+
+            // The loop runs until the process is killed otherwise.
+            Time::sysSleep( static_cast<double>( kServerTickMilliseconds ) );
+        }
+    }
+
+private:
+    auto respond( std::span<std::byte> payload ) -> void {
+        // if ( payload.empty() ) {
+        //     return std::unexpected( ParseError::InsufficientData );
+        // }
+
+        const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
+
+        switch ( type ) {
+            case GameMsgType::KEEPALIVE: {
+                const auto keepalive = msgcodec::readFloat( payload, 1 );
 
                 if ( !keepalive ) {
                     log::warning( "ks: unexpected keepalive message" );
-
-                    continue;
+                    break;
                 }
 
                 _lastKeepaliveTime = *keepalive;
@@ -91,22 +116,20 @@ export struct KuakeServer final {
                 if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
                     log::warning( "ks: keepalive send failed: {}", uv_strerror( sendStatus ) );
                 } else if ( sendStatus == 0 ) {
-                    ++keepaliveCount;
+                    ++_keepaliveCount;
 
-                    log::info( "ks: keepalive #{} sent, time = {:.3f} s", keepaliveCount, now );
+                    log::info( "ks: keepalive #{} sent, time = {:.3f} s", _keepaliveCount, now );
                 }
+                break;
             }
 
-            // A terminal tryPop status carries the session error; log it
-            // once and give up, listen and accept failures are terminal.
-            if ( sessionError != 0 && _session.status() == NetSessionStatus::FAILED ) {
-                log::error( "ks: network session failed: {}", uv_strerror( sessionError ) );
-
-                return 1;
+            case GameMsgType::SNAPSHOT: {
+                break;
             }
 
-            // The loop runs until the process is killed otherwise.
-            Time::sysSleep( static_cast<double>( kServerTickMilliseconds ) );
+            case GameMsgType::MOVE: {
+                break;
+            }
         }
     }
 
@@ -114,6 +137,8 @@ private:
     // Time reading of the last keepalive received from the client (senttime
     // parity); written by the server loop thread.
     float _lastKeepaliveTime{};
+
+    size_t _keepaliveCount{ 0 };
 
     tire::NetSession _session{};
 };
