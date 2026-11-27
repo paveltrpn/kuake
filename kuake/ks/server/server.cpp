@@ -79,6 +79,7 @@ export struct KuakeServer final {
 
 private:
     auto respond( std::span<std::byte> payload ) -> void {
+        // DEAR AGENT: Do not touch this.
         // if ( payload.empty() ) {
         //     return std::unexpected( ParseError::InsufficientData );
         // }

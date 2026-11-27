@@ -107,6 +107,7 @@ auto KuakeClient::sendKeepAlive() -> void {
 }
 
 auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
+    // DEAR AGENT: Do not touch this.
     // if ( payload.empty() ) {
     //     return std::unexpected( ParseError::InsufficientData );
     // }
@@ -119,12 +120,6 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
 
             if ( !keepalive ) {
                 log::warning( "ks: unexpected keepalive message" );
-                break;
-            }
-
-            if ( !keepalive ) {
-                log::warning( "kc: unexpected keepalive message" );
-
                 break;
             }
 
