@@ -15,19 +15,15 @@ export module transport : netsession;
 
 import io;
 import common;
-import time;
 import log;
 
 import : tcpbridge;
 import : msgcodec;
 import : handshake;
-import : keepalive;
 
 namespace tire {
 
 constexpr auto kQueueCapacity = size_t{ 8192 };
-
-constexpr auto kKeepaliveDelayMilliseconds = uint64_t{ 250 };
 
 constexpr auto kWriterPollMilliseconds = uint64_t{ 2 };
 
@@ -47,14 +43,13 @@ export enum class NetSessionStatus {
 // Synchronous non-blocking session layer on top of TcpBridge for the game
 // plane. A uv-thread pump coroutine owns connect with retry, the handshake
 // and the eternal reader loop feeding an incoming ring; a writer coroutine
-// drains an outgoing ring and keeps the connection alive. The game plane
-// only ever touches connect, status, trySend, tryPop and close from any
-// thread.
+// drains an outgoing ring. The game plane only ever touches connect, status,
+// trySend, tryPop and close from any thread.
 //
 // Reader and writer are two separate coroutines because one coroutine cannot
-// run two eternal loops: the reader blocks in read() while the writer must
-// still fire keepalives, so the writer polls a 2 ms scheduler timeout instead
-// of a job or uv_async wakeup primitive.
+// run two eternal loops: the reader blocks in read() while the game plane
+// needs non-blocking trySend and tryPop, so the writer polls a 2 ms scheduler
+// timeout instead of a job or uv_async wakeup primitive.
 
 export struct NetSession final {
     NetSession()
@@ -109,7 +104,7 @@ private:
     // client session state machine.
     auto pump() -> Task<void>;
 
-    // Eternal writer loop: drains the outgoing ring and fires keepalives.
+    // Eternal writer loop: drains the outgoing ring into the bridge.
     auto writer() -> Task<void>;
 
     // CAS to CLOSED from CONNECTING or CONNECTED only, so a writer-side
@@ -140,7 +135,6 @@ private:
     TcpBridge _bridge{};
     std::string _host{};
     uint16_t _port{};
-    double _lastKeepaliveTime{};  // Writer coroutine only.
 };
 
 auto NetSession::connect( std::string host, uint16_t port ) -> void {
@@ -318,24 +312,6 @@ auto NetSession::pump() -> Task<void> {
                         break;
                     }
 
-                    if ( !message._payload.empty() ) {
-                        const auto first = std::to_integer<uint8_t>( message._payload.front() );
-                        const auto type = static_cast<GameMsgType>( first );
-
-                        if ( type == GameMsgType::KEEPALIVE ) {
-                            const auto keepalive = parseKeepalive( message._payload );
-
-                            if ( !keepalive ) {
-                                failWith( UV_EPROTO );
-                                state = PumpState::COMPLETE;
-                                break;
-                            }
-
-                            // Keepalive frames are consumed internally.
-                            continue;
-                        }
-                    }
-
                     _incoming.push( std::move( message._payload ) );
                 }
                 break;
@@ -373,7 +349,7 @@ auto NetSession::writer() -> Task<void> {
             continue;
         }
 
-        // Drain the outgoing ring into the bridge before the keepalive check.
+        // Drain the outgoing ring into the bridge.
         auto sendStatus = 0;
 
         while ( sendStatus == 0 ) {
@@ -384,19 +360,6 @@ auto NetSession::writer() -> Task<void> {
             }
 
             sendStatus = co_await _bridge.send( std::move( *message ) );
-        }
-
-        if ( sendStatus == 0 ) {
-            const auto now = Time::sysDoubleTime();
-            const auto keepaliveDue = static_cast<double>( kKeepaliveDelayMilliseconds ) / 1000.0;
-
-            if ( now - _lastKeepaliveTime >= keepaliveDue ) {
-                sendStatus = co_await _bridge.send( keepalivePayload( static_cast<float>( now ) ) );
-
-                if ( sendStatus == 0 ) {
-                    _lastKeepaliveTime = now;
-                }
-            }
         }
 
         if ( sendStatus != 0 && sendStatus != UV_ECANCELED ) {
