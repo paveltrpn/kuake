@@ -140,6 +140,7 @@ auto KuakeClient::sendKeepAlive() -> void {
     if ( now - static_cast<double>( _lastKeepaliveSentTime ) >= kKeepaliveDelayMilliseconds / 1000.0 ) {
         _sendBuffer.flush();
 
+        // Build keepalive msg: [KEEPALIVE][NOW TIME]
         _sendBuffer.writeByte( GameMsgType::KEEPALIVE );
         _sendBuffer.writeFloat( static_cast<float>( now ) );
 

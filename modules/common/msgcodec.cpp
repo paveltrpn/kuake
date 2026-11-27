@@ -1,6 +1,7 @@
 module;
 
 #include <bit>
+#include <vector>
 #include <span>
 #include <cstdint>
 #include <expected>
@@ -22,6 +23,21 @@ export enum class ParseError : uint8_t {
 }  // namespace tire
 
 namespace tire::msgcodec {
+
+export auto writeUint32( std::vector<std::byte>& out, uint32_t value ) -> void {
+    out.push_back( static_cast<std::byte>( value & 0xffU ) );
+    out.push_back( static_cast<std::byte>( ( value >> 8U ) & 0xffU ) );
+    out.push_back( static_cast<std::byte>( ( value >> 16U ) & 0xffU ) );
+    out.push_back( static_cast<std::byte>( ( value >> 24U ) & 0xffU ) );
+}
+
+export auto writeFloat( std::vector<std::byte>& out, float value ) -> void {
+    writeUint32( out, std::bit_cast<uint32_t>( value ) );
+}
+
+export auto writeByte( std::vector<std::byte>& out, uint8_t value ) -> void {
+    out.push_back( static_cast<std::byte>( value ) );
+}
 
 export auto readUint32( std::span<const std::byte> in, size_t offset ) -> std::expected<uint32_t, ParseError> {
     if ( ( offset + 4 ) > in.size() ) {
@@ -47,6 +63,14 @@ export auto readUint8( std::span<const std::byte> in, size_t offset ) -> std::ex
         return std::unexpected( ParseError::InsufficientData );
     }
     return std::to_integer<uint8_t>( in[offset] );
+}
+
+export auto writeString( std::vector<std::byte>& out, std::string_view value ) -> void {
+    for ( const auto character : value ) {
+        out.push_back( static_cast<std::byte>( character ) );
+    }
+
+    out.push_back( static_cast<std::byte>( 0 ) );
 }
 
 export auto readString( std::span<const std::byte> in, size_t offset ) -> std::expected<std::string, ParseError> {

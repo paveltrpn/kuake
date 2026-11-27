@@ -169,9 +169,9 @@ private:
         log::info( "ks: handshake request received, version = {}", *version );
 
         if ( *version != kHandshakeProtocolVersion ) {
-            // Build the CCREP_REJECT reply: [HANDSHAKE][REJECT][reason +
-            // NUL]. A UV_ENOTCONN send is silent, there is no client
-            // between accepts.
+            // Build the CCREP_REJECT reply:
+            // [HANDSHAKE][REJECT][reason + NUL]. A UV_ENOTCONN send
+            // is silent, there is no client between accepts.
             _sendBuffer.flush();
 
             _sendBuffer.writeByte( GameMsgType::HANDSHAKE );
