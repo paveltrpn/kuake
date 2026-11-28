@@ -13,7 +13,6 @@ module;
 #include <string>
 #include <utility>
 #include <vector>
-#include <pair>
 
 #include <uv.h>
 
@@ -138,15 +137,6 @@ auto TcpFrameCodec::encode( const std::vector<std::byte>& payload ) -> std::vect
 }
 
 // ======================================================================================
-// ==================== TcpBridgeRetryOptions ===========================================
-// ======================================================================================
-
-export struct TcpBridgeRetryOptions {
-    size_t _maximumAttempts{ 16 };
-    uint64_t _delayMilliseconds{ 100 };
-};
-
-// ======================================================================================
 // ==================== TcpBridgeMessage ================================================
 // ======================================================================================
 
@@ -182,8 +172,8 @@ export struct TcpBridge final {
     // Accept the next incoming TCP connection on the stored listener.
     auto accept() -> Task<int>;
 
-    // Connect to a TCP endpoint, retrying until the attempt limit is exhausted.
-    auto connect( std::string host, uint16_t port, TcpBridgeRetryOptions retry ) -> Task<int>;
+    // Connect to a TCP endpoint, retrying with the fixed {16 attempts, 100 ms} options.
+    auto connect( std::string host, uint16_t port ) -> Task<int>;
 
     // Read one framed message.
     auto read() -> Task<TcpBridgeMessage>;
@@ -330,14 +320,10 @@ auto TcpBridge::accept() -> Task<int> {
     co_return 0;
 }
 
-auto TcpBridge::connect( std::string host, uint16_t port, TcpBridgeRetryOptions retry ) -> Task<int> {
-    if ( retry._maximumAttempts == 0 ) {
-        co_return UV_EINVAL;
-    }
-
+auto TcpBridge::connect( std::string host, uint16_t port ) -> Task<int> {
     auto lastStatus = static_cast<int>( UV_ECANCELED );
 
-    for ( size_t attempt = 0; attempt < retry._maximumAttempts; ++attempt ) {
+    for ( size_t attempt = 0; attempt < d_tcpBridgeRetryOptions.first; ++attempt ) {
         {
             std::scoped_lock lock{ _sessionMutex };
 
@@ -373,7 +359,7 @@ auto TcpBridge::connect( std::string host, uint16_t port, TcpBridgeRetryOptions 
             break;
         }
 
-        if ( attempt + 1 < retry._maximumAttempts ) {
+        if ( attempt + 1 < d_tcpBridgeRetryOptions.first ) {
             {
                 std::scoped_lock lock{ _sessionMutex };
 
@@ -383,7 +369,7 @@ auto TcpBridge::connect( std::string host, uint16_t port, TcpBridgeRetryOptions 
                 }
             }
 
-            const auto timerStatus = co_await _scheduler->timeout( retry._delayMilliseconds );
+            const auto timerStatus = co_await _scheduler->timeout( d_tcpBridgeRetryOptions.second );
 
             if ( timerStatus != 0 ) {
                 lastStatus = timerStatus;

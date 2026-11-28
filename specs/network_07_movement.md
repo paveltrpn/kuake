@@ -50,7 +50,7 @@ Server pump accepts clients one after another: on client departure
 `UV_ENOTCONN`), resets codec/queues in `TcpBridge::accept()` and serves the
 next client. The incoming ring is not drained across clients (a stale
 keepalive is harmless). Client pump connects with retry
-(`TcpBridgeRetryOptions`: 16 attempts, 100 ms) and reads forever.
+(fixed const pair: 16 attempts, 100 ms) and reads forever.
 
 Lifecycle: `~NetSession` joins the uv-thread coroutines by spinning on done
 flags; a `NetSession` must be destroyed before `Scheduler::shutdown()`. Both

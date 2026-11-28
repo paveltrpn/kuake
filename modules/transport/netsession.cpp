@@ -303,7 +303,7 @@ auto NetSession::pumpClient() -> Task<void> {
     while ( state != PumpState::COMPLETE ) {
         switch ( state ) {
             case PumpState::CONNECTING: {
-                const auto transportStatus = co_await _bridge.connect( _host, _port, TcpBridgeRetryOptions{} );
+                const auto transportStatus = co_await _bridge.connect( _host, _port );
 
                 if ( transportStatus == UV_ECANCELED ) {
                     tryClose();
