@@ -13,12 +13,15 @@ import log;
 import pak;
 import time;
 import transport;
+import protocol;
 
 import : client;
-import : sessiondef;
 import : testscene;
 
 namespace tire {
+
+constexpr auto d_serverHost = std::string_view{ "127.0.0.1" };
+constexpr auto d_serverPort = uint16_t{ 45454 };
 
 auto KuakeClient::loop() -> void {
     // Server connection session: its coroutines run on the libuv thread,
@@ -131,7 +134,8 @@ auto KuakeClient::sendKeepAlive() -> void {
     // terminal state.
     const auto now = tire::Time::sysDoubleTime();
 
-    if ( now - static_cast<double>( _clientState._lastKeepaliveSentTime ) >= d_keepaliveDelayMilliseconds / 1000.0 ) {
+    if ( now - static_cast<double>( _clientState._lastKeepaliveSentTime ) >=
+         sproto::d_keepaliveDelayMilliseconds / 1000.0 ) {
         _clientState._sendBuffer.flush();
 
         // Build keepalive msg: [KEEPALIVE][NOW TIME]

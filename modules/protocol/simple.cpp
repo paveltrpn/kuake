@@ -12,6 +12,8 @@ namespace tire::sproto {
 
 export constexpr auto d_signOns = int32_t{ 4 };
 
+export constexpr auto d_keepaliveDelayMilliseconds = uint64_t{ 250 };
+
 export enum SignonEnum {
     //
     ALONE = 1,

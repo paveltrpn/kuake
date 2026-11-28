@@ -33,7 +33,6 @@ import protocol;
 import : keys;
 import : input;
 import : render;
-import : sessiondef;
 
 namespace tire {
 
