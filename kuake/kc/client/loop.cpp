@@ -103,16 +103,16 @@ auto KuakeClient::sendHandshake() -> void {
 
     // Build the CCREQ_CONNECT request: [HANDSHAKE][CONNECT]["QUAKE" + NUL]
     // [version].
-    _sendBuffer.flush();
+    _clientState._sendBuffer.flush();
 
-    _sendBuffer.writeByte( sproto::GameMsgType::HANDSHAKE );
-    _sendBuffer.writeByte( static_cast<uint8_t>( HandshakeCode::CONNECT ) );
-    _sendBuffer.writeString( kHandshakeMagic );
-    _sendBuffer.writeByte( kHandshakeProtocolVersion );
+    _clientState._sendBuffer.writeByte( sproto::GameMsgType::HANDSHAKE );
+    _clientState._sendBuffer.writeByte( static_cast<uint8_t>( HandshakeCode::CONNECT ) );
+    _clientState._sendBuffer.writeString( kHandshakeMagic );
+    _clientState._sendBuffer.writeByte( kHandshakeProtocolVersion );
 
     // A non-zero send result stays silent, the send-once guard stays false
     // and the next frame retries.
-    const auto sendStatus = _session.trySend( _sendBuffer.data() );
+    const auto sendStatus = _session.trySend( _clientState._sendBuffer.data() );
 
     if ( sendStatus == 0 ) {
         _handshakeSent = true;
@@ -133,17 +133,17 @@ auto KuakeClient::sendKeepAlive() -> void {
     // terminal state.
     const auto now = tire::Time::sysDoubleTime();
 
-    if ( now - static_cast<double>( _lastKeepaliveSentTime ) >= kKeepaliveDelayMilliseconds / 1000.0 ) {
-        _sendBuffer.flush();
+    if ( now - static_cast<double>( _clientState._lastKeepaliveSentTime ) >= kKeepaliveDelayMilliseconds / 1000.0 ) {
+        _clientState._sendBuffer.flush();
 
         // Build keepalive msg: [KEEPALIVE][NOW TIME]
-        _sendBuffer.writeByte( sproto::GameMsgType::KEEPALIVE );
-        _sendBuffer.writeFloat( static_cast<float>( now ) );
+        _clientState._sendBuffer.writeByte( sproto::GameMsgType::KEEPALIVE );
+        _clientState._sendBuffer.writeFloat( static_cast<float>( now ) );
 
-        const auto sendStatus = _session.trySend( _sendBuffer.data() );
+        const auto sendStatus = _session.trySend( _clientState._sendBuffer.data() );
 
         if ( sendStatus == 0 ) {
-            _lastKeepaliveSentTime = static_cast<float>( now );
+            _clientState._lastKeepaliveSentTime = static_cast<float>( now );
 
             log::info( "kc: keepalive sent, time = {:.3f} s", static_cast<float>( now ) );
         }
@@ -167,14 +167,14 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
                 break;
             }
 
-            ++_keepaliveCount;
+            ++_clientState._keepaliveCount;
 
-            _lastKeepaliveTime = *keepalive;
+            _clientState._lastKeepaliveTime = *keepalive;
 
             const auto age = tire::Time::sysDoubleTime() - static_cast<double>( *keepalive );
 
-            log::info( "kc: keepalive #{} received, time = {:.3f} s, age = {:.3f} s", _keepaliveCount, *keepalive,
-                       age );
+            log::info( "kc: keepalive #{} received, time = {:.3f} s, age = {:.3f} s", _clientState._keepaliveCount,
+                       *keepalive, age );
 
             break;
         }
@@ -214,8 +214,8 @@ auto KuakeClient::readFromServer() -> void {
 
         if ( message._status != 0 ) {
             // Any other status carries the terminal session error, log it once.
-            if ( !_failureLogged ) {
-                _failureLogged = true;
+            if ( !_clientState._failureLogged ) {
+                _clientState._failureLogged = true;
 
                 log::warning( "kc: network session failed: {}", uv_strerror( message._status ) );
             }

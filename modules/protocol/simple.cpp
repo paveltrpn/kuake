@@ -41,7 +41,7 @@ export enum GameMsgType : uint8_t {
 // ============== ClientState =================================================
 // ============================================================================
 
-struct ClientState final {
+export struct ClientState final {
     int _signonState{};
 
     // Time reading of the last keepalive received from the server (cl.mtime[0]
