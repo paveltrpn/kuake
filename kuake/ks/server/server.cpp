@@ -23,12 +23,6 @@ constexpr auto kServerHost = std::string_view{ "127.0.0.1" };
 constexpr auto kServerPort = uint16_t{ 45454 };
 constexpr auto kServerTickMilliseconds = uint64_t{ 16 };
 
-enum class ServerStateEnum {
-    //
-    ALONE,
-    HANDHAKE_DONE
-};
-
 // ============================================================================
 // ============== KuakeServer =================================================
 // ============================================================================
@@ -91,7 +85,7 @@ export struct KuakeServer final {
 
 private:
     // Dispatches one drained message. Message driven, not status polled: a
-    // fresh handshake request is handled regardless of the state, because a
+    // fresh signon request is handled regardless of the state, because a
     // status poll can miss a fast disconnect and re-accept swap between
     // ticks.
     auto handleMessage( std::span<std::byte> payload ) -> void {
@@ -103,101 +97,63 @@ private:
 
         const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
 
-        if ( type == sproto::GameMsgType::HANDSHAKE ) {
-            handleHandshake( payload );
+        if ( type == sproto::GameMsgType::SIGNON ) {
+            handleSignon( payload );
 
             return;
         }
 
-        if ( _networkState == ServerStateEnum::HANDHAKE_DONE ) {
+        if ( _signonState == sproto::SignonEnum::SPAWNED ) {
             respond( payload );
 
             return;
         }
 
-        log::warning( "ks: unexpected message before handshake, dropped" );
+        log::warning( "ks: unexpected message before signon, dropped" );
     }
 
-    // Server side of the Ironwail-style control handshake, endpoint owned by
-    // design: the client sends [HANDSHAKE][CONNECT]["QUAKE" + NUL][version], the
-    // server answers with either [HANDSHAKE][ACCEPT] or [HANDSHAKE][REJECT]
-    // [reason + NUL]. Duplicated version constants are intentional, a skew
-    // between client and server is exactly what the negotiation catches.
-    //
-    // Handles a handshake request regardless of the current state. A bad
-    // request is logged and dropped, a version mismatch additionally sends
-    // a reject, no session teardown either way.
-    auto handleHandshake( std::span<std::byte> payload ) -> void {
-        if ( payload.size() < 2 ) {
-            log::warning( "ks: short handshake request, dropped" );
+    // Server side of the signon plane. Handles a signon request regardless
+    // of the current state. A short payload or an unknown code is logged and
+    // dropped, no reject reply and no session teardown either way.
+    auto handleSignon( std::span<std::byte> payload ) -> void {
+        const auto code = msgcodec::readUint32( payload, 1 );
+
+        if ( !code ) {
+            log::warning( "ks: short signon request, dropped" );
 
             return;
         }
 
-        const auto code = static_cast<sproto::HandshakeCode>( std::to_integer<uint8_t>( payload[1] ) );
+        if ( *code == sproto::kSigonSpawnMe ) {
+            log::info( "ks: signon spawn-me request received" );
 
-        if ( code != sproto::HandshakeCode::CONNECT ) {
-            log::warning( "ks: unexpected handshake request code, dropped" );
-
-            return;
-        }
-
-        const auto magic = msgcodec::readString( payload, 2 );
-
-        if ( !magic || *magic != sproto::kHandshakeMagic ) {
-            log::warning( "ks: unexpected handshake magic, dropped" );
-
-            return;
-        }
-
-        const auto version = msgcodec::readUint8( payload, 2 + sproto::kHandshakeMagic.size() + 1 );
-
-        if ( !version ) {
-            log::warning( "ks: short handshake version, dropped" );
-
-            return;
-        }
-
-        log::info( "ks: handshake request received, version = {}", *version );
-
-        if ( *version != sproto::kHandshakeProtocolVersion ) {
-            // Build the CCREP_REJECT reply:
-            // [HANDSHAKE][REJECT][reason + NUL]. A UV_ENOTCONN send
-            // is silent, there is no client between accepts.
+            // Build signon spawn accepted reply: [SIGNON][SPAWN_ACCEPTED]
             _sendBuffer.flush();
 
-            _sendBuffer.writeByte( sproto::GameMsgType::HANDSHAKE );
-            _sendBuffer.writeByte( static_cast<uint8_t>( sproto::HandshakeCode::REJECT ) );
-            _sendBuffer.writeString( sproto::kHandshakeVersionMismatchReason );
+            _sendBuffer.writeByte( sproto::GameMsgType::SIGNON );
+            _sendBuffer.writeUint32( sproto::kSigonSpawnAccepted );
 
             const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
             if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
-                log::warning( "ks: handshake reject send failed: {}", uv_strerror( sendStatus ) );
+                log::warning( "ks: signon accept send failed: {}", uv_strerror( sendStatus ) );
             }
 
-            log::warning( "ks: rejected client protocol version {}", *version );
+            _signonState = sproto::SignonEnum::SPAWNED;
 
-            // Stay alone, the client exits itself; the EOF read then makes
-            // the pump accept the next client.
+            log::info( "ks: signon done, client spawned" );
+
             return;
         }
 
-        // Build the CCREP_ACCEPT reply: [HANDSHAKE][ACCEPT].
-        _sendBuffer.flush();
+        if ( *code == sproto::kSigonKickMe ) {
+            // A client side kick code is not a server concern.
+            log::warning( "ks: unexpected signon kick code, dropped" );
 
-        _sendBuffer.writeByte( sproto::GameMsgType::HANDSHAKE );
-        _sendBuffer.writeByte( static_cast<uint8_t>( sproto::HandshakeCode::ACCEPT ) );
-
-        const auto sendStatus = _session.trySend( _sendBuffer.data() );
-
-        if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
-            log::warning( "ks: handshake accept send failed: {}", uv_strerror( sendStatus ) );
+            return;
         }
 
-        _networkState = ServerStateEnum::HANDHAKE_DONE;
-
-        log::info( "ks: handshake done" );
+        log::warning( "ks: unexpected signon request code, dropped" );
     }
 
     auto respond( std::span<std::byte> payload ) -> void {
@@ -262,8 +218,8 @@ private:
 
 private:
     // Network state of the current connection: game traffic is answered
-    // only after the handshake is done.
-    ServerStateEnum _networkState{ ServerStateEnum::ALONE };
+    // only after the signon is done.
+    sproto::SignonEnum _signonState{ sproto::SignonEnum::ALONE };
 
     // Time reading of the last keepalive received from the client (senttime
     // parity); written by the server loop thread.

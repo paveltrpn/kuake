@@ -93,38 +93,36 @@ auto KuakeClient::sendSpawnMe() -> void {
         return;
     }
 
-    if ( _networkState != KlientStateEnum::ALONE ) {
+    // Stop once spawned, the request is sent once per session.
+    if ( _clientState._signonState == sproto::SignonEnum::SPAWNED ) {
         return;
     }
 
-    if ( _handshakeSent ) {
+    if ( _clientState._spawnMeSent ) {
         return;
     }
 
-    // Build the CCREQ_CONNECT request: [HANDSHAKE][CONNECT]["QUAKE" + NUL]
-    // [version].
+    // Build signon spawn request: [SIGNON][SPAWN_ME]
     _clientState._sendBuffer.flush();
 
-    _clientState._sendBuffer.writeByte( sproto::GameMsgType::HANDSHAKE );
-    _clientState._sendBuffer.writeByte( static_cast<uint8_t>( HandshakeCode::CONNECT ) );
-    _clientState._sendBuffer.writeString( kHandshakeMagic );
-    _clientState._sendBuffer.writeByte( kHandshakeProtocolVersion );
+    _clientState._sendBuffer.writeByte( sproto::GameMsgType::SIGNON );
+    _clientState._sendBuffer.writeUint32( sproto::kSigonSpawnMe );
 
     // A non-zero send result stays silent, the send-once guard stays false
     // and the next frame retries.
     const auto sendStatus = _session.trySend( _clientState._sendBuffer.data() );
 
     if ( sendStatus == 0 ) {
-        _handshakeSent = true;
+        _clientState._spawnMeSent = true;
 
-        log::info( "kc: handshake request sent, version = {}", kHandshakeProtocolVersion );
+        log::info( "kc: signon spawn-me request sent" );
     }
 }
 
 auto KuakeClient::sendKeepAlive() -> void {
-    // Game traffic starts only after the handshake is done; previously the
-    // connected transport status implied the handshake.
-    if ( _networkState != KlientStateEnum::HANDHAKE_DONE ) {
+    // Game traffic starts only after the signon is done; previously the
+    // connected transport status implied it.
+    if ( _clientState._signonState != sproto::SignonEnum::SPAWNED ) {
         return;
     }
 
@@ -223,56 +221,45 @@ auto KuakeClient::readFromServer() -> void {
             break;
         }
 
-        switch ( _networkState ) {
-            case KlientStateEnum::ALONE: {
-                const auto type =
-                    static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( message._payload.front() ) );
+        if ( _clientState._signonState != sproto::SignonEnum::SPAWNED ) {
+            const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( message._payload.front() ) );
 
-                if ( type != sproto::GameMsgType::HANDSHAKE ) {
-                    log::warning( "kc: unexpected message before handshake, dropped" );
+            if ( type != sproto::GameMsgType::SIGNON ) {
+                log::warning( "kc: unexpected message before signon, dropped" );
 
-                    break;
-                }
-
-                const auto code = static_cast<HandshakeCode>( std::to_integer<uint8_t>( message._payload[1] ) );
-
-                switch ( code ) {
-                    case HandshakeCode::ACCEPT: {
-                        _networkState = KlientStateEnum::HANDHAKE_DONE;
-
-                        log::info( "kc: handshake accepted" );
-
-                        break;
-                    }
-
-                    case HandshakeCode::REJECT: {
-                        log::warning( "kc: handshake rejected" );
-                        const auto reason = msgcodec::readString( message._payload, 2 );
-
-                        if ( reason ) {
-                            log::warning( "reason: {}", *reason );
-                        }
-
-                        _isRun = false;
-
-                        break;
-                    }
-
-                    default: {
-                        log::warning( "kc: unexpected handshake reply code, dropped" );
-                        _isRun = false;
-
-                        break;
-                    }
-                }
+                continue;
             }
 
-            case KlientStateEnum::HANDHAKE_DONE: {
-                updateState( message._payload );
+            const auto code = msgcodec::readUint32( message._payload, 1 );
 
-                break;
+            if ( !code ) {
+                log::warning( "kc: short signon message, dropped" );
+
+                continue;
             }
+
+            if ( *code == sproto::kSigonSpawnAccepted ) {
+                _clientState._signonState = sproto::SignonEnum::SPAWNED;
+
+                log::info( "kc: spawn accepted" );
+
+                continue;
+            }
+
+            if ( *code == sproto::kSigonKickMe ) {
+                log::warning( "kc: signon kick received" );
+
+                _isRun = false;
+
+                continue;
+            }
+
+            log::warning( "kc: unexpected signon reply code, dropped" );
+
+            continue;
         }
+
+        updateState( message._payload );
     }
 }
 

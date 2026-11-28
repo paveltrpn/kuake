@@ -52,7 +52,7 @@ enum class PumpState {
 // pump connects with retry and reads forever into an incoming ring, the
 // server pump accepts clients one after another and reads until each one
 // leaves; a writer coroutine drains an outgoing ring. CONNECTED means the
-// transport is established, the app-level handshake belongs to the game
+// transport is established, the app-level signon belongs to the game
 // plane. The game plane only ever touches connect, listen, status, trySend,
 // tryPop and close from any thread.
 //
@@ -314,7 +314,7 @@ auto NetSession::pumpClient() -> Task<void> {
                 } else {
                     log::info( "netsession: connected to {}:{}", _host, _port );
 
-                    // Transport established only, the app-level handshake
+                    // Transport established only, the app-level signon
                     // belongs to the game plane.
                     _status = NetSessionStatus::CONNECTED;
 
@@ -378,7 +378,7 @@ auto NetSession::pumpServer() -> Task<void> {
                     failWith( transportStatus );
                     state = PumpState::COMPLETE;
                 } else {
-                    // Transport established only, the app-level handshake
+                    // Transport established only, the app-level signon
                     // belongs to the game plane.
                     _status = NetSessionStatus::CONNECTED;
 

@@ -1,7 +1,7 @@
 module;
 
+#include <cstddef>
 #include <cstdint>
-#include <string_view>
 
 export module protocol : simple;
 
@@ -11,17 +11,6 @@ import common;
 namespace tire::sproto {
 
 export constexpr int kSIGNONS{ 4 };
-
-export constexpr auto kHandshakeMagic = std::string_view{ "QUAKE" };
-export constexpr auto kHandshakeProtocolVersion = uint8_t{ 3 };
-export constexpr auto kHandshakeVersionMismatchReason = std::string_view{ "Incompatible version." };
-
-export enum class HandshakeCode : uint8_t {
-    //
-    CONNECT = 0x01,
-    ACCEPT = 0x81,
-    REJECT = 0x82,
-};
 
 export enum SignonEnum {
     //
@@ -38,7 +27,7 @@ export enum GameMsgType : uint8_t {
     MOVE = 1,
     SNAPSHOT = 2,
     KEEPALIVE = 3,
-    HANDSHAKE = 4,
+    SIGNON = 4,
 };
 
 // ============================================================================
@@ -46,7 +35,11 @@ export enum GameMsgType : uint8_t {
 // ============================================================================
 
 export struct ClientState final {
-    SignonEnum _signonState{};
+    // Send-once guard for the signon spawn-me request; a non-zero trySend
+    // keeps it false and the next frame retries.
+    bool _spawnMeSent{ false };
+
+    SignonEnum _signonState{ SignonEnum::ALONE };
 
     // Time reading of the last keepalive received from the server (cl.mtime[0]
     // parity); only the game loop writes it.

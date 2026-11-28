@@ -39,7 +39,7 @@ Every frame on the wire is `[4-byte big-endian length][payload]`, payload cap
 | Call | Semantics |
 |---|---|
 | `connect(host, port)` / `listen(host, port)` | Fire-and-forget, single shot; status → `CONNECTING`. |
-| `status()` | `IDLE → CONNECTING → CONNECTED → (FAILED \| CLOSED)`. `CONNECTED` means transport only; the app-level handshake belongs to the game plane. |
+| `status()` | `IDLE → CONNECTING → CONNECTED → (FAILED \| CLOSED)`. `CONNECTED` means transport only; the app-level signon belongs to the game plane. |
 | `trySend(span)` | 0 queued; `UV_EMSGSIZE` over 1 MiB; `UV_ECANCELED` closing/closed; session error when `FAILED`; `UV_ENOTCONN` otherwise. A full `_outgoing` ring silently evicts the oldest payload (accepted by design). |
 | `tryPop()` | Drains `_incoming` first, then reports: 0 + payload; `UV_EAGAIN` alive and empty (also while `CONNECTING`); `UV_ECANCELED` closed; `UV_ENOTCONN` never connected; otherwise the terminal session error. |
 | `close()` | Rejects new work, closes the bridge; status transitions happen in the coroutines. |
@@ -71,7 +71,7 @@ flags; a `NetSession` must be destroyed before `Scheduler::shutdown()`. Both
 
 ---
 
-## 🏗️ 1. Current message plane (handshake / keepalive)
+## 🏗️ 1. Current message plane (signon / keepalive)
 
 Endpoints: `127.0.0.1:45454`, duplicated in `kc/client/sessiondef.cpp` and
 `ks/server/server.cpp`. Message builders use the reused per-side
@@ -80,23 +80,29 @@ Endpoints: `127.0.0.1:45454`, duplicated in `kc/client/sessiondef.cpp` and
 
 | Message | Layout |
 |---|---|
-| Connect request | `[HANDSHAKE=4][CONNECT=0x01]["QUAKE"+NUL][version=3]` |
-| Accept | `[HANDSHAKE][ACCEPT=0x81]` |
-| Reject | `[HANDSHAKE][REJECT=0x82][reason+NUL]` |
+| Spawn-me request c→s | `[SIGNON=4][SPAWN_ME=1]` |
+| Spawn accepted s→c | `[SIGNON][SPAWN_ACCEPTED=3]` |
+| Kick s→c | `[SIGNON][KICK_ME=2]` |
 | Keepalive c→s | `[KEEPALIVE=3][float client now]`, paced 250 ms |
 | Keepalive s→c | `[KEEPALIVE][float server now]` (echo age ≈ full round trip) |
 
+Signon codes and the `sproto::SignonEnum {ALONE, SPAWNED}` gating state live
+in `modules/protocol/simple.cpp` and are shared by both sides; there is no
+version negotiation.
+
 Client per-frame order (`KuakeClient::loop`): `pollEvents` → `sendKeyEvents`
 → `EngControl::execute` → `Time::hostAdvanceTime(frameDt)` → `readFromServer`
-→ `sendHandshake` → `sendKeepAlive` → `updateScreen`. Handshake state is the
-game-plane `KlientStateEnum {ALONE, HANDHAKE_DONE}` plus a send-once guard
-that retries on the next frame after a failed queue attempt.
+→ `sendSpawnMe` → `sendKeepAlive` → `updateScreen`. Signon state is the
+game-plane `SignonEnum {ALONE, SPAWNED}` in `ClientState::_signonState` plus
+a send-once guard that retries on the next frame after a failed queue
+attempt; game traffic stays ignored until the signon reaches `SPAWNED`.
 
 Server (`KuakeServer::run`): `listen` once, then an infinite 16 ms tick
-(`Time::sysSleep`) that drains `tryPop` and dispatches: `HANDSHAKE` handled
+(`Time::sysSleep`) that drains `tryPop` and dispatches: `SIGNON` handled
 regardless of state (a status poll can miss a fast disconnect/re-accept swap
-between ticks); other traffic only after the handshake; a version-mismatch
-reject leaves the session up, the client exits itself and the pump re-accepts.
+between ticks); other traffic only after the signon; a short payload or an
+unknown signon code is logged and dropped, no reject reply and no session
+teardown either way.
 
 Warts to keep in mind while wiring movement:
 
@@ -104,10 +110,6 @@ Warts to keep in mind while wiring movement:
   so frames queued before a terminal error are skipped. `tryPop`'s contract
   drains first (the server loop already does). Align the client to drain-first
   when MOVE traffic lands.
-- In `readFromServer` the outer `switch (_networkState)` `case ALONE` has no
-  `break` and falls through into `HANDHAKE_DONE` (harmless today: the
-  handshake payload hits `updateState`'s default). Keep all game-message
-  dispatch inside `updateState` so the fallthrough stays correct.
 - `UV_EAGAIN` as the "alive and empty" signal is marked `NOTE ... change it`
   in both the client and server drain loops.
 - `_outgoing` is drop-oldest on full: fine for keepalives, lossy for reliable
