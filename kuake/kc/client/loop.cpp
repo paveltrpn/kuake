@@ -147,8 +147,6 @@ auto KuakeClient::sendKeepAlive() -> void {
 
         if ( sendStatus == 0 ) {
             _clientState._lastKeepaliveSentTime = static_cast<float>( now );
-
-            log::info( "kc: keepalive sent, time = {:.3f} s", static_cast<float>( now ) );
         }
     }
 }
@@ -185,11 +183,6 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
             ++_clientState._keepaliveCount;
 
             _clientState._lastKeepaliveTime = *keepalive;
-
-            const auto age = tire::Time::sysDoubleTime() - static_cast<double>( *keepalive );
-
-            log::info( "kc: keepalive #{} received, time = {:.3f} s, age = {:.3f} s", _clientState._keepaliveCount,
-                       *keepalive, age );
 
             break;
         }

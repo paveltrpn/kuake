@@ -13,6 +13,7 @@ import program;
 import time;
 import graph;
 import console;
+import protocol;
 
 import : client;
 import : render;
@@ -53,6 +54,7 @@ auto KuakeClient::updateScreen() -> void {
     _console->cameraPosData( _scene->camera()->eye() );
     _console->cameraAnglesData( _scene->camera()->azimuth(), _scene->camera()->elevation() );
     _console->eyeVectorData( _scene->camera()->look() );
+    _console->keepaliveData( _clientState._keepaliveCount, _clientState._lastKeepaliveTime );
 
     _console->update();
 

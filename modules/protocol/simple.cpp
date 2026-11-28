@@ -53,7 +53,8 @@ export struct ClientState final {
     // paces the next send against it.
     float _lastKeepaliveSentTime{};
 
-    // Total keepalives received from the server, for the log counter.
+    // Total keepalives received from the server, for the console keepalive
+    // billboard counter.
     size_t _keepaliveCount{};
 
     // Guards the one-shot terminal session failure log.

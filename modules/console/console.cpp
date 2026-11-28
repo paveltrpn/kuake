@@ -142,6 +142,12 @@ export struct Console
         _eyeVector = eye;
     }
 
+    auto keepaliveData( size_t count, float lastTime ) -> void override {
+        //
+        _keepaliveCount = count;
+        _keepaliveLastTime = lastTime;
+    }
+
     // Rebuilds the ui component list from the data provided this frame.
     auto update() -> void {
         //
@@ -273,6 +279,44 @@ export struct Console
                 const auto width = 30.0f;
                 const auto height = ( stringGap * static_cast<float>( ++lines ) );
                 createBillboard( x, y, width, height, z, backdropColor );
+            }
+
+            {
+                constexpr float blockPosX{ -43.2f };
+                constexpr float blockPosY{ 44.0f };
+                constexpr float stringGap{ 2.8f };
+
+                auto lines{ 0 };
+                {
+                    const auto x = blockPosX;
+                    const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
+                    createLabel( x, y, z, "KEEPALIVE", kGlyphStyleConsole );
+                    ++lines;
+                }
+
+                {
+                    const auto x = blockPosX;
+                    const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
+                    const auto text = std::format( "count = {}", _keepaliveCount );
+                    createLabel( x, y, z, text, kGlyphStyleConsole );
+                    ++lines;
+                }
+
+                {
+                    const auto x = blockPosX;
+                    const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
+                    const auto text = std::format( "last time = {:.3f}", _keepaliveLastTime );
+                    createLabel( x, y, z, text, kGlyphStyleConsole );
+                    ++lines;
+                }
+
+                {
+                    const auto x = blockPosX - ( stringGap / 2.0f );
+                    const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
+                    const auto width = 30.0f;
+                    const auto height = ( stringGap * static_cast<float>( ++lines ) );
+                    createBillboard( x, y, width, height, z, backdropColor );
+                }
             }
         }
 

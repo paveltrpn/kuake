@@ -1,5 +1,7 @@
 module;
 
+#include <cstddef>
+
 export module console : consoledata;
 
 import algebra;
@@ -25,6 +27,7 @@ export struct ConsoleData {
     virtual auto cameraPosData( algebra::vector3f pos ) -> void = 0;
     virtual auto cameraAnglesData( float azimuth, float elevation ) -> void = 0;
     virtual auto eyeVectorData( algebra::vector3f eye ) -> void = 0;
+    virtual auto keepaliveData( size_t count, float lastTime ) -> void = 0;
 
 protected:
     float _frameDuration{};
@@ -32,6 +35,9 @@ protected:
     algebra::vector3f _cameraPos{};
     algebra::vector2f _cameraAngles{};
     algebra::vector3f _eyeVector{};
+
+    size_t _keepaliveCount{};
+    float _keepaliveLastTime{};
 };
 
 }  // namespace tire
