@@ -62,10 +62,7 @@ enum class PumpState {
 // timeout instead of a job or uv_async wakeup primitive.
 
 export struct NetSession final {
-    NetSession()
-        : _scheduler{ Scheduler::ptr() } {
-        //
-    }
+    NetSession() = default;
 
     ~NetSession() {
         close();
@@ -171,7 +168,6 @@ private:
     std::atomic<bool> _pumpDone{ false };
     std::atomic<bool> _writerDone{ false };
 
-    Scheduler* _scheduler{};
     TcpBridge _bridge{};
     std::string _host{};
     uint16_t _port{};
@@ -433,7 +429,7 @@ auto NetSession::readUntilTerminal() -> Task<int> {
 
 auto NetSession::writer() -> Task<void> {
     while ( true ) {
-        const auto timeoutStatus = co_await _scheduler->timeout( d_writerPollMilliseconds );
+        const auto timeoutStatus = co_await _bridge.timeout( d_writerPollMilliseconds );
 
         if ( timeoutStatus != 0 ) {
             break;

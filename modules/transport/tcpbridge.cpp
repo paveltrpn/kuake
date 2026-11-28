@@ -181,6 +181,10 @@ export struct TcpBridge final {
     // Send one framed message.
     auto send( std::vector<std::byte> message ) -> Task<int>;
 
+    // Waits for the given delay in milliseconds on the scheduler and returns
+    // the timer status. Pure passthrough, no session state is touched.
+    auto timeout( uint64_t milliseconds ) -> Task<int>;
+
     // Reject new work and close resources after all session Tasks have completed.
     auto close() -> void;
 
@@ -502,6 +506,10 @@ auto TcpBridge::send( std::vector<std::byte> message ) -> Task<int> {
     const auto writeResult = co_await _scheduler->write( connection, std::move( framed ) );
 
     co_return writeResult._status;
+}
+
+auto TcpBridge::timeout( uint64_t milliseconds ) -> Task<int> {
+    co_return co_await _scheduler->timeout( milliseconds );
 }
 
 auto TcpBridge::close() -> void {
