@@ -28,7 +28,7 @@ namespace tire {
 // The classic quake alias mdl normal table: 162 unit vectors, indexed by
 // the pose vertex normal index (0..161, see the alias mdl spec).
 
-export inline constexpr std::array<std::array<float, 3>, 162> mdlAnorms{ {
+export constexpr auto d_mdlAnorms = std::array<std::array<float, 3>, 162>{ {
     { -0.525731f, 0.000000f, 0.850651f },   { -0.442863f, 0.238856f, 0.864188f },
     { -0.295242f, 0.000000f, 0.955423f },   { -0.309017f, 0.500000f, 0.809017f },
     { -0.162460f, 0.262866f, 0.951056f },   { 0.000000f, 0.000000f, 1.000000f },

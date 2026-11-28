@@ -21,7 +21,7 @@ import : cmd;
 
 namespace tire {
 
-constexpr auto kMaxArgs{ 80 };
+constexpr auto d_maxArgs = int32_t{ 80 };
 
 // A parsed token plus the rest of the input after it.
 struct ParsedToken {
@@ -324,7 +324,7 @@ private:
     }
 
     auto addArg( std::string_view arg ) -> void {
-        if ( _argv.size() >= kMaxArgs ) {
+        if ( _argv.size() >= d_maxArgs ) {
             return;
         }
 

@@ -137,7 +137,7 @@ constexpr auto toLogLevel( Level level ) -> LogLevel {
     std::unreachable();
 }
 
-constexpr size_t elideAfter{ 18 };
+constexpr auto d_elideAfter = size_t{ 18 };
 
 constexpr auto elideRight( std::string_view str, size_t after ) -> std::pair<std::string_view, bool> {
     if ( str.size() > after ) {
@@ -156,7 +156,7 @@ constexpr auto elideLeft( std::string_view str, size_t after ) -> std::pair<std:
 template <typename... Ts>
 auto write( Level level, const SourceFormatOf<Ts...>& msg, Ts&&... args ) -> void {
     // Obtain source info string.
-    const auto [tail, truncated] = elideLeft( msg.location.file_name(), elideAfter );
+    const auto [tail, truncated] = elideLeft( msg.location.file_name(), d_elideAfter );
     const auto dots = truncated ? std::string_view{ "..." } : std::string_view{};
 
     constexpr auto colorPrefix = std::string_view{ "\033[3;90m" };

@@ -10,7 +10,7 @@ import common;
 // NOTE: Simple protocol. Exist just to get things work somehow.
 namespace tire::sproto {
 
-export constexpr int kSIGNONS{ 4 };
+export constexpr auto d_signOns = int32_t{ 4 };
 
 export enum SignonEnum {
     //
@@ -18,9 +18,9 @@ export enum SignonEnum {
     SPAWNED
 };
 
-export uint32_t kSigonSpawnMe{ 1 };
-export uint32_t kSigonKickMe{ 2 };
-export uint32_t kSigonSpawnAccepted{ 3 };
+export constexpr auto d_sigonSpawnMe = uint32_t{ 1 };
+export constexpr auto d_sigonKickMe = uint32_t{ 2 };
+export constexpr auto d_sigonSpawnAccepted = uint32_t{ 3 };
 
 export enum GameMsgType : uint8_t {
     //

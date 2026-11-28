@@ -135,10 +135,10 @@ private:
             std::memcpy( &vertex, _data.data() + _offset, sizeof( vertex ) );
             _offset += sizeof( vertex );
             return vertex;
-        } else if constexpr ( std::is_same_v<T, std::array<char, mdlNameSize>> ) {
-            auto name = std::array<char, mdlNameSize>{};
-            std::memcpy( name.data(), _data.data() + _offset, mdlNameSize );
-            _offset += mdlNameSize;
+        } else if constexpr ( std::is_same_v<T, std::array<char, d_mdlNameSize>> ) {
+            auto name = std::array<char, d_mdlNameSize>{};
+            std::memcpy( name.data(), _data.data() + _offset, d_mdlNameSize );
+            _offset += d_mdlNameSize;
             return name;
         } else {
             static_assert( false, "mdl read: unsupported type" );
@@ -351,7 +351,7 @@ private:
             return std::unexpected( bboxMax.error() );
         }
 
-        const auto name = read<std::array<char, mdlNameSize>>();
+        const auto name = read<std::array<char, d_mdlNameSize>>();
 
         if ( !name.has_value() ) {
             return std::unexpected( name.error() );
@@ -463,7 +463,7 @@ private:
 
         std::memcpy( &_mdlHeader, _data.data(), sizeof( MdlHeader ) );
 
-        if ( _mdlHeader._ident != mdlMagic ) {
+        if ( _mdlHeader._ident != d_mdlMagic ) {
             return std::unexpected( MdlParseError::BadMagic );
         }
 

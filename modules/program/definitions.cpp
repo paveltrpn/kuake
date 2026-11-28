@@ -30,22 +30,22 @@ export enum class ShaderStageType {
     CLUSTERCULLING,
 };
 
-export constexpr std::string vertex_stage_suffix{ "VERTEX" };
-export constexpr std::string tessctrl_stage_suffix{ "TESSCTRL" };
-export constexpr std::string tesseval_stage_suffix{ "TESSEVAL" };
-export constexpr std::string geometry_stage_suffix{ "GEOMETRY" };
-export constexpr std::string fragment_stage_suffix{ "FRAGMENT" };
-export constexpr std::string compute_stage_suffix{ "COMPUTE" };
-export constexpr std::string raygen_stage_suffix{ "RAYGEN" };
-export constexpr std::string anyhit_stage_suffix{ "ANYHIT" };
-export constexpr std::string closeshit_stage_suffix{ "CLOSESTHIT" };
-export constexpr std::string miss_stage_suffix{ "MISS" };
-export constexpr std::string intersection_stage_suffix{ "INTERSECTION" };
-export constexpr std::string callable_stage_suffix{ "CALLABLE" };
-export constexpr std::string task_stage_suffix{ "TASK" };
-export constexpr std::string mesh_stage_suffix{ "MESH" };
-export constexpr std::string subpassshading_stage_suffix{ "SUBPASSSHADING" };
-export constexpr std::string clusterculling_stage_suffix{ "CLUSTERCULLING" };
+export constexpr auto d_vertexStageSuffix = std::string{ "VERTEX" };
+export constexpr auto d_tessctrlStageSuffix = std::string{ "TESSCTRL" };
+export constexpr auto d_tessevalStageSuffix = std::string{ "TESSEVAL" };
+export constexpr auto d_geometryStageSuffix = std::string{ "GEOMETRY" };
+export constexpr auto d_fragmentStageSuffix = std::string{ "FRAGMENT" };
+export constexpr auto d_computeStageSuffix = std::string{ "COMPUTE" };
+export constexpr auto d_raygenStageSuffix = std::string{ "RAYGEN" };
+export constexpr auto d_anyhitStageSuffix = std::string{ "ANYHIT" };
+export constexpr auto d_closeshitStageSuffix = std::string{ "CLOSESTHIT" };
+export constexpr auto d_missStageSuffix = std::string{ "MISS" };
+export constexpr auto d_intersectionStageSuffix = std::string{ "INTERSECTION" };
+export constexpr auto d_callableStageSuffix = std::string{ "CALLABLE" };
+export constexpr auto d_taskStageSuffix = std::string{ "TASK" };
+export constexpr auto d_meshStageSuffix = std::string{ "MESH" };
+export constexpr auto d_subpassshadingStageSuffix = std::string{ "SUBPASSSHADING" };
+export constexpr auto d_clustercullingStageSuffix = std::string{ "CLUSTERCULLING" };
 
 export template <ShaderStageType Stage>
 concept ShaderStage =
@@ -59,22 +59,22 @@ concept ShaderStage =
     ( Stage == ShaderStageType::SUBPASSSHADING ) || ( Stage == ShaderStageType::CLUSTERCULLING );
 
 const std::unordered_map<ShaderStageType, std::string> StageTypeToSuffixMap = {
-    { ShaderStageType::VERTEX, vertex_stage_suffix },
-    { ShaderStageType::FRAGMENT, fragment_stage_suffix },
-    { ShaderStageType::TESSELATION_EVAL, tesseval_stage_suffix },
-    { ShaderStageType::TESSELATION_CTRL, tessctrl_stage_suffix },
-    { ShaderStageType::GEOMETRY, geometry_stage_suffix },
-    { ShaderStageType::COMPUTE, compute_stage_suffix },
-    { ShaderStageType::RAYGEN, raygen_stage_suffix },
-    { ShaderStageType::ANYHIT, anyhit_stage_suffix },
-    { ShaderStageType::CLOSESTHIT, closeshit_stage_suffix },
-    { ShaderStageType::MISS, miss_stage_suffix },
-    { ShaderStageType::INTERSECTION, intersection_stage_suffix },
-    { ShaderStageType::CALLABLE, callable_stage_suffix },
-    { ShaderStageType::TASK, task_stage_suffix },
-    { ShaderStageType::MESH, mesh_stage_suffix },
-    { ShaderStageType::SUBPASSSHADING, subpassshading_stage_suffix },
-    { ShaderStageType::CLUSTERCULLING, clusterculling_stage_suffix },
+    { ShaderStageType::VERTEX, d_vertexStageSuffix },
+    { ShaderStageType::FRAGMENT, d_fragmentStageSuffix },
+    { ShaderStageType::TESSELATION_EVAL, d_tessevalStageSuffix },
+    { ShaderStageType::TESSELATION_CTRL, d_tessctrlStageSuffix },
+    { ShaderStageType::GEOMETRY, d_geometryStageSuffix },
+    { ShaderStageType::COMPUTE, d_computeStageSuffix },
+    { ShaderStageType::RAYGEN, d_raygenStageSuffix },
+    { ShaderStageType::ANYHIT, d_anyhitStageSuffix },
+    { ShaderStageType::CLOSESTHIT, d_closeshitStageSuffix },
+    { ShaderStageType::MISS, d_missStageSuffix },
+    { ShaderStageType::INTERSECTION, d_intersectionStageSuffix },
+    { ShaderStageType::CALLABLE, d_callableStageSuffix },
+    { ShaderStageType::TASK, d_taskStageSuffix },
+    { ShaderStageType::MESH, d_meshStageSuffix },
+    { ShaderStageType::SUBPASSSHADING, d_subpassshadingStageSuffix },
+    { ShaderStageType::CLUSTERCULLING, d_clustercullingStageSuffix },
 };
 
 const std::unordered_map<ShaderStageType, glslang_stage_t> GLSLANGStageToStageTypeMap = {
@@ -95,22 +95,22 @@ const std::unordered_map<ShaderStageType, glslang_stage_t> GLSLANGStageToStageTy
 };
 
 const std::unordered_map<std::string, ShaderStageType> SuffixToStageTypeMap = {
-    { vertex_stage_suffix, ShaderStageType::VERTEX },
-    { fragment_stage_suffix, ShaderStageType::FRAGMENT },
-    { tesseval_stage_suffix, ShaderStageType::TESSELATION_EVAL },
-    { tessctrl_stage_suffix, ShaderStageType::TESSELATION_CTRL },
-    { geometry_stage_suffix, ShaderStageType::GEOMETRY },
-    { compute_stage_suffix, ShaderStageType::COMPUTE },
-    { raygen_stage_suffix, ShaderStageType::RAYGEN },
-    { anyhit_stage_suffix, ShaderStageType::ANYHIT },
-    { closeshit_stage_suffix, ShaderStageType::CLOSESTHIT },
-    { miss_stage_suffix, ShaderStageType::MISS },
-    { intersection_stage_suffix, ShaderStageType::INTERSECTION },
-    { callable_stage_suffix, ShaderStageType::CALLABLE },
-    { task_stage_suffix, ShaderStageType::TASK },
-    { mesh_stage_suffix, ShaderStageType::MESH },
-    { subpassshading_stage_suffix, ShaderStageType::SUBPASSSHADING },
-    { clusterculling_stage_suffix, ShaderStageType::CLUSTERCULLING },
+    { d_vertexStageSuffix, ShaderStageType::VERTEX },
+    { d_fragmentStageSuffix, ShaderStageType::FRAGMENT },
+    { d_tessevalStageSuffix, ShaderStageType::TESSELATION_EVAL },
+    { d_tessctrlStageSuffix, ShaderStageType::TESSELATION_CTRL },
+    { d_geometryStageSuffix, ShaderStageType::GEOMETRY },
+    { d_computeStageSuffix, ShaderStageType::COMPUTE },
+    { d_raygenStageSuffix, ShaderStageType::RAYGEN },
+    { d_anyhitStageSuffix, ShaderStageType::ANYHIT },
+    { d_closeshitStageSuffix, ShaderStageType::CLOSESTHIT },
+    { d_missStageSuffix, ShaderStageType::MISS },
+    { d_intersectionStageSuffix, ShaderStageType::INTERSECTION },
+    { d_callableStageSuffix, ShaderStageType::CALLABLE },
+    { d_taskStageSuffix, ShaderStageType::TASK },
+    { d_meshStageSuffix, ShaderStageType::MESH },
+    { d_subpassshadingStageSuffix, ShaderStageType::SUBPASSSHADING },
+    { d_clustercullingStageSuffix, ShaderStageType::CLUSTERCULLING },
 };
 
 }  // namespace tire

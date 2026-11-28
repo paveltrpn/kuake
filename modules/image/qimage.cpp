@@ -16,15 +16,15 @@ import : image;
 namespace tire {
 
 // Palette lump file size in bytes.
-constexpr int32_t kMaxPaletteLumpSize{ 768 };
+constexpr auto d_maxPaletteLumpSize = int32_t{ 768 };
 
 //
-using paletteLumpType = std::array<std::byte, kMaxPaletteLumpSize>;
+using paletteLumpType = std::array<std::byte, d_maxPaletteLumpSize>;
 
 // Palette indices >= fullbrightStart ignore lighting (fullbright colors),
 // mirrors FULLBRIGHT_START in the reference. Reserved for future mdl skin
 // lighting work.
-export constexpr uint8_t kFullbrightStart{ 224 };
+export constexpr auto d_fullbrightStart = uint8_t{ 224 };
 
 // ============================================================================
 // ======================= QImage =============================================

@@ -19,9 +19,9 @@ import protocol;
 
 namespace tire {
 
-constexpr auto kServerHost = std::string_view{ "127.0.0.1" };
-constexpr auto kServerPort = uint16_t{ 45454 };
-constexpr auto kServerTickMilliseconds = uint64_t{ 16 };
+constexpr auto d_serverHost = std::string_view{ "127.0.0.1" };
+constexpr auto d_serverPort = uint16_t{ 45454 };
+constexpr auto d_serverTickMilliseconds = uint64_t{ 16 };
 
 // ============================================================================
 // ============== KuakeServer =================================================
@@ -42,7 +42,7 @@ export struct KuakeServer final {
     // with its own time reading. Returns 1 only on a terminal session
     // failure, for example a listen failure.
     auto run() -> int {
-        _session.listen( std::string{ kServerHost }, kServerPort );
+        _session.listen( std::string{ d_serverHost }, d_serverPort );
 
         auto sessionError = 0;
 
@@ -79,7 +79,7 @@ export struct KuakeServer final {
             }
 
             // The loop runs until the process is killed otherwise.
-            Time::sysSleep( static_cast<double>( kServerTickMilliseconds ) );
+            Time::sysSleep( static_cast<double>( d_serverTickMilliseconds ) );
         }
     }
 
@@ -124,14 +124,14 @@ private:
             return;
         }
 
-        if ( *code == sproto::kSigonSpawnMe ) {
+        if ( *code == sproto::d_sigonSpawnMe ) {
             log::info( "ks: signon spawn-me request received" );
 
             // Build signon spawn accepted reply: [SIGNON][SPAWN_ACCEPTED]
             _sendBuffer.flush();
 
             _sendBuffer.writeByte( sproto::GameMsgType::SIGNON );
-            _sendBuffer.writeUint32( sproto::kSigonSpawnAccepted );
+            _sendBuffer.writeUint32( sproto::d_sigonSpawnAccepted );
 
             const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
@@ -146,7 +146,7 @@ private:
             return;
         }
 
-        if ( *code == sproto::kSigonKickMe ) {
+        if ( *code == sproto::d_sigonKickMe ) {
             // A client side kick code is not a server concern.
             log::warning( "ks: unexpected signon kick code, dropped" );
 

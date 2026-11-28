@@ -17,7 +17,7 @@ import io;
 
 namespace tire {
 
-constexpr uint64_t kTerminateGraceMilliseconds{ 500 };
+constexpr auto d_terminateGraceMilliseconds = uint64_t{ 500 };
 
 // ======================================================================================
 // ==================== Process =========================================================
@@ -203,7 +203,7 @@ export struct Process final {
                             }
                         };
 
-                        uv_timer_start( &_killTimer, killTimerCallback, kTerminateGraceMilliseconds, 0 );
+                        uv_timer_start( &_killTimer, killTimerCallback, d_terminateGraceMilliseconds, 0 );
 
                         {
                             const std::scoped_lock lock{ _mutex };

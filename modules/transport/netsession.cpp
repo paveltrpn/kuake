@@ -22,9 +22,9 @@ import : tcpbridge;
 
 namespace tire {
 
-constexpr auto kQueueCapacity = size_t{ 8192 };
+constexpr auto d_queueCapacity = size_t{ 8192 };
 
-constexpr auto kWriterPollMilliseconds = uint64_t{ 2 };
+constexpr auto d_writerPollMilliseconds = uint64_t{ 2 };
 
 export enum class NetSessionStatus {
     //
@@ -160,8 +160,8 @@ private:
     Task<void> _pump{};
     Task<void> _writer{};
 
-    common::SPSCRingBuffer<std::vector<std::byte>> _incoming{ kQueueCapacity };
-    common::SPSCRingBuffer<std::vector<std::byte>> _outgoing{ kQueueCapacity };
+    common::SPSCRingBuffer<std::vector<std::byte>> _incoming{ d_queueCapacity };
+    common::SPSCRingBuffer<std::vector<std::byte>> _outgoing{ d_queueCapacity };
 
     std::atomic<NetSessionStatus> _status{ NetSessionStatus::IDLE };
     std::atomic<int> _sessionError{ 0 };
@@ -433,7 +433,7 @@ auto NetSession::readUntilTerminal() -> Task<int> {
 
 auto NetSession::writer() -> Task<void> {
     while ( true ) {
-        const auto timeoutStatus = co_await _scheduler->timeout( kWriterPollMilliseconds );
+        const auto timeoutStatus = co_await _scheduler->timeout( d_writerPollMilliseconds );
 
         if ( timeoutStatus != 0 ) {
             break;

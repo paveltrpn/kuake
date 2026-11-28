@@ -24,7 +24,7 @@ auto KuakeClient::loop() -> void {
     // Server connection session: its coroutines run on the libuv thread,
     // the render loop below only talks to them via the non-blocking
     // session API.
-    _session.connect( std::string{ kServerHost }, kServerPort );
+    _session.connect( std::string{ d_serverHost }, d_serverPort );
 
     // All pak work happens here, before the render loop: every *.pak
     // file from the id directory is loaded at startup and the mdl test
@@ -106,7 +106,7 @@ auto KuakeClient::sendSpawnMe() -> void {
     _clientState._sendBuffer.flush();
 
     _clientState._sendBuffer.writeByte( sproto::GameMsgType::SIGNON );
-    _clientState._sendBuffer.writeUint32( sproto::kSigonSpawnMe );
+    _clientState._sendBuffer.writeUint32( sproto::d_sigonSpawnMe );
 
     // A non-zero send result stays silent, the send-once guard stays false
     // and the next frame retries.
@@ -131,7 +131,7 @@ auto KuakeClient::sendKeepAlive() -> void {
     // terminal state.
     const auto now = tire::Time::sysDoubleTime();
 
-    if ( now - static_cast<double>( _clientState._lastKeepaliveSentTime ) >= kKeepaliveDelayMilliseconds / 1000.0 ) {
+    if ( now - static_cast<double>( _clientState._lastKeepaliveSentTime ) >= d_keepaliveDelayMilliseconds / 1000.0 ) {
         _clientState._sendBuffer.flush();
 
         // Build keepalive msg: [KEEPALIVE][NOW TIME]
@@ -238,7 +238,7 @@ auto KuakeClient::readFromServer() -> void {
                 continue;
             }
 
-            if ( *code == sproto::kSigonSpawnAccepted ) {
+            if ( *code == sproto::d_sigonSpawnAccepted ) {
                 _clientState._signonState = sproto::SignonEnum::SPAWNED;
 
                 log::info( "kc: spawn accepted" );
@@ -246,7 +246,7 @@ auto KuakeClient::readFromServer() -> void {
                 continue;
             }
 
-            if ( *code == sproto::kSigonKickMe ) {
+            if ( *code == sproto::d_sigonKickMe ) {
                 log::warning( "kc: signon kick received" );
 
                 _isRun = false;

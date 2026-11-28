@@ -8,19 +8,19 @@ export module pak : structs;
 
 namespace tire {
 
-inline constexpr size_t pakMagicSize{ 4 };
-inline constexpr size_t pakEntryNameSize{ 56 };
-inline constexpr size_t pakEntrySize{ 64 };
+constexpr auto d_pakMagicSize = size_t{ 4 };
+constexpr auto d_pakEntryNameSize = size_t{ 56 };
+constexpr auto d_pakEntrySize = size_t{ 64 };
 inline constexpr const char* pakMagic{ "PACK" };
 
 struct PakHeaderRaw {
-    char _id[pakMagicSize]{};
+    char _id[d_pakMagicSize]{};
     std::int32_t _offset{};
     std::int32_t _size{};
 };
 
 struct PakEntryRaw {
-    char _name[pakEntryNameSize]{};
+    char _name[d_pakEntryNameSize]{};
     std::int32_t _offset{};
     std::int32_t _size{};
 };

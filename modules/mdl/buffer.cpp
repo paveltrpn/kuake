@@ -168,15 +168,15 @@ export struct MdlBuffer final {
                     // so any fallback direction is safe.
                     const auto normalIndex = static_cast<size_t>( packed._normalIndex );
 
-                    if ( normalIndex >= mdlAnorms.size() ) {
+                    if ( normalIndex >= d_mdlAnorms.size() ) {
                         log::warning( "MdlBuffer triangle {} corner {} normal index {} out of range, anorms table size is {}",
-                                        triIndex, corner, normalIndex, mdlAnorms.size() );
+                                        triIndex, corner, normalIndex, d_mdlAnorms.size() );
 
                         vertexData[corner * 6 + 3] = 0.0f;
                         vertexData[corner * 6 + 4] = 0.0f;
                         vertexData[corner * 6 + 5] = 1.0f;
                     } else {
-                        const auto& normal = mdlAnorms[normalIndex];
+                        const auto& normal = d_mdlAnorms[normalIndex];
 
                         vertexData[corner * 6 + 3] = normal[0];
                         vertexData[corner * 6 + 4] = normal[1];

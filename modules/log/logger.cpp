@@ -18,9 +18,9 @@ import common;
 
 namespace tire::log {
 
-constexpr size_t kQueueCapacity{ 8192 };
-constexpr size_t kQueueBatchSize{ 256 };
-constexpr size_t kWaitForDataMsec{ 100 };
+constexpr auto d_queueCapacity = size_t{ 8192 };
+constexpr auto d_queueBatchSize = size_t{ 256 };
+constexpr auto d_waitForDataMsec = size_t{ 100 };
 
 export enum class LogLevel {
     //
@@ -121,7 +121,7 @@ private:
 
     auto workerFunc( std::stop_token stoken ) -> void {
         while ( !stoken.stop_requested() && !_queue.isStopped() ) {
-            const auto batch = _queue.popBatch( kQueueBatchSize, std::chrono::milliseconds( kWaitForDataMsec ) );
+            const auto batch = _queue.popBatch( d_queueBatchSize, std::chrono::milliseconds( d_waitForDataMsec ) );
 
             for ( const auto& msg : batch ) {
                 writeToDisk( msg );
@@ -131,7 +131,7 @@ private:
         }
 
         while ( true ) {
-            const auto batch = _queue.tryPopBatch( kQueueBatchSize );
+            const auto batch = _queue.tryPopBatch( d_queueBatchSize );
 
             if ( batch.empty() ) {
                 break;
@@ -166,7 +166,7 @@ private:
     inline static bool _initSuccess{ false };
 
 private:
-    common::MPMCRingBuffer<LogMessage> _queue{ kQueueCapacity };
+    common::MPMCRingBuffer<LogMessage> _queue{ d_queueCapacity };
     std::jthread _worker;
     std::ofstream _file;
 };

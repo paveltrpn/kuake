@@ -54,7 +54,7 @@ public:
             throw std::runtime_error( std::format( "pak: short read on header: {}", _path.string() ) );
         }
 
-        if ( std::memcmp( _data.data(), pakMagic, pakMagicSize ) != 0 ) {
+        if ( std::memcmp( _data.data(), pakMagic, d_pakMagicSize ) != 0 ) {
             throw std::runtime_error( std::format( "pak: bad magic, not a PAK file: {}", _path.string() ) );
         }
 
@@ -108,25 +108,25 @@ private:
     }
 
     auto parseDirectory( size_t dirOffset, size_t dirSize ) -> void {
-        if ( ( dirSize % pakEntrySize ) != 0 ) {
+        if ( ( dirSize % d_pakEntrySize ) != 0 ) {
             throw std::runtime_error( std::format( "pak: directory size {} is not a multiple of {}: {}", dirSize,
-                                                   pakEntrySize, _path.string() ) );
+                                                   d_pakEntrySize, _path.string() ) );
         }
 
         if ( ( dirOffset + dirSize ) > _data.size() ) {
             throw std::runtime_error( std::format( "pak: truncated directory: {}", _path.string() ) );
         }
 
-        const auto entryCount{ dirSize / pakEntrySize };
+        const auto entryCount{ dirSize / d_pakEntrySize };
 
         _entries.reserve( entryCount );
 
         for ( size_t i{ 0 }; i < entryCount; ++i ) {
             auto raw{ PakEntryRaw{} };
 
-            std::memcpy( &raw, _data.data() + dirOffset + ( i * pakEntrySize ), sizeof( PakEntryRaw ) );
+            std::memcpy( &raw, _data.data() + dirOffset + ( i * d_pakEntrySize ), sizeof( PakEntryRaw ) );
 
-            _entries.push_back( PakEntry{ std::string{ raw._name, strnlen( raw._name, pakEntryNameSize ) },
+            _entries.push_back( PakEntry{ std::string{ raw._name, strnlen( raw._name, d_pakEntryNameSize ) },
                                           static_cast<std::uint32_t>( raw._offset ),
                                           static_cast<std::uint32_t>( raw._size ) } );
         }

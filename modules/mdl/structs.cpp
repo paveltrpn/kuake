@@ -10,10 +10,10 @@ export module mdl : structs;
 
 namespace tire {
 
-export inline constexpr size_t mdlNameSize{ 16 };
+export constexpr auto d_mdlNameSize = size_t{ 16 };
 
 /* magic number: "IDPO" */
-inline constexpr int32_t mdlMagic{ ( 'O' << 24 ) + ( 'P' << 16 ) + ( 'D' << 8 ) + 'I' };
+constexpr auto d_mdlMagic = int32_t{ ( 'O' << 24 ) + ( 'P' << 16 ) + ( 'D' << 8 ) + 'I' };
 
 /* 0 = synchron, 1 = random */
 export enum class MdlSyncType : int32_t {
@@ -124,7 +124,7 @@ export struct MdlVertex {
 export struct MdlSimpleFrame {
     MdlVertex _bboxMin{};                   // bounding box min
     MdlVertex _bboxMax{};                   // bounding box max
-    std::array<char, mdlNameSize> _name{};  // frame name
+    std::array<char, d_mdlNameSize> _name{};  // frame name
     std::vector<MdlVertex> _verts{};        // vertex list of the frame
 };
 

@@ -21,9 +21,9 @@ import : pak;
 namespace tire {
 
 // Quake palette lump: entry path inside the paks and its fixed byte size.
-constexpr size_t paletteLumpSize{ 768 };
+constexpr auto d_paletteLumpSize = size_t{ 768 };
 
-constexpr std::string_view paletteLumpPath{ "gfx/palette.lmp" };
+constexpr auto d_paletteLumpPath = std::string_view{ "gfx/palette.lmp" };
 
 // ============================================================================
 // ============== PakCollection ===============================================
@@ -69,16 +69,16 @@ public:
             _paks.push_back( std::make_shared<Pak>( pakPath ) );
         }
 
-        const auto paletteData{ get( paletteLumpPath ) };
+        const auto paletteData{ get( d_paletteLumpPath ) };
 
         if ( !paletteData.has_value() ) {
             throw std::runtime_error(
-                std::format( "pak: palette entry {} not found in {}", paletteLumpPath, _path.string() ) );
+                std::format( "pak: palette entry {} not found in {}", d_paletteLumpPath, _path.string() ) );
         }
 
-        if ( paletteData->size() != paletteLumpSize ) {
-            throw std::runtime_error( std::format( "pak: palette entry {} has size {} bytes, expected {}", paletteLumpPath,
-                                                   paletteData->size(), paletteLumpSize ) );
+        if ( paletteData->size() != d_paletteLumpSize ) {
+            throw std::runtime_error( std::format( "pak: palette entry {} has size {} bytes, expected {}", d_paletteLumpPath,
+                                                   paletteData->size(), d_paletteLumpSize ) );
         }
 
         std::memcpy( _palette.data(), paletteData->data(), _palette.size() );
@@ -120,7 +120,7 @@ public:
     }
 
     [[nodiscard]]
-    auto palette() const -> std::array<std::byte, paletteLumpSize> {
+    auto palette() const -> std::array<std::byte, d_paletteLumpSize> {
         //
         return _palette;
     }
@@ -130,7 +130,7 @@ private:
 
     std::vector<std::shared_ptr<Pak>> _paks{};
 
-    std::array<std::byte, paletteLumpSize> _palette{};
+    std::array<std::byte, d_paletteLumpSize> _palette{};
 };
 
 }  // namespace tire

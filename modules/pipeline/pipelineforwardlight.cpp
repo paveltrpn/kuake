@@ -21,9 +21,9 @@ import : pipeline;
 
 namespace tire {
 
-// Lights UBO byte layout (std140): vec4 posRadius[maxOmniLights] @ 0, vec4
-// colorIntensity[maxOmniLights] @ 256, int lightsCount @ 512, padded to
-// lightsUboBytes (block alignment 16). Must match the packing in DrawVisitor.
+// Lights UBO byte layout (std140): vec4 posRadius[d_maxOmniLights] @ 0, vec4
+// colorIntensity[d_maxOmniLights] @ 256, int lightsCount @ 512, padded to
+// d_lightsUboBytes (block alignment 16). Must match the packing in DrawVisitor.
 
 // ============================================================================
 // ====================== PipelineForwardLight ================================
@@ -327,8 +327,8 @@ public:
     // writes exactly once on the first frame before the first submit - safe
     // with any number of frames in flight.
     auto updateLights( const void* data, const size_t size ) -> void override {
-        if ( size > lightsUboBytes ) {
-            log::fatal( "lights data block of {} bytes exceeds the lights UBO size {}", size, lightsUboBytes );
+        if ( size > d_lightsUboBytes ) {
+            log::fatal( "lights data block of {} bytes exceeds the lights UBO size {}", size, d_lightsUboBytes );
         }
 
         if ( std::memcmp( _lightsMapped, data, size ) == 0 ) {
@@ -346,7 +346,7 @@ private:
             //
             .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
             .pNext = nullptr,
-            .size = lightsUboBytes,
+            .size = d_lightsUboBytes,
             .usage = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         };
@@ -391,7 +391,7 @@ private:
             //
             .buffer = _lightsBuffer,
             .offset = 0,
-            .range = lightsUboBytes,
+            .range = d_lightsUboBytes,
         };
 
         const auto write = VkWriteDescriptorSet{

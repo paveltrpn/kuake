@@ -137,10 +137,10 @@ export enum class EntityAlpha : uint8_t {
     ONE = 255,  // Entity is fully opaque (highest possible alpha).
 };
 
-export constexpr auto kEntScaleDefault{ 16 };  // Equivalent to float 1.0f due to byte packing.
-export constexpr auto kDefaultSoundPacketVolume{ 255 };
-export constexpr auto kDefaultSoundPacketAttenuation{ 1.0f };
-export constexpr auto kDefaultViewHeight{ 22 };  // Defaults for clientinfo messages.
+export constexpr auto d_entScaleDefault = int32_t{ 16 };  // Equivalent to float 1.0f due to byte packing.
+export constexpr auto d_defaultSoundPacketVolume = int32_t{ 255 };
+export constexpr auto d_defaultSoundPacketAttenuation = float{ 1.0f };
+export constexpr auto d_defaultViewHeight = int32_t{ 22 };  // Defaults for clientinfo messages.
 
 // Entity alpha and entity scale conversion helpers.
 
@@ -188,15 +188,15 @@ export auto entityAlphaToSave( const EntityAlpha alpha ) -> float {
 // Convert entity scale to byte.
 export auto entScaleEncode( const float scale ) -> float {
     if ( scale == 0.0f ) {
-        return kEntScaleDefault;
+        return d_entScaleDefault;
     }
 
-    return scale * static_cast<float>( kEntScaleDefault );
+    return scale * static_cast<float>( d_entScaleDefault );
 }
 
 // Convert entity scale to float for rendering.
 export auto entScaleDecode( const uint8_t scale ) -> float {
-    return static_cast<float>( scale ) / static_cast<float>( kEntScaleDefault );
+    return static_cast<float>( scale ) / static_cast<float>( d_entScaleDefault );
 }
 
 /* Game types sent by serverinfo, they select the intermission screen */
