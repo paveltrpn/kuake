@@ -126,7 +126,7 @@ private:
     // Sends the connection handshake request once per session, only when
     // the transport is connected and the client is still alone. TCP needs
     // no resend, a failed queue attempt retries on the next frame.
-    auto sendHandshake() -> void;
+    auto sendSpawnMe() -> void;
 
     // Utility function that sends keep alive in some period.
     auto sendKeepAlive() -> void;

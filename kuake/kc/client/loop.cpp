@@ -72,7 +72,7 @@ auto KuakeClient::loop() -> void {
 
         readFromServer();
 
-        sendHandshake();
+        sendSpawnMe();
 
         sendKeepAlive();
 
@@ -88,7 +88,7 @@ auto KuakeClient::loop() -> void {
     windowShouldClose();
 }
 
-auto KuakeClient::sendHandshake() -> void {
+auto KuakeClient::sendSpawnMe() -> void {
     if ( _session.status() != NetSessionStatus::CONNECTED ) {
         return;
     }

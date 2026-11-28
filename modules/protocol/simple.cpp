@@ -29,6 +29,9 @@ export enum SignonEnum {
     SPAWNED
 };
 
+export uint32_t kSigonSpawnMe{ 1 };
+export uint32_t kSigonKickMe{ 2 };
+
 export enum GameMsgType : uint8_t {
     //
     MOVE = 1,
@@ -42,7 +45,7 @@ export enum GameMsgType : uint8_t {
 // ============================================================================
 
 export struct ClientState final {
-    int _signonState{};
+    SignonEnum _signonState{};
 
     // Time reading of the last keepalive received from the server (cl.mtime[0]
     // parity); only the game loop writes it.
