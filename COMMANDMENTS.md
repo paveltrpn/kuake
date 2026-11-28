@@ -86,6 +86,8 @@ Follow it and all will be ok.
   
 - Comment line always starts with uppercase character and have trailing dot.  
   
+- Define module partition (exported module ) level constants as `constexpr auto d_{someName} = type{initializer};`. Prefix `d_` is refer to `#define`.  
+  
 ### Project specific
 - I place a quake 1 engine related facts and descriptions in `spec` directory, you can watch it when you struggle at implementation.
   
