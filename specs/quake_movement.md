@@ -1,36 +1,163 @@
-Here is the extended, structurally refined solution. It strictly adheres to your C++23 preferences (`std::expected`, `std::span`, trailing return types, brace initialization, `_camelCase` private members) and mirrors the Ironwail/Quake architecture (`CL_BaseMove` → `SV_ClientThink` → `SV_AirMove`).
+# Quake movement: input → usercmd → server physics → snapshot
+
+> Revision note. Drafted against an early transport sketch (`runNetSession`
+> coroutine in the client, a `transport : msgcodec` partition,
+> `tire::log::SPSCRingBuffer`). The transport layer has since been implemented
+> differently; this revision pins the movement pipeline onto the real modules:
+> `transport::NetSession` over `transport::TcpBridge` over `io::Scheduler`,
+> `sproto` game messages from the `protocol` module, and `common::msgcodec` /
+> `common::SendBuffer` / `common::SPSCRingBuffer`. Sections 0-1 describe the
+> code as it exists today; the Set 1-3 code blocks are the remaining design
+> work, mapped onto the real integration points in the wiring checklist.
 
 ---
 
-## 🏗️ Overall Structural Pipeline (Ironwail Model)
+## 🏗️ 0. Transport reality (what exists today)
 
-This is the exact data flow from keystroke to rendered frame, designed for authoritative server physics and client-side prediction readiness.
+### 0.1 Layering
 
-1. **Client: Input Accumulation** (Main Thread)  
-   `GLFW` callbacks → `MoveInputState::onKey()` / `onMouseMotion()` → Lock-free push of raw `InputEventSct` records into the fixed-capacity `SPSCRingBuffer` (drop-oldest on overflow, never blocks the input thread).
-2. **Client: Command Building** (Net Thread, pre-send)  
-   `MoveInputState::collect()` → `tryPopBatch()` drain → In-order replay into latched key flags + accumulated, per-event clamped view angles → `UserCmdBuilder::build()` → Converts replayed intent into a deterministic `UserCmdSct` (absolute angles, scaled move values, monotonically increasing `_sequence`).
-3. **Client: Encode & Send** (Net Thread)  
-   `tire::msgcodec` free functions serialize `UserCmdSct` into a little-endian binary payload → Wrapped in `GameMsgType::MOVE` frame → Sent via `libuv` TCP bridge.
-4. **Server: Receive & Decode** (Net Thread)  
-   `libuv` read callback → `decodeUserCmd()` parses the frame using `std::expected` for zero-cost, exception-free error handling.
-5. **Server: Compute Physics** (Net/Server Thread)  
-   `playerApplyUserCmd()` executes the Quake movement pipeline:  
-   `Wish Velocity` → `Friction (stub)` → `Accelerate (SV_AirMove logic)` → `Collide & Slide (stub)` → `Integrate (X-Y plane lock)`.  
-   *Server updates authoritative `PlayerStateSct`.*
-6. **Server: Encode & Send Snapshot** (Net Thread)  
-   Authoritative state + echoed `_sequence` + `serverTime` → Serialized into `GameMsgType::SNAPSHOT` frame → Sent back to client.
-7. **Client: Receive & Decode Snapshot** (Net Thread)  
-   `libuv` read callback → `decodeSnapshot()` parses frame → Stored thread-safely in `UserCmdSnapshot`.
-8. **Client: Render Application** (Main Thread)  
-   `hostFrame()` → `UserCmdSnapshot::load()` → Applies `origin` to camera position and `viewAngles` to camera azimuth/elevation. Renderer never blocks on network I/O.
+```
+kc/client KuakeClient                          ks/server KuakeServer
+  game loop, main thread                        16 ms tick loop, main thread
+      │ connect / status / trySend / tryPop / close      │ listen / drain
+      ▼                                       ▼
+transport::NetSession (:netsession)
+  _outgoing SPSC ring (game → uv), _incoming SPSC ring (uv → game), 8192 slots each,
+  atomic status / sessionError; pump + writer coroutines on the Scheduler uv thread
+      ▼
+transport::TcpBridge (:tcpbridge)
+  TcpFrameCodec framing, coroutine API, _sessionMutex around codec/connection/queue
+      ▼
+io::Scheduler / TcpConnection / TcpListener        (single libuv thread)
+```
+
+Every frame on the wire is `[4-byte big-endian length][payload]`, payload cap
+1 MiB by default; a message payload starts with one `sproto::GameMsgType` byte.
+
+### 0.2 NetSession contract (as implemented)
+
+| Call | Semantics |
+|---|---|
+| `connect(host, port)` / `listen(host, port)` | Fire-and-forget, single shot; status → `CONNECTING`. |
+| `status()` | `IDLE → CONNECTING → CONNECTED → (FAILED \| CLOSED)`. `CONNECTED` means transport only; the app-level handshake belongs to the game plane. |
+| `trySend(span)` | 0 queued; `UV_EMSGSIZE` over 1 MiB; `UV_ECANCELED` closing/closed; session error when `FAILED`; `UV_ENOTCONN` otherwise. A full `_outgoing` ring silently evicts the oldest payload (accepted by design). |
+| `tryPop()` | Drains `_incoming` first, then reports: 0 + payload; `UV_EAGAIN` alive and empty (also while `CONNECTING`); `UV_ECANCELED` closed; `UV_ENOTCONN` never connected; otherwise the terminal session error. |
+| `close()` | Rejects new work, closes the bridge; status transitions happen in the coroutines. |
+
+Server pump accepts clients one after another: on client departure
+(`UV_EOF` or read error) it flips the status back to `CONNECTING`, drains
+`_outgoing` of the departed client (a `trySend` in the window is rejected with
+`UV_ENOTCONN`), resets codec/queues in `TcpBridge::accept()` and serves the
+next client. The incoming ring is not drained across clients (a stale
+keepalive is harmless). Client pump connects with retry
+(`TcpBridgeRetryOptions`: 16 attempts, 100 ms) and reads forever.
+
+Lifecycle: `~NetSession` joins the uv-thread coroutines by spinning on done
+flags; a `NetSession` must be destroyed before `Scheduler::shutdown()`. Both
+`KuakeClient` and `KuakeServer` die before `finalize()` in their `main`s.
+
+### 0.3 Threading model
+
+- `io::Scheduler` runs `uv_run` on its own thread, started by
+  `Scheduler::init()` in both `kc/main.cpp` and `ks/main.cpp`.
+- Coroutine prologues run on the calling thread until the first suspension;
+  everything after resumes on the uv thread. All `NetSession` coroutines
+  (client/server pump, writer) live entirely on the uv thread.
+- The game plane is the main thread in both processes. It touches only the
+  five synchronous methods; the only cross-thread queues are the two SPSC
+  rings inside `NetSession`.
+- GLFW callbacks (`eventWithKeycode`) fire on the main thread inside
+  `pollEvents()`; there is no net-side input consumer.
 
 ---
 
-## 📦 Set 1: Client Input & Command Building
+## 🏗️ 1. Current message plane (handshake / keepalive)
+
+Endpoints: `127.0.0.1:45454`, duplicated in `kc/client/sessiondef.cpp` and
+`ks/server/server.cpp`. Message builders use the reused per-side
+`common::SendBuffer` (1024 bytes, `flush()`/`data()`), parsers use
+`common::msgcodec` (`std::expected` + `ParseError`).
+
+| Message | Layout |
+|---|---|
+| Connect request | `[HANDSHAKE=4][CONNECT=0x01]["QUAKE"+NUL][version=3]` |
+| Accept | `[HANDSHAKE][ACCEPT=0x81]` |
+| Reject | `[HANDSHAKE][REJECT=0x82][reason+NUL]` |
+| Keepalive c→s | `[KEEPALIVE=3][float client now]`, paced 250 ms |
+| Keepalive s→c | `[KEEPALIVE][float server now]` (echo age ≈ full round trip) |
+
+Client per-frame order (`KuakeClient::loop`): `pollEvents` → `sendKeyEvents`
+→ `EngControl::execute` → `Time::hostAdvanceTime(frameDt)` → `readFromServer`
+→ `sendHandshake` → `sendKeepAlive` → `updateScreen`. Handshake state is the
+game-plane `KlientStateEnum {ALONE, HANDHAKE_DONE}` plus a send-once guard
+that retries on the next frame after a failed queue attempt.
+
+Server (`KuakeServer::run`): `listen` once, then an infinite 16 ms tick
+(`Time::sysSleep`) that drains `tryPop` and dispatches: `HANDSHAKE` handled
+regardless of state (a status poll can miss a fast disconnect/re-accept swap
+between ticks); other traffic only after the handshake; a version-mismatch
+reject leaves the session up, the client exits itself and the pump re-accepts.
+
+Warts to keep in mind while wiring movement:
+
+- `readFromServer` checks `status() == CONNECTED` **before** each `tryPop`,
+  so frames queued before a terminal error are skipped. `tryPop`'s contract
+  drains first (the server loop already does). Align the client to drain-first
+  when MOVE traffic lands.
+- In `readFromServer` the outer `switch (_networkState)` `case ALONE` has no
+  `break` and falls through into `HANDHAKE_DONE` (harmless today: the
+  handshake payload hits `updateState`'s default). Keep all game-message
+  dispatch inside `updateState` so the fallthrough stays correct.
+- `UV_EAGAIN` as the "alive and empty" signal is marked `NOTE ... change it`
+  in both the client and server drain loops.
+- `_outgoing` is drop-oldest on full: fine for keepalives, lossy for reliable
+  game data. See `kuake_vs_ironwail_net.md` (the `tryPush` section) before
+  MOVE/SNAPSHOT traffic relies on delivery.
+- The server serves one client at a time; a new client replaces the previous
+  one (codec reset, queue clear).
+
+---
+
+## 🏗️ 2. Target movement pipeline (keystroke → rendered frame)
+
+Ironwail mapping (`CL_BaseMove` → `SV_ClientThink` → `SV_AirMove`) on top of
+the real transport:
+
+1. **Client: input accumulation** (main thread, GLFW callbacks).
+   `MoveInputState::onKey()` / `onMouseMotion()` push raw `InputEventSct`
+   records into a fixed-capacity `common::SPSCRingBuffer` (drop-oldest, never
+   blocks). Same-thread event queue à la Quake's `com_eventQueue`: producer
+   and consumer are both the main thread; the uv thread never sees raw input.
+2. **Client: command building** (main thread, game loop, inside
+   `sendKeyEvents()` — the `CL_BaseMove` + `CL_SendCmd` slot).
+   `collect()` drains one batch per frame → in-order replay into latched key
+   flags + per-event clamped view angles → `UserCmdBuilder::build()` →
+   deterministic `UserCmdSct`.
+3. **Client: encode & send** (main thread). `msgcodec` little-endian payload
+   → `[MOVE][sequence][clientTime][angles][moves]` → `_session.trySend()`;
+   the uv-side writer coroutine flushes the `_outgoing` ring to TCP.
+4. **Server: receive** (uv reader pump decodes frames into `_incoming`; the
+   16 ms server tick drains `tryPop`) → `decodeUserCmd()`.
+5. **Server: physics** (server tick). `playerApplyUserCmd()` runs the Quake
+   order: wish velocity → friction (stub) → accelerate → collide & slide
+   (stub) → integrate (X-Y plane lock). Server updates the authoritative
+   `PlayerStateSct`, angles copied from the cmd.
+6. **Server: snapshot** (server tick). `[SNAPSHOT][sequence echo][serverTime]
+   [origin][velocity][angles]` → `trySend()`.
+7. **Client: receive snapshot** (main-thread drain in `readFromServer` →
+   `updateState`) → latest-wins `std::optional<SnapshotSct>`.
+8. **Client: render application** (main thread, `updateScreen()`). Applies
+   `origin` + `viewAngles` to the camera. No locks: `updateState` and
+   `updateScreen` share the main thread, unlike the earlier cross-thread
+   draft.
+
+---
+
+## 📦 Set 1: Client input & command building (design)
 
 ### `kuake/kc/client/inputstate.cpp`
-*Lock-free input event queue. Main thread pushes raw events, net thread drains and replays them.*
+*Lock-free input event queue. GLFW callbacks push raw events, the game loop
+drains and replays them per frame.*
 
 ```cpp
 module;
@@ -40,7 +167,7 @@ module;
 
 export module client : inputstate;
 
-import log;
+import common;
 
 import : keys;
 
@@ -71,7 +198,7 @@ export struct MoveInputState final {
     auto operator=( const MoveInputState& ) -> MoveInputState& = delete;
     ~MoveInputState() = default;
 
-    // ============ Producer thread only (main thread GLFW callbacks) ============
+    // ============ Producer side (GLFW callbacks, main thread) ============
 
     // Raw event push only: no sensitivity math, no clamping, no locking.
     auto onKey( KeyCode key, bool down ) -> void {
@@ -82,10 +209,9 @@ export struct MoveInputState final {
         _events.push( InputEventSct{ ._type = InputEventType::MOUSE_MOTION, ._dx = dx, ._dy = dy } );
     }
 
-    // ============ Consumer thread only (libuv net-session thread) ============
+    // ============ Consumer side (game loop, main thread) ============
 
     auto collect() -> MoveIntentSct {
-        // Drain everything pending (up to capacity) in one batch per net tick.
         const auto events = _events.tryPopBatch( _eventCapacity );
 
         for ( const auto& event : events ) {
@@ -100,13 +226,14 @@ export struct MoveInputState final {
                 _yaw -= event._dx * _mouseSensitivity;
                 _pitch -= event._dy * _mouseSensitivity;
 
-                // Clamp per event: batch-level clamping would differ when intermediate sums overshoot and return.
+                // Clamp per event: batch-level clamping would differ when
+                // intermediate sums overshoot and return.
                 if ( _pitch > _maxPitch ) { _pitch = _maxPitch; }
                 if ( _pitch < _minPitch ) { _pitch = _minPitch; }
             }
         }
 
-        auto intent = MoveIntentSct{
+        const auto intent = MoveIntentSct{
             ._forward = _forward,
             ._back = _back,
             ._moveLeft = _moveLeft,
@@ -123,9 +250,9 @@ private:
     static constexpr float _maxPitch{ 80.0f };
     static constexpr float _minPitch{ -80.0f };
 
-    tire::log::SPSCRingBuffer<InputEventSct> _events{ _eventCapacity };
+    common::SPSCRingBuffer<InputEventSct> _events{ _eventCapacity };
 
-    // Consumer-only latched state: touched by exactly one thread, no locking.
+    // Consumer-only latched state: touched by exactly one thread.
     bool _forward{ false };
     bool _back{ false };
     bool _moveLeft{ false };
@@ -138,16 +265,31 @@ private:
 }  // namespace tire
 ```
 
-#### Concurrency notes
+#### Concurrency notes (corrected)
 
-- **SPSC contract**: Exactly one producer — the main thread (GLFW callbacks `onKey()` / `onMouseMotion()`); exactly one consumer — the libuv net-session thread that runs `runNetSession` (the network session lives on the bridge's own libuv thread). `collect()` must be called from exactly that one thread; the latched key flags and accumulated angles then need no locking at all.
-- **Drop-oldest on overflow**: With a fixed capacity of 256 events (~4 KB), overflow is only possible when the net thread stalls across many input events; the oldest events are then evicted. This is the mirror image of Quake3's `com_eventQueue` (`MAX_QUED_EVENTS = 128`, drops the *newest* with a warning): dropping the *oldest* is safer for latch semantics, since the last event per key is more likely retained and the final latched state stays closest to truth.
-- **Producer never blocks**: `push()` is lock-free and drop-oldest, so a stalled net thread can never stall the input thread — the same guarantee Quake's event queue gives the frame thread.
-- **One small allocation per collect**: `tryPopBatch()` returns a `std::vector` — one small allocation per net tick (20-60 Hz) is accepted; the existing `tire::log::SPSCRingBuffer` (`modules/log/queue.cpp`, re-exported by `import log;`) is reused as-is, no queue API changes.
-- **Fixes the previous draft's latent bug**: `collect()` used to read `_mouseDx` / `_mouseDy` that `onMouseMotion()` never wrote, and `viewAngles()` re-acquired the mutex a second time. Both are gone — the intent now carries absolute `_viewAngles` computed during replay.
+- **SPSC contract, today**: producer = GLFW callbacks (`onKey()` /
+  `onMouseMotion()` from `eventWithKeycode` inside `pollEvents()`); consumer
+  = the game loop calling `collect()` in `sendKeyEvents()`. Both run on the
+  **main thread** — the ring is Quake's `com_eventQueue` pattern (batch and
+  decouple callback-time input from loop-time processing), not a cross-thread
+  handoff. The earlier "consumer is the libuv net-session thread" claim is
+  gone: no game coroutine exists, the uv thread only runs `NetSession`'s
+  pump/writer behind `trySend`/`tryPop`.
+- **Drop-oldest on overflow**: capacity 256 events; overflow only when the
+  game loop stalls across many input events. Dropping the *oldest* keeps the
+  final latched state closest to truth (mirror image of Quake3's
+  `com_eventQueue`, which drops the newest with a warning).
+- **Producer never blocks**: `push()` is lock-free and drop-oldest.
+- **One small allocation per collect**: `tryPopBatch()` returns a
+  `std::vector`; one allocation per frame is accepted. The queue is
+  `common::SPSCRingBuffer` (`modules/common/queue.cpp`), not `log`.
+- **Wiring gap**: the `Input` interface already declares `mouseMotion(dx, dy)`
+  but no GLFW cursor-position callback feeds it yet (cursor grab code is
+  commented out in `loop.cpp`). Movement wiring must add the callback.
 
 ### `kuake/kc/client/usercmd.cpp`
-*Mirrors `CL_BaseMove`. Converts boolean intent into scaled, clamped movement values.*
+*Mirrors `CL_BaseMove`. Converts boolean intent into scaled, clamped movement
+values.*
 
 ```cpp
 module;
@@ -158,7 +300,8 @@ module;
 
 export module client : usercmd;
 
-import transport;
+import protocol;
+
 import : inputstate;
 
 namespace tire {
@@ -190,7 +333,7 @@ export struct UserCmdBuilder final {
             cmd._sideMove *= _speedKeyFactor;
         }
 
-        // Courtesy clamp (server is authoritative and will clamp again)
+        // Courtesy clamp (server is authoritative and will clamp again).
         cmd._forwardMove = std::clamp( cmd._forwardMove, -_maxSpeed, _maxSpeed );
         cmd._sideMove = std::clamp( cmd._sideMove, -_maxSpeed, _maxSpeed );
 
@@ -203,11 +346,52 @@ export struct UserCmdBuilder final {
 
 ---
 
-## 📦 Set 2: Transport & Serialization (Net Interaction)
+## 📦 Set 2: Wire encoding with the existing modules (design)
 
-*Upgraded to use C++23 `std::expected` and `std::span` for robust, zero-allocation parsing.*
+No new transport partition. `sproto::GameMsgType` already reserves `MOVE`
+and `SNAPSHOT`; codec helpers belong to the `protocol` module (both `kc` and
+`ks` link it), built on `common::msgcodec` writers/readers.
 
-### `modules/transport/msgcodec.cpp`
+### 2.1 Protocol struct extension — `modules/protocol/protocol.cpp`
+
+`UserCmdSct` gains the prediction-ready fields; a snapshot struct is added
+next to it:
+
+```cpp
+/* User movement command payload of the clc_move message */
+export struct UserCmdSct {
+    std::array<float, 3> _viewAngles{};
+
+    // Intended velocities.
+    float _forwardMove{};
+    float _sideMove{};
+    float _upMove{};
+
+    // Monotonic per-session command index, echoed by the snapshot.
+    uint32_t _sequence{};
+
+    // Client time reading when the command was built, echoed for ping
+    // measurement (cl.mtime[0] / SV_ReadClientMove parity).
+    float _clientTime{};
+};
+
+/* Authoritative player state snapshot payload, server to client */
+export struct SnapshotSct {
+    std::array<float, 3> _origin{};
+    std::array<float, 3> _velocity{};
+    std::array<float, 3> _viewAngles{};
+
+    uint32_t _sequence{};  // Last applied usercmd sequence.
+    float _serverTime{};
+};
+```
+
+### 2.2 `modules/protocol/gamemsg.cpp` (new partition, exported by `interface.cpp`)
+
+Note for the future implementation: `protocol` currently has no module
+dependencies in CMakeLists, so this partition's `import common;` requires
+adding `common` to `kuake_module(protocol ...)` DEPS (one CMakeLists line +
+`cmake ..`).
 
 ```cpp
 module;
@@ -218,67 +402,22 @@ module;
 #include <span>
 #include <vector>
 
-export module transport : msgcodec;
+export module protocol : gamemsg;
+
+import common;
 
 import : protocol;
+import : simple;
 
 namespace tire {
 
-export enum class GameMsgType : uint8_t {
-    MOVE = 1,
-    SNAPSHOT = 2,
-    KEEPALIVE = 3
-};
-
-export enum class ParseError : uint8_t {
-    Success = 0,
-    InsufficientData,
-    InvalidMessageType,
-    MalformedPayload
-};
-
-}  // namespace tire
-
-namespace tire::msgcodec {
-
-export auto writeUint32( std::vector<std::byte>& out, uint32_t value ) -> void {
-    out.push_back( static_cast<std::byte>( value & 0xffU ) );
-    out.push_back( static_cast<std::byte>( ( value >> 8U ) & 0xffU ) );
-    out.push_back( static_cast<std::byte>( ( value >> 16U ) & 0xffU ) );
-    out.push_back( static_cast<std::byte>( ( value >> 24U ) & 0xffU ) );
-}
-
-export auto writeFloat( std::vector<std::byte>& out, float value ) -> void {
-    writeUint32( out, std::bit_cast<uint32_t>( value ) );
-}
-
-export auto readUint32( std::span<const std::byte> in, size_t offset ) -> std::expected<uint32_t, ParseError> {
-    if ( ( offset + 4 ) > in.size() ) {
-        return std::unexpected( ParseError::InsufficientData );
-    }
-    const auto value = static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset] ) ) |
-                       ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 1] ) ) << 8U ) |
-                       ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 2] ) ) << 16U ) |
-                       ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 3] ) ) << 24U );
-    return value;
-}
-
-export auto readFloat( std::span<const std::byte> in, size_t offset ) -> std::expected<float, ParseError> {
-    const auto raw = readUint32( in, offset );
-    if ( !raw ) {
-        return std::unexpected( raw.error() );
-    }
-    return std::bit_cast<float>( *raw );
-}
-
-}  // namespace tire::msgcodec
-
-namespace tire {
-
+// Build MOVE: [MOVE][uint32 sequence][float clientTime][pitch][yaw][roll]
+//             [forwardMove][sideMove][upMove]  — 33 bytes total.
 export auto encodeUserCmd( const UserCmdSct& cmd, float clientTime ) -> std::vector<std::byte> {
     auto payload = std::vector<std::byte>{};
-    payload.reserve( 32 );
+    payload.reserve( 33 );
 
+    msgcodec::writeByte( payload, static_cast<uint8_t>( sproto::GameMsgType::MOVE ) );
     msgcodec::writeUint32( payload, cmd._sequence );
     msgcodec::writeFloat( payload, clientTime );
     msgcodec::writeFloat( payload, cmd._viewAngles[0] );
@@ -288,38 +427,37 @@ export auto encodeUserCmd( const UserCmdSct& cmd, float clientTime ) -> std::vec
     msgcodec::writeFloat( payload, cmd._sideMove );
     msgcodec::writeFloat( payload, cmd._upMove );
 
-    auto frame = std::vector<std::byte>{};
-    frame.reserve( payload.size() + 1 );
-    frame.push_back( static_cast<std::byte>( GameMsgType::MOVE ) );
-    frame.insert( frame.cend(), payload.cbegin(), payload.cend() );
-    return frame;
+    return payload;
 }
 
-export auto decodeUserCmd( std::span<const std::byte> frame ) -> std::expected<UserCmdSct, ParseError> {
-    if ( frame.empty() ) { return std::unexpected( ParseError::InsufficientData ); }
+export auto decodeUserCmd( std::span<const std::byte> payload )
+    -> std::expected<UserCmdSct, ParseError> {
+    if ( payload.size() < 33 ) {
+        return std::unexpected( ParseError::InsufficientData );
+    }
 
-    const auto type = static_cast<GameMsgType>( std::to_integer<uint8_t>( frame.front() ) );
-    if ( type != GameMsgType::MOVE ) { return std::unexpected( ParseError::InvalidMessageType ); }
+    const auto type = std::to_integer<uint8_t>( payload.front() );
 
-    const auto payload = frame.subspan( 1 );
-    if ( payload.size() < 32 ) { return std::unexpected( ParseError::InsufficientData ); }
+    if ( type != static_cast<uint8_t>( sproto::GameMsgType::MOVE ) ) {
+        return std::unexpected( ParseError::InvalidMessageType );
+    }
 
     auto cmd = UserCmdSct{};
 
-    const auto seq = msgcodec::readUint32( payload, 0 );
-    if ( !seq ) { return std::unexpected( seq.error() ); }
-    cmd._sequence = *seq;
+    const auto sequence = msgcodec::readUint32( payload, 1 );
+    if ( !sequence ) { return std::unexpected( sequence.error() ); }
+    cmd._sequence = *sequence;
 
-    const auto cTime = msgcodec::readFloat( payload, 4 );
-    if ( !cTime ) { return std::unexpected( cTime.error() ); }
-    cmd._clientTime = *cTime;
+    const auto clientTime = msgcodec::readFloat( payload, 5 );
+    if ( !clientTime ) { return std::unexpected( clientTime.error() ); }
+    cmd._clientTime = *clientTime;
 
-    const auto pitch = msgcodec::readFloat( payload, 8 );
-    const auto yaw = msgcodec::readFloat( payload, 12 );
-    const auto roll = msgcodec::readFloat( payload, 16 );
-    const auto forward = msgcodec::readFloat( payload, 20 );
-    const auto side = msgcodec::readFloat( payload, 24 );
-    const auto up = msgcodec::readFloat( payload, 28 );
+    const auto pitch = msgcodec::readFloat( payload, 9 );
+    const auto yaw = msgcodec::readFloat( payload, 13 );
+    const auto roll = msgcodec::readFloat( payload, 17 );
+    const auto forward = msgcodec::readFloat( payload, 21 );
+    const auto side = msgcodec::readFloat( payload, 25 );
+    const auto up = msgcodec::readFloat( payload, 29 );
 
     if ( !pitch || !yaw || !roll || !forward || !side || !up ) {
         return std::unexpected( ParseError::MalformedPayload );
@@ -333,16 +471,92 @@ export auto decodeUserCmd( std::span<const std::byte> frame ) -> std::expected<U
     return cmd;
 }
 
+// Build SNAPSHOT: [SNAPSHOT][uint32 sequence][float serverTime]
+//                 [origin x3][velocity x3][angles x3]  — 45 bytes total.
+export auto encodeSnapshot( const SnapshotSct& snapshot ) -> std::vector<std::byte> {
+    auto payload = std::vector<std::byte>{};
+    payload.reserve( 45 );
+
+    msgcodec::writeByte( payload, static_cast<uint8_t>( sproto::GameMsgType::SNAPSHOT ) );
+    msgcodec::writeUint32( payload, snapshot._sequence );
+    msgcodec::writeFloat( payload, snapshot._serverTime );
+    msgcodec::writeFloat( payload, snapshot._origin[0] );
+    msgcodec::writeFloat( payload, snapshot._origin[1] );
+    msgcodec::writeFloat( payload, snapshot._origin[2] );
+    msgcodec::writeFloat( payload, snapshot._velocity[0] );
+    msgcodec::writeFloat( payload, snapshot._velocity[1] );
+    msgcodec::writeFloat( payload, snapshot._velocity[2] );
+    msgcodec::writeFloat( payload, snapshot._viewAngles[0] );
+    msgcodec::writeFloat( payload, snapshot._viewAngles[1] );
+    msgcodec::writeFloat( payload, snapshot._viewAngles[2] );
+
+    return payload;
+}
+
+export auto decodeSnapshot( std::span<const std::byte> payload )
+    -> std::expected<SnapshotSct, ParseError> {
+    if ( payload.size() < 45 ) {
+        return std::unexpected( ParseError::InsufficientData );
+    }
+
+    const auto type = std::to_integer<uint8_t>( payload.front() );
+
+    if ( type != static_cast<uint8_t>( sproto::GameMsgType::SNAPSHOT ) ) {
+        return std::unexpected( ParseError::InvalidMessageType );
+    }
+
+    auto snapshot = SnapshotSct{};
+
+    const auto sequence = msgcodec::readUint32( payload, 1 );
+    if ( !sequence ) { return std::unexpected( sequence.error() ); }
+    snapshot._sequence = *sequence;
+
+    const auto serverTime = msgcodec::readFloat( payload, 5 );
+    if ( !serverTime ) { return std::unexpected( serverTime.error() ); }
+    snapshot._serverTime = *serverTime;
+
+    auto readVec3 = [&]( size_t offset ) -> std::expected<std::array<float, 3>, ParseError> {
+        const auto x = msgcodec::readFloat( payload, offset );
+        const auto y = msgcodec::readFloat( payload, offset + 4 );
+        const auto z = msgcodec::readFloat( payload, offset + 8 );
+
+        if ( !x || !y || !z ) {
+            return std::unexpected( ParseError::MalformedPayload );
+        }
+
+        return std::array<float, 3>{ *x, *y, *z };
+    };
+
+    const auto origin = readVec3( 9 );
+    const auto velocity = readVec3( 21 );
+    const auto angles = readVec3( 33 );
+
+    if ( !origin || !velocity || !angles ) {
+        return std::unexpected( ParseError::MalformedPayload );
+    }
+
+    snapshot._origin = *origin;
+    snapshot._velocity = *velocity;
+    snapshot._viewAngles = *angles;
+
+    return snapshot;
+}
+
 }  // namespace tire
 ```
 
+Both frame builders keep the `[1-byte GameMsgType][body]` convention the
+handshake and keepalive messages already use; `TcpFrameCodec` wraps the
+result in the `[4-byte BE length]` transport frame. All multi-byte fields are
+little-endian, matching `msgcodec` and the handshake payloads.
+
 ---
 
-## 📦 Set 3: Server Authoritative Physics
+## 📦 Set 3: Server authoritative physics (design)
 
-*Mirrors `sv_user.c` (`SV_ClientThink` → `SV_AirMove`). Stubs are explicitly marked for future Quake brush collision and friction implementation.*
-
-### `kuake/ks/server/phys.cpp`
+Mirrors `sv_user.c` (`SV_ClientThink` → `SV_AirMove`). Stubs are explicitly
+marked for future Quake brush collision and friction implementation. New
+partition `ks/server/phys.cpp`.
 
 ```cpp
 module;
@@ -354,7 +568,7 @@ module;
 
 export module server : phys;
 
-import transport;
+import protocol;
 
 namespace tire {
 
@@ -364,7 +578,7 @@ export struct PlayerStateSct {
     std::array<float, 3> _viewAngles{};
 };
 
-// Tunables mirroring sv_ cvars
+// Tunables mirroring sv_ cvars.
 export constexpr float _maxSpeed{ 320.0f };
 export constexpr float _accelerate{ 10.0f };
 export constexpr float _friction{ 6.0f };
@@ -378,7 +592,7 @@ export auto playerSpawn() -> PlayerStateSct {
     return state;
 }
 
-// 1. Calculate planar wish velocity (mirrors SV_AirMove wishvel calculation)
+// 1. Calculate planar wish velocity (mirrors SV_AirMove wishvel calculation).
 export auto playerWishVelocity( const PlayerStateSct& state, const UserCmdSct& cmd ) -> std::array<float, 3> {
     const auto yawRad = cmd._viewAngles[1] * ( 3.14159265358979323846f / 180.0f );
     const auto forwardX = std::cos( yawRad );
@@ -392,13 +606,13 @@ export auto playerWishVelocity( const PlayerStateSct& state, const UserCmdSct& c
     return { wishX, wishY, 0.0f };
 }
 
-// 2. Friction stub (Future: SV_UserFriction)
+// 2. Friction stub (Future: SV_UserFriction).
 export auto playerApplyFriction( PlayerStateSct& state, float dt ) -> void {
     (void)state;
     (void)dt;
 }
 
-// 3. Acceleration (Exact match for SV_Accelerate)
+// 3. Acceleration (Exact match for SV_Accelerate).
 export auto playerAccelerate( PlayerStateSct& state, const std::array<float, 3>& wishDir, float wishSpeed, float dt ) -> void {
     const auto currentSpeed = state._velocity[0] * wishDir[0] + state._velocity[1] * wishDir[1];
     const auto addSpeed = wishSpeed - currentSpeed;
@@ -411,25 +625,25 @@ export auto playerAccelerate( PlayerStateSct& state, const std::array<float, 3>&
     state._velocity[1] += accelSpeed * wishDir[1];
 }
 
-// 4. Collision stub (Future: SV_ClipMoveToEntity / SV_FlyMove)
+// 4. Collision stub (Future: SV_ClipMoveToEntity / SV_FlyMove).
 export auto playerCollideAndSlide( PlayerStateSct& state, float dt ) -> void {
     (void)state;
     (void)dt;
 }
 
-// 5. Integration (Locks movement to X-Y plane for now)
+// 5. Integration (Locks movement to X-Y plane for now).
 export auto playerIntegrate( PlayerStateSct& state, float dt ) -> void {
     state._origin[0] += state._velocity[0] * dt;
     state._origin[1] += state._velocity[1] * dt;
-    state._origin[2] = _planeZ;      // Hard lock to plane
-    state._velocity[2] = 0.0f;       // Discard vertical velocity
+    state._origin[2] = _planeZ;
+    state._velocity[2] = 0.0f;
 }
 
-// Master pipeline: SV_ClientThink equivalent
+// Master pipeline: SV_ClientThink equivalent.
 export auto playerApplyUserCmd( PlayerStateSct& state, const UserCmdSct& cmd, float dt ) -> void {
     const auto wish = playerWishVelocity( state, cmd );
 
-    // Normalize wish direction and clamp wish speed
+    // Normalize wish direction and clamp wish speed.
     auto wishSpeed = std::hypot( wish[0], wish[1] );
     auto wishDir = std::array<float, 3>{ 0.0f, 0.0f, 0.0f };
 
@@ -443,62 +657,88 @@ export auto playerApplyUserCmd( PlayerStateSct& state, const UserCmdSct& cmd, fl
         wishSpeed = _maxSpeed;
     }
 
-    // Execute physics pipeline in Quake's exact order
+    // Execute physics pipeline in Quake's exact order.
     playerApplyFriction( state, dt );
     playerAccelerate( state, wishDir, wishSpeed, dt );
     playerCollideAndSlide( state, dt );
     playerIntegrate( state, dt );
 
-    // Server is authoritative on angles (prevents client desync accumulation)
+    // Server is authoritative on angles (prevents client desync accumulation).
     state._viewAngles = cmd._viewAngles;
 }
 
 }  // namespace tire
 ```
 
+**dt policy (corrected from the earlier draft).** Quake's server has no
+usercmd queue with timestamps: `SV_ClientThink` applies the latest cmd to the
+whole server dt. The ks tick is fixed at 16 ms (`kServerTickMilliseconds`),
+so physics dt = the server tick dt (`Time`-measured between ticks, clamped
+like `Host_AdvanceTime`), **not** the interval between MOVE decodes. At one
+cmd per 16 ms tick this is equivalent to Ironwail's ≤72 Hz simulation rate.
+
 ---
 
-## 🔌 Wiring Checklist & Integration
+## 🔌 Wiring checklist (real integration points)
 
-1. **Update Protocol Struct**: In `modules/transport/protocol.cpp`, ensure `UserCmdSct` contains:
-   ```cpp
-   uint32_t _sequence{};
-   float _clientTime{};
-   ```
-2. **Module Exports**: Add `export import : gamemsg;` to `modules/transport/interface.cpp`. Ensure CMake globs the new `.cpp` files (`inputstate.cpp`, `usercmd.cpp`, `gamemsg.cpp`, `phys.cpp`).
-3. **Client `KuakeClient` Setup**:
-   ```cpp
-   // In loop() before runNetSession starts:
-   auto moveInput = std::make_shared<MoveInputState>();
-   auto latestSnapshot = std::make_shared<UserCmdSnapshot>(); // Define this as in your prompt
-   
-   // Pass raw pointers to the net session coroutine
-   co_await runNetSession( bridge, moveInput.get(), latestSnapshot.get() );
-   ```
+1. **Protocol**: extend `UserCmdSct`, add `SnapshotSct`
+   (`modules/protocol/protocol.cpp`); add the `: gamemsg` partition
+   (`modules/protocol/gamemsg.cpp`) and `export import : gamemsg;` to
+   `modules/protocol/interface.cpp`; add `common` to the protocol module
+   DEPS in `CMakeLists.txt` and run `cmake ..`.
+2. **Client input**: add `inputstate.cpp` + `usercmd.cpp` partitions to
+   `kc/client`; wire `KuakeClient::mouseMotion` to a GLFW cursor-position
+   callback (currently unimplemented) and route `eventWithKeycode` game-mode
+   keys into `MoveInputState::onKey`.
+3. **Client send**: `sendKeyEvents()` becomes the `CL_BaseMove` + `CL_SendCmd`
+   slot — collect, build with a per-session `nextSequence`, encode, then
+   `_session.trySend(...)` when `status() == CONNECTED && _networkState ==
+   HANDHAKE_DONE`. A non-zero trySend stays silent and retries next frame
+   (same guard pattern as `sendHandshake`).
+4. **Client receive**: `readFromServer` drains first, then checks status
+   (align with the `tryPop` contract); `updateState` gains a `MOVE`-message
+   no-op and a `SNAPSHOT` case that stores the decoded snapshot into a
+   plain `std::optional<SnapshotSct>` member — no locks, both it and
+   `updateScreen` run on the main thread.
+5. **Client render**: `updateScreen()` applies the latest snapshot
+   (`origin` + eye height, `viewAngles` yaw/pitch) to the camera.
+6. **Server**: add the `: phys` partition; in `KuakeServer::respond()` fill
+   the `MOVE` case — `decodeUserCmd` → `playerApplyUserCmd(playerState, cmd,
+   tickDt)` → `encodeSnapshot` with the echoed `_sequence` and the server
+   time → `trySend`. Keep the existing `UV_ENOTCONN`-silent send policy.
+7. **Build**: CMake collects sources via `file(GLOB_RECURSE ...
+   CONFIGURE_DEPENDS)`, so new `.cpp` files are picked up after a
+   `cmake ..` in the build directory (per COMMANDMENTS; no CMakeLists edit
+   needed for new files inside existing module dirs).
 
-   **SPSC contract**: producer = main thread only (GLFW callbacks `onKey()` / `onMouseMotion()`); consumer = the libuv net-session thread only; `collect()` must be called from exactly that one thread. Net-thread pre-send stage:
-   ```cpp
-   const auto intent = moveInput->collect();
-   const auto cmd = UserCmdBuilder{}.build( intent, nextSequence++ );
-   co_await bridge->send( encodeUserCmd( cmd, clientTime ) );
-   ```
-4. **Client `hostFrame()` Application**:
-   ```cpp
-   if ( const auto snapshot = _latestSnapshot->load(); snapshot.has_value() ) {
-       const auto& s = *snapshot;
-       camera->setEye( algebra::vector3f{ s._origin[0], s._origin[1], s._origin[2] + kEyeHeight } );
-       camera->setAzimuth( s._viewAngles[1] );
-       camera->setElevation( s._viewAngles[0] );
-   }
-   ```
-5. **Server `runClientSession` Loop**:
-   - Measure `dt` using `std::chrono::steady_clock::now()` between successive `MOVE` decodes.
-   - On successful `decodeUserCmd`, call `playerApplyUserCmd( playerState, cmd, dt )`.
-   - Immediately follow with `co_await bridge->send( encodeSnapshot( playerState, cmd._sequence, serverTime ) )`.
+---
 
-### Why this mirrors Ironwail perfectly:
-- **No position in client commands**: The client only sends *intent* (`_forwardMove`, `_sideMove`, absolute `_viewAngles`). The server owns the truth.
-- **Absolute angles**: Prevents floating-point desync accumulation over long sessions.
-- **`std::expected` parsing**: Guarantees that malformed network packets fail gracefully with an enum error code, without throwing exceptions or crashing the libuv event loop.
-- **Lock-free input event queue**: Input events flow through a fixed-capacity lock-free SPSC queue exactly like Quake's `com_eventQueue` / the SDL event queue — the main thread never blocks on push (drop-oldest on overflow), and the net thread drains and latches key state per tick.
-- **Stub seams**: `playerApplyFriction` and `playerCollideAndSlide` are isolated. When you are ready to drop in real Quake brush collision (`SV_ClipVelocity`), you only touch those two functions, leaving the `UserCmd` → `Snapshot` pipeline completely untouched.
+### Why this mirrors Ironwail
+
+- **No position in client commands**: the client sends only intent
+  (`_forwardMove`, `_sideMove`, absolute `_viewAngles`); the server owns the
+  truth. `UserCmdSct` keeps the `usercmd_t` shape (angles + three moves),
+  with `_sequence`/`_clientTime` added for prediction and ping parity
+  (`cl.mtime[0]` echo / `SV_ReadClientMove`).
+- **Absolute angles**: prevents floating-point desync accumulation.
+- **`std::expected` parsing**: malformed payloads fail with a `ParseError`
+  enum, no exceptions on the parse path; the uv thread stays a pure frame
+  decoder and all game parsing happens on the game plane after `tryPop`.
+- **Lock-free input event queue**: same-thread `com_eventQueue` pattern; the
+  only cross-thread hops are `NetSession`'s two SPSC rings.
+- **Stub seams**: `playerApplyFriction` and `playerCollideAndSlide` are
+  isolated; dropping in real Quake brush collision (`SV_ClipVelocity`) touches
+  only those two functions.
+
+### Known gaps / follow-ups (cross-references)
+
+- Single-client server: one connection at a time, new clients replace old
+  ones (`kuake_vs_ironwail_net.md`, «Мультиплексирование соединений»).
+- `_outgoing` drop-oldest vs reliable game data: consider `tryPush`
+  rejection semantics before MOVE/SNAPSHOT volume grows
+  (`kuake_vs_ironwail_net.md`, «Мина в SPSCRingBuffer::push»).
+- `UV_EAGAIN` as the empty-queue signal is flagged `NOTE ... change it` in
+  both drain loops.
+- Keepalive echo currently measures full round-trip age; once MOVE carries
+  `_clientTime`, the server can compute Quake-style ping
+  (`qcvm->time − echoed client time`).
