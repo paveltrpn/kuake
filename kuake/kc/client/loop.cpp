@@ -225,45 +225,52 @@ auto KuakeClient::readFromServer() -> void {
             break;
         }
 
-        if ( _clientState._signonState != sproto::SignonEnum::SPAWNED ) {
-            const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( message._payload.front() ) );
+        switch ( _clientState._signonState ) {
+            case sproto::SignonEnum::ALONE: {
+                const auto type =
+                    static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( message._payload.front() ) );
 
-            if ( type != sproto::GameMsgType::SIGNON ) {
-                log::warning( "kc: unexpected message before signon, dropped" );
+                if ( type != sproto::GameMsgType::SIGNON ) {
+                    log::warning( "kc: unexpected message before signon, dropped" );
 
-                continue;
+                    continue;
+                }
+
+                const auto code = msgcodec::readUint32( message._payload, 1 );
+
+                if ( !code ) {
+                    log::warning( "kc: short signon message, dropped" );
+
+                    continue;
+                }
+
+                if ( *code == sproto::d_sigonSpawnAccepted ) {
+                    _clientState._signonState = sproto::SignonEnum::SPAWNED;
+
+                    log::info( "kc: spawn accepted" );
+
+                    continue;
+                }
+
+                if ( *code == sproto::d_sigonKickMe ) {
+                    log::warning( "kc: signon kick received" );
+
+                    _isRun = false;
+
+                    continue;
+                }
+
+                log::warning( "kc: unexpected signon reply code, dropped" );
+
+                break;
             }
 
-            const auto code = msgcodec::readUint32( message._payload, 1 );
+            case sproto::SignonEnum::SPAWNED: {
+                updateState( message._payload );
 
-            if ( !code ) {
-                log::warning( "kc: short signon message, dropped" );
-
-                continue;
+                break;
             }
-
-            if ( *code == sproto::d_sigonSpawnAccepted ) {
-                _clientState._signonState = sproto::SignonEnum::SPAWNED;
-
-                log::info( "kc: spawn accepted" );
-
-                continue;
-            }
-
-            if ( *code == sproto::d_sigonKickMe ) {
-                log::warning( "kc: signon kick received" );
-
-                _isRun = false;
-
-                continue;
-            }
-
-            log::warning( "kc: unexpected signon reply code, dropped" );
-
-            continue;
         }
-
-        updateState( message._payload );
     }
 }
 
