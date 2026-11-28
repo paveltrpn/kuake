@@ -83,8 +83,12 @@ Endpoints: `127.0.0.1:45454`, duplicated in `kc/client/sessiondef.cpp` and
 | Spawn-me request c→s | `[SIGNON=4][SPAWN_ME=1]` |
 | Spawn accepted s→c | `[SIGNON][SPAWN_ACCEPTED=3]` |
 | Kick s→c | `[SIGNON][KICK_ME=2]` |
-| Keepalive c→s | `[KEEPALIVE=3][float client now]`, paced 250 ms |
-| Keepalive s→c | `[KEEPALIVE][float server now]` (echo age ≈ full round trip) |
+| Keepalive c→s | `[SNAPSHOT=2][mark 07 07 06 06][float client now]`, paced 250 ms |
+| Keepalive s→c | `[SNAPSHOT][mark][float server now]` (echo age ≈ full round trip) |
+
+Keepalives no longer have a dedicated `GameMsgType`: a `SNAPSHOT` body that
+starts with the little-endian `0x06060707` mark (`07 07 06 06` on the wire) is
+a keepalive, otherwise it is a game snapshot.
 
 Signon codes and the `sproto::SignonEnum {ALONE, SPAWNED}` gating state live
 in `modules/protocol/simple.cpp` and are shared by both sides; there is no

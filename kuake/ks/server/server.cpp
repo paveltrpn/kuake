@@ -165,8 +165,20 @@ private:
         const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
 
         switch ( type ) {
-            case sproto::GameMsgType::KEEPALIVE: {
-                const auto keepalive = msgcodec::readFloat( payload, 1 );
+            case sproto::GameMsgType::SNAPSHOT: {
+                const auto mark = msgcodec::readUint32( payload, 1 );
+
+                if ( !mark ) {
+                    log::warning( "ks: short snapshot message" );
+                    break;
+                }
+
+                if ( *mark != sproto::d_keepaliveMark ) {
+                    // A real game snapshot, decoded by the future movement code.
+                    break;
+                }
+
+                const auto keepalive = msgcodec::readFloat( payload, 5 );
 
                 if ( !keepalive ) {
                     log::warning( "ks: unexpected keepalive message" );
@@ -186,8 +198,10 @@ private:
 
                 _sendBuffer.flush();
 
-                _sendBuffer.writeByte( sproto::GameMsgType::KEEPALIVE );
-                _sendBuffer.writeFloat( static_cast<float>( now ) );
+                // Build keepalive msg: [SNAPSHOT][keepalive mark][SERVER NOW]
+                _sendBuffer.writeByte( sproto::GameMsgType::SNAPSHOT );
+                _sendBuffer.writeUint32( sproto::d_keepaliveMark );
+                _sendBuffer.writeFloat( now );
 
                 const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
@@ -199,10 +213,6 @@ private:
                     log::info( "ks: keepalive #{} sent, time = {:.3f} s", _keepaliveCount, now );
                 }
 
-                break;
-            }
-
-            case sproto::GameMsgType::SNAPSHOT: {
                 break;
             }
 

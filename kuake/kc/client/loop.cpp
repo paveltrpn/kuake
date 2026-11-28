@@ -138,8 +138,9 @@ auto KuakeClient::sendKeepAlive() -> void {
          sproto::d_keepaliveDelayMilliseconds / 1000.0 ) {
         _clientState._sendBuffer.flush();
 
-        // Build keepalive msg: [KEEPALIVE][NOW TIME]
-        _clientState._sendBuffer.writeByte( sproto::GameMsgType::KEEPALIVE );
+        // Build keepalive msg: [SNAPSHOT][keepalive mark][NOW TIME]
+        _clientState._sendBuffer.writeByte( sproto::GameMsgType::SNAPSHOT );
+        _clientState._sendBuffer.writeUint32( sproto::d_keepaliveMark );
         _clientState._sendBuffer.writeFloat( static_cast<float>( now ) );
 
         const auto sendStatus = _session.trySend( _clientState._sendBuffer.data() );
@@ -161,11 +162,23 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
     const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
 
     switch ( type ) {
-        case sproto::GameMsgType::KEEPALIVE: {
-            const auto keepalive = msgcodec::readFloat( payload, 1 );
+        case sproto::GameMsgType::SNAPSHOT: {
+            const auto mark = msgcodec::readUint32( payload, 1 );
+
+            if ( !mark ) {
+                log::warning( "kc: short snapshot message" );
+                break;
+            }
+
+            if ( *mark != sproto::d_keepaliveMark ) {
+                // A real game snapshot, decoded by the future movement code.
+                break;
+            }
+
+            const auto keepalive = msgcodec::readFloat( payload, 5 );
 
             if ( !keepalive ) {
-                log::warning( "ks: unexpected keepalive message" );
+                log::warning( "kc: unexpected keepalive message" );
                 break;
             }
 
@@ -181,11 +194,13 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
             break;
         }
 
-        case sproto::GameMsgType::SNAPSHOT: {
+        case sproto::GameMsgType::MOVE: {
             break;
         }
 
-        case sproto::GameMsgType::MOVE: {
+        case sproto::GameMsgType::SIGNON: {
+            // But we are already spawned?
+            log::warning( "kc: receive signon when already spawned." );
             break;
         }
 

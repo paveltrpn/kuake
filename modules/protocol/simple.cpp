@@ -12,6 +12,9 @@ namespace tire::sproto {
 
 export constexpr auto d_signOns = int32_t{ 4 };
 
+// Keepalive discriminator inside a SNAPSHOT body, written and read as a
+// little-endian uint32, the wire mark bytes are 07 07 06 06.
+export constexpr auto d_keepaliveMark = uint32_t{ 0x06060707U };
 export constexpr auto d_keepaliveDelayMilliseconds = uint64_t{ 250 };
 
 export enum SignonEnum {
@@ -28,7 +31,6 @@ export enum GameMsgType : uint8_t {
     //
     MOVE = 1,
     SNAPSHOT = 2,
-    KEEPALIVE = 3,
     SIGNON = 4,
 };
 
