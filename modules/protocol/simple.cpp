@@ -31,6 +31,7 @@ export enum SignonEnum {
 
 export uint32_t kSigonSpawnMe{ 1 };
 export uint32_t kSigonKickMe{ 2 };
+export uint32_t kSigonSpawnAccepted{ 3 };
 
 export enum GameMsgType : uint8_t {
     //
