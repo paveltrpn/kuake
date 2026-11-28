@@ -21,11 +21,10 @@ export enum class HandshakeCode : uint8_t {
     REJECT = 0x82,
 };
 
-export enum SendSignonEnum {
-    PRESPAWN_DONE,        // 0 — ничего не ждём
-    PRESPAWN_FLUSH = 1,   // 1 — в client->message лежит готовая порция, слить в сеть
-    PRESPAWN_SIGNONBUFS,  // 2 — копировать signon-буферы в client->message
-    PRESPAWN_SIGNONMSG,   // 3 — буферы кончились, дописать svc_signonnum 2
+export enum SignonEnum {
+    //
+    ALONE = 1,
+    SPAWNED
 };
 
 export enum GameMsgType : uint8_t {
@@ -34,6 +33,14 @@ export enum GameMsgType : uint8_t {
     SNAPSHOT = 2,
     KEEPALIVE = 3,
     HANDSHAKE = 4,
+};
+
+// ============================================================================
+// ============== ClientState =================================================
+// ============================================================================
+
+struct ClientState final {
+    int _signonState{};
 };
 
 }  // namespace tire::sproto
