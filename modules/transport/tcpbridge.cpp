@@ -13,6 +13,7 @@ module;
 #include <string>
 #include <utility>
 #include <vector>
+#include <pair>
 
 #include <uv.h>
 
@@ -21,6 +22,9 @@ export module transport : tcpbridge;
 import io;
 
 namespace tire {
+
+// {attempts, delay}
+constexpr auto d_tcpBridgeRetryOptions = std::pair<size_t, uint64_t>{ 16, 100 };
 
 export enum class FrameStatus {
     //

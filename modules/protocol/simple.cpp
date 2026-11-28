@@ -20,6 +20,7 @@ export constexpr auto d_keepaliveDelayMilliseconds = uint64_t{ 250 };
 export enum SignonEnum {
     //
     ALONE = 1,
+    SENT,
     SPAWNED
 };
 
@@ -39,10 +40,10 @@ export enum GameMsgType : uint8_t {
 // ============================================================================
 
 export struct ClientState final {
-    // Send-once guard for the signon spawn-me request; a non-zero trySend
-    // keeps it false and the next frame retries.
-    bool _spawnMeSent{ false };
-
+    // Signon state machine: ALONE before the spawn-me request is queued,
+    // SENT while the client waits for the server reply, SPAWNED once the
+    // server accepted the spawn; a failed queue attempt stays ALONE and
+    // retries on the next frame.
     SignonEnum _signonState{ SignonEnum::ALONE };
 
     // Time reading of the last keepalive received from the server (cl.mtime[0]

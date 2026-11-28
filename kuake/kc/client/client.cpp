@@ -117,9 +117,10 @@ private:
     // Update client state according to latest server data.
     auto updateState( std::span<std::byte> payload ) -> void;
 
-    // Sends the signon spawn-me request once per session while the signon
-    // state is not SPAWNED, only when the transport is connected. TCP needs
-    // no resend, a failed queue attempt retries on the next frame.
+    // Sends the signon spawn-me request while the signon state is ALONE and
+    // moves to SENT on a successful queue attempt, only when the transport
+    // is connected. A failed queue attempt stays ALONE and retries on the
+    // next frame.
     auto sendSpawnMe() -> void;
 
     // Utility function that sends keep alive in some period.

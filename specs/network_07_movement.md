@@ -90,16 +90,17 @@ Keepalives no longer have a dedicated `GameMsgType`: a `SNAPSHOT` body that
 starts with the little-endian `0x06060707` mark (`07 07 06 06` on the wire) is
 a keepalive, otherwise it is a game snapshot.
 
-Signon codes and the `sproto::SignonEnum {ALONE, SPAWNED}` gating state live
-in `modules/protocol/simple.cpp` and are shared by both sides; there is no
+Signon codes and the `sproto::SignonEnum {ALONE, SENT, SPAWNED}` gating state
+live in `modules/protocol/simple.cpp` and are shared by both sides; there is no
 version negotiation.
 
 Client per-frame order (`KuakeClient::loop`): `pollEvents` → `sendKeyEvents`
 → `EngControl::execute` → `Time::hostAdvanceTime(frameDt)` → `readFromServer`
 → `sendSpawnMe` → `sendKeepAlive` → `updateScreen`. Signon state is the
-game-plane `SignonEnum {ALONE, SPAWNED}` in `ClientState::_signonState` plus
-a send-once guard that retries on the next frame after a failed queue
-attempt; game traffic stays ignored until the signon reaches `SPAWNED`.
+game-plane `SignonEnum {ALONE, SENT, SPAWNED}` in `ClientState::_signonState`,
+where SENT replaced the old send-once guard: the request is queued only while
+ALONE and a failed queue attempt stays ALONE and retries on the next frame;
+game traffic stays ignored until the signon reaches `SPAWNED`.
 
 Server (`KuakeServer::run`): `listen` once, then an infinite 16 ms tick
 (`Time::sysSleep`) that drains `tryPop` and dispatches: `SIGNON` handled

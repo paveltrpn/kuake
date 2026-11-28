@@ -96,12 +96,9 @@ auto KuakeClient::sendSpawnMe() -> void {
         return;
     }
 
-    // Stop once spawned, the request is sent once per session.
-    if ( _clientState._signonState == sproto::SignonEnum::SPAWNED ) {
-        return;
-    }
-
-    if ( _clientState._spawnMeSent ) {
+    // Send only while ALONE; SENT waits for the server reply, SPAWNED is
+    // done.
+    if ( _clientState._signonState != sproto::SignonEnum::ALONE ) {
         return;
     }
 
@@ -111,12 +108,13 @@ auto KuakeClient::sendSpawnMe() -> void {
     _clientState._sendBuffer.writeByte( sproto::GameMsgType::SIGNON );
     _clientState._sendBuffer.writeUint32( sproto::d_sigonSpawnMe );
 
-    // A non-zero send result stays silent, the send-once guard stays false
-    // and the next frame retries.
+    // A non-zero send result stays silent, the state stays ALONE and the
+    // next frame retries; a queued request moves the state to SENT to wait
+    // for the server reply.
     const auto sendStatus = _session.trySend( _clientState._sendBuffer.data() );
 
     if ( sendStatus == 0 ) {
-        _clientState._spawnMeSent = true;
+        _clientState._signonState = sproto::SignonEnum::SENT;
 
         log::info( "kc: signon spawn-me request sent" );
     }
@@ -235,6 +233,14 @@ auto KuakeClient::readFromServer() -> void {
 
         switch ( _clientState._signonState ) {
             case sproto::SignonEnum::ALONE: {
+                // Before the spawn-me request is queued the server sends
+                // nothing, so any message here is unexpected.
+                log::warning( "kc: unexpected message before signon, dropped" );
+
+                break;
+            }
+
+            case sproto::SignonEnum::SENT: {
                 const auto type =
                     static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( message._payload.front() ) );
 
