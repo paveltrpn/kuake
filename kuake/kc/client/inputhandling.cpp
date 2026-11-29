@@ -45,11 +45,17 @@ auto KuakeClient::eventWithKeycode( tire::KeyCode key, bool down, int keycode ) 
         if ( key == tire::KeyCode{ '[' } ) {
             const auto page = _console->prevPage();
             switchInputTarget( page );
+            return;
         }
 
         if ( key == tire::KeyCode{ ']' } ) {
             const auto page = _console->nextPage();
             switchInputTarget( page );
+            return;
+        }
+
+        if ( _inputTarget == InputTarget::GAME ) {
+            _events.push( InputEventSct{ ._type = InputEventType::KEY, ._key = key, ._down = down } );
         }
     }
 
@@ -60,6 +66,7 @@ auto KuakeClient::eventWithKeycode( tire::KeyCode key, bool down, int keycode ) 
 
 auto KuakeClient::mouseMotion( int dx, int dy ) -> void {
     //
+    _events.push( InputEventSct{ ._type = InputEventType::MOUSE_MOTION, ._dx = dx, ._dy = dy } );
 }
 
 auto KuakeClient::sendKeyEvents() -> void {

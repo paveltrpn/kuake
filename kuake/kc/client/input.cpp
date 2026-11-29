@@ -5,10 +5,16 @@ module;
 export module client : input;
 
 import console;
+import common;
 
 import : keys;
 
 namespace tire {
+
+constexpr auto d_inputEventCapacity = int{ 256 };
+constexpr auto d_mouseSensitivity = float{ 0.022f };
+constexpr auto d_maxPitch = float{ 80.0f };
+constexpr auto d_minPitch = float{ -80.0f };
 
 // Tracked input destination for key events.
 export enum class InputTarget {
@@ -16,6 +22,25 @@ export enum class InputTarget {
     GAME,
     CONSOLE,
     CHAT
+};
+
+export enum class InputEventType : uint8_t { KEY, MOUSE_MOTION };
+
+export struct InputEventSct {
+    InputEventType _type{ InputEventType::KEY };
+    KeyCode _key{ KeyCode{ 0 } };
+    bool _down{ false };
+    float _dx{ 0.0f };
+    float _dy{ 0.0f };
+};
+
+export struct MoveIntentSct {
+    bool _forward{ false };
+    bool _back{ false };
+    bool _moveLeft{ false };
+    bool _moveRight{ false };
+    bool _speedKey{ false };
+    std::array<float, 3> _viewAngles{};
 };
 
 // ============================================================================
@@ -61,8 +86,64 @@ export struct Input {
         }
     }
 
+    auto collect() -> MoveIntentSct {
+        const auto events = _events.tryPopBatch( d_inputEventCapacity );
+
+        for ( const auto& event : events ) {
+            if ( event._type == InputEventType::KEY ) {
+                if ( event._key == KeyCode{ 'w' } ) {
+                    _forward = event._down;
+                }
+                if ( event._key == KeyCode{ 's' } ) {
+                    _back = event._down;
+                }
+                if ( event._key == KeyCode{ 'a' } ) {
+                    _moveLeft = event._down;
+                }
+                if ( event._key == KeyCode{ 'd' } ) {
+                    _moveRight = event._down;
+                }
+                if ( event._key == KeyCode::SHIFT ) {
+                    _speedKey = event._down;
+                }
+                // Untracked keys (console/UI concerns) are silently ignored.
+            } else {
+                _yaw -= event._dx * d_mouseSensitivity;
+                _pitch -= event._dy * d_mouseSensitivity;
+
+                // Clamp per event: batch-level clamping would differ when
+                // intermediate sums overshoot and return.
+                if ( _pitch > d_maxPitch ) {
+                    _pitch = d_maxPitch;
+                }
+                if ( _pitch < d_minPitch ) {
+                    _pitch = d_minPitch;
+                }
+            }
+        }
+
+        const auto intent = MoveIntentSct{ ._forward = _forward,
+                                           ._back = _back,
+                                           ._moveLeft = _moveLeft,
+                                           ._moveRight = _moveRight,
+                                           ._speedKey = _speedKey,
+                                           ._viewAngles = { _pitch, _yaw, 0.0f } };
+        return intent;
+    }
+
 public:
     InputTarget _inputTarget{ InputTarget::GAME };
+
+    common::SPSCRingBuffer<InputEventSct> _events{ d_inputEventCapacity };
+
+    // Consumer-only latched state: touched by exactly one thread.
+    bool _forward{ false };
+    bool _back{ false };
+    bool _moveLeft{ false };
+    bool _moveRight{ false };
+    bool _speedKey{ false };
+    float _pitch{ 0.0f };
+    float _yaw{ 0.0f };
 };
 
 }  // namespace tire

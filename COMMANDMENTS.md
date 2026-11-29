@@ -112,5 +112,7 @@ float    = 32 bit single precision real (floating point)
 - For type alias use this rule `cvarcallback_t` -> `using CVarCallbackType = ...`
 
 - Good practice to comment quake protocol messages structure - before some writes into buffer and send it add a comment like `// Build {something}: [SPAN_1][SPAN_N]...[]`  
+
+- Do not patch spec files if not explicetely asked.  
   
 
