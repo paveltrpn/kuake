@@ -2,6 +2,11 @@ module;
 
 #include <cstddef>
 #include <cstdint>
+#include <array>
+#include <algorithm>
+#include <expected>
+#include <vector>
+#include <span>
 
 export module protocol : simple;
 
@@ -16,6 +21,22 @@ export constexpr auto d_signOns = int32_t{ 4 };
 // little-endian uint32, the wire mark bytes are 07 07 06 06.
 export constexpr auto d_keepaliveMark = uint32_t{ 0x06060707U };
 export constexpr auto d_keepaliveDelayMilliseconds = uint64_t{ 500 };
+
+// Movement constatns.
+export constexpr auto d_forwardSpeed = float{ 400.0f };
+export constexpr auto d_backSpeed = float{ 400.0f };
+export constexpr auto d_sideSpeed = float{ 350.0f };
+export constexpr auto d_speedKeyFactor = float{ 0.5f };
+export constexpr auto d_maxSpeed = float{ 320.0f };
+
+export struct MoveIntentSct {
+    bool _forward{ false };
+    bool _back{ false };
+    bool _moveLeft{ false };
+    bool _moveRight{ false };
+    bool _speedKey{ false };
+    std::array<float, 3> _viewAngles{};
+};
 
 export enum SignonEnum {
     //
@@ -34,6 +55,200 @@ export enum GameMsgType : uint8_t {
     SNAPSHOT = 2,
     SIGNON = 4,
 };
+
+// User movement command payload of the clc_move message.
+export struct UserCmdSct {
+    std::array<float, 3> _viewAngles{};
+
+    // Intended velocities.
+    float _forwardMove{};
+    float _sideMove{};
+    float _upMove{};
+
+    // Monotonic per-session command index, echoed by the snapshot.
+    uint32_t _sequence{};
+
+    // Client time reading when the command was built, echoed for ping
+    // measurement (cl.mtime[0] / SV_ReadClientMove parity).
+    float _clientTime{};
+};
+
+// Authoritative player state snapshot payload, server to client.
+export struct SnapshotSct {
+    std::array<float, 3> _origin{};
+    std::array<float, 3> _velocity{};
+    std::array<float, 3> _viewAngles{};
+
+    uint32_t _sequence{};  // Last applied usercmd sequence.
+    float _serverTime{};
+};
+
+auto buildUserCmd( const MoveIntentSct& intent, uint32_t sequence ) -> UserCmdSct {
+    auto cmd = UserCmdSct{};
+    cmd._viewAngles = intent._viewAngles;
+    cmd._sequence = sequence;
+
+    if ( intent._forward ) {
+        cmd._forwardMove += d_forwardSpeed;
+    }
+    if ( intent._back ) {
+        cmd._forwardMove -= d_backSpeed;
+    }
+    if ( intent._moveRight ) {
+        cmd._sideMove += d_sideSpeed;
+    }
+    if ( intent._moveLeft ) {
+        cmd._sideMove -= d_sideSpeed;
+    }
+
+    if ( intent._speedKey ) {
+        cmd._forwardMove *= d_speedKeyFactor;
+        cmd._sideMove *= d_speedKeyFactor;
+    }
+
+    // Courtesy clamp (server is authoritative and will clamp again).
+    cmd._forwardMove = std::clamp( cmd._forwardMove, -d_maxSpeed, d_maxSpeed );
+    cmd._sideMove = std::clamp( cmd._sideMove, -d_maxSpeed, d_maxSpeed );
+
+    return cmd;
+}
+
+// Build MOVE: [MOVE][uint32 sequence][float clientTime][pitch][yaw][roll]
+//             [forwardMove][sideMove][upMove]  — 33 bytes total.
+export auto encodeUserCmd( const UserCmdSct& cmd, float clientTime ) -> std::vector<std::byte> {
+    auto payload = std::vector<std::byte>{};
+    payload.reserve( 33 );
+
+    msgcodec::writeByte( payload, static_cast<uint8_t>( sproto::GameMsgType::MOVE ) );
+    msgcodec::writeUint32( payload, cmd._sequence );
+    msgcodec::writeFloat( payload, clientTime );
+    msgcodec::writeFloat( payload, cmd._viewAngles[0] );
+    msgcodec::writeFloat( payload, cmd._viewAngles[1] );
+    msgcodec::writeFloat( payload, cmd._viewAngles[2] );
+    msgcodec::writeFloat( payload, cmd._forwardMove );
+    msgcodec::writeFloat( payload, cmd._sideMove );
+    msgcodec::writeFloat( payload, cmd._upMove );
+
+    return payload;
+}
+
+export auto decodeUserCmd( std::span<const std::byte> payload ) -> std::expected<UserCmdSct, ParseError> {
+    if ( payload.size() < 33 ) {
+        return std::unexpected( ParseError::InsufficientData );
+    }
+
+    const auto type = std::to_integer<uint8_t>( payload.front() );
+
+    if ( type != static_cast<uint8_t>( sproto::GameMsgType::MOVE ) ) {
+        return std::unexpected( ParseError::InvalidMessageType );
+    }
+
+    auto cmd = UserCmdSct{};
+
+    const auto sequence = msgcodec::readUint32( payload, 1 );
+    if ( !sequence ) {
+        return std::unexpected( sequence.error() );
+    }
+    cmd._sequence = *sequence;
+
+    const auto clientTime = msgcodec::readFloat( payload, 5 );
+    if ( !clientTime ) {
+        return std::unexpected( clientTime.error() );
+    }
+    cmd._clientTime = *clientTime;
+
+    const auto pitch = msgcodec::readFloat( payload, 9 );
+    const auto yaw = msgcodec::readFloat( payload, 13 );
+    const auto roll = msgcodec::readFloat( payload, 17 );
+    const auto forward = msgcodec::readFloat( payload, 21 );
+    const auto side = msgcodec::readFloat( payload, 25 );
+    const auto up = msgcodec::readFloat( payload, 29 );
+
+    if ( !pitch || !yaw || !roll || !forward || !side || !up ) {
+        return std::unexpected( ParseError::MalformedPayload );
+    }
+
+    cmd._viewAngles = { *pitch, *yaw, *roll };
+    cmd._forwardMove = *forward;
+    cmd._sideMove = *side;
+    cmd._upMove = *up;
+
+    return cmd;
+}
+
+// Build SNAPSHOT: [SNAPSHOT][uint32 sequence][float serverTime]
+//                 [origin x3][velocity x3][angles x3]  — 45 bytes total.
+export auto encodeSnapshot( const SnapshotSct& snapshot ) -> std::vector<std::byte> {
+    auto payload = std::vector<std::byte>{};
+    payload.reserve( 45 );
+
+    msgcodec::writeByte( payload, static_cast<uint8_t>( sproto::GameMsgType::SNAPSHOT ) );
+    msgcodec::writeUint32( payload, snapshot._sequence );
+    msgcodec::writeFloat( payload, snapshot._serverTime );
+    msgcodec::writeFloat( payload, snapshot._origin[0] );
+    msgcodec::writeFloat( payload, snapshot._origin[1] );
+    msgcodec::writeFloat( payload, snapshot._origin[2] );
+    msgcodec::writeFloat( payload, snapshot._velocity[0] );
+    msgcodec::writeFloat( payload, snapshot._velocity[1] );
+    msgcodec::writeFloat( payload, snapshot._velocity[2] );
+    msgcodec::writeFloat( payload, snapshot._viewAngles[0] );
+    msgcodec::writeFloat( payload, snapshot._viewAngles[1] );
+    msgcodec::writeFloat( payload, snapshot._viewAngles[2] );
+
+    return payload;
+}
+
+export auto decodeSnapshot( std::span<const std::byte> payload ) -> std::expected<SnapshotSct, ParseError> {
+    if ( payload.size() < 45 ) {
+        return std::unexpected( ParseError::InsufficientData );
+    }
+
+    const auto type = std::to_integer<uint8_t>( payload.front() );
+
+    if ( type != static_cast<uint8_t>( sproto::GameMsgType::SNAPSHOT ) ) {
+        return std::unexpected( ParseError::InvalidMessageType );
+    }
+
+    auto snapshot = SnapshotSct{};
+
+    const auto sequence = msgcodec::readUint32( payload, 1 );
+    if ( !sequence ) {
+        return std::unexpected( sequence.error() );
+    }
+    snapshot._sequence = *sequence;
+
+    const auto serverTime = msgcodec::readFloat( payload, 5 );
+    if ( !serverTime ) {
+        return std::unexpected( serverTime.error() );
+    }
+    snapshot._serverTime = *serverTime;
+
+    auto readVec3 = [&]( size_t offset ) -> std::expected<std::array<float, 3>, ParseError> {
+        const auto x = msgcodec::readFloat( payload, offset );
+        const auto y = msgcodec::readFloat( payload, offset + 4 );
+        const auto z = msgcodec::readFloat( payload, offset + 8 );
+
+        if ( !x || !y || !z ) {
+            return std::unexpected( ParseError::MalformedPayload );
+        }
+
+        return std::array<float, 3>{ *x, *y, *z };
+    };
+
+    const auto origin = readVec3( 9 );
+    const auto velocity = readVec3( 21 );
+    const auto angles = readVec3( 33 );
+
+    if ( !origin || !velocity || !angles ) {
+        return std::unexpected( ParseError::MalformedPayload );
+    }
+
+    snapshot._origin = *origin;
+    snapshot._velocity = *velocity;
+    snapshot._viewAngles = *angles;
+
+    return snapshot;
+}
 
 // ============================================================================
 // ============== ClientState =================================================

@@ -66,7 +66,8 @@ auto KuakeClient::eventWithKeycode( tire::KeyCode key, bool down, int keycode ) 
 
 auto KuakeClient::mouseMotion( int dx, int dy ) -> void {
     //
-    _events.push( InputEventSct{ ._type = InputEventType::MOUSE_MOTION, ._dx = dx, ._dy = dy } );
+    _events.push( InputEventSct{
+        ._type = InputEventType::MOUSE_MOTION, ._dx = static_cast<float>( dx ), ._dy = static_cast<float>( dy ) } );
 }
 
 auto KuakeClient::sendKeyEvents() -> void {

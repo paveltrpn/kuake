@@ -6,6 +6,7 @@ export module client : input;
 
 import console;
 import common;
+import protocol;
 
 import : keys;
 
@@ -32,15 +33,6 @@ export struct InputEventSct {
     bool _down{ false };
     float _dx{ 0.0f };
     float _dy{ 0.0f };
-};
-
-export struct MoveIntentSct {
-    bool _forward{ false };
-    bool _back{ false };
-    bool _moveLeft{ false };
-    bool _moveRight{ false };
-    bool _speedKey{ false };
-    std::array<float, 3> _viewAngles{};
 };
 
 // ============================================================================
@@ -86,7 +78,7 @@ export struct Input {
         }
     }
 
-    auto collect() -> MoveIntentSct {
+    auto collect() -> sproto::MoveIntentSct {
         const auto events = _events.tryPopBatch( d_inputEventCapacity );
 
         for ( const auto& event : events ) {
@@ -122,12 +114,12 @@ export struct Input {
             }
         }
 
-        const auto intent = MoveIntentSct{ ._forward = _forward,
-                                           ._back = _back,
-                                           ._moveLeft = _moveLeft,
-                                           ._moveRight = _moveRight,
-                                           ._speedKey = _speedKey,
-                                           ._viewAngles = { _pitch, _yaw, 0.0f } };
+        const auto intent = sproto::MoveIntentSct{ ._forward = _forward,
+                                                   ._back = _back,
+                                                   ._moveLeft = _moveLeft,
+                                                   ._moveRight = _moveRight,
+                                                   ._speedKey = _speedKey,
+                                                   ._viewAngles = { _pitch, _yaw, 0.0f } };
         return intent;
     }
 
