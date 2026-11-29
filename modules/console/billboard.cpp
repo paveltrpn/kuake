@@ -18,10 +18,6 @@ using namespace algebra;
 // ============================================================================
 
 export struct Billboard final : UiComponentBase {
-private:
-    static constexpr int MAX_LETTERS_COUNT{ 64 };
-
-public:
     Billboard() = default;
 
     Billboard( const Billboard& other ) = default;
@@ -75,7 +71,7 @@ public:
     [[nodiscard]]
     auto lettersCount() const -> size_t override {
         //
-        return MAX_LETTERS_COUNT;
+        return d_maxLettersCount;
     }
 
     [[nodiscard]]
@@ -97,9 +93,9 @@ public:
     }
 
 private:
-    std::array<vector3_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _quadVerticies{};
-    std::array<vector2_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _quadTexcrds{};
-    std::array<vector4_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _quadsColors{};
+    std::array<vector3_type, d_maxLettersCount * d_verticesPerQuad> _quadVerticies{};
+    std::array<vector2_type, d_maxLettersCount * d_verticesPerQuad> _quadTexcrds{};
+    std::array<vector4_type, d_maxLettersCount * d_verticesPerQuad> _quadsColors{};
 
     float _width{ 1.0f };
     float _height{ 1.0f };

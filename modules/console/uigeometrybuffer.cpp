@@ -20,6 +20,7 @@ import log;
 
 import : label;
 import : billboard;
+import : uicomponent;
 
 namespace tire {
 
@@ -31,17 +32,13 @@ concept UiGeometrySource = std::same_as<T, Label> || std::same_as<T, Billboard>;
 // ============================================================================
 
 export struct UiGeometryBuffer final {
-private:
-    static constexpr int VERTICIES_PER_QUAD{ 6 };
-
-public:
     explicit UiGeometryBuffer( size_t quadsCount )
         : _quadsCapacity{ quadsCount }
-        , _verticesSectionSize{ quadsCount * VERTICIES_PER_QUAD * 3 * sizeof( float ) }
-        , _texcrdsSectionSize{ quadsCount * VERTICIES_PER_QUAD * 2 * sizeof( float ) } {
+        , _verticesSectionSize{ quadsCount * d_verticesPerQuad * 3 * sizeof( float ) }
+        , _texcrdsSectionSize{ quadsCount * d_verticesPerQuad * 2 * sizeof( float ) } {
         auto* allocator = Context::instance().allocator();
 
-        const auto colorsSectionSize = _quadsCapacity * VERTICIES_PER_QUAD * 4 * sizeof( float );
+        const auto colorsSectionSize = _quadsCapacity * d_verticesPerQuad * 4 * sizeof( float );
         const auto totalSize = _verticesSectionSize + _texcrdsSectionSize + colorsSectionSize;
 
         const auto stagingBufferInfo = VkBufferCreateInfo{
@@ -137,8 +134,8 @@ public:
 
     template <UiGeometrySource T>
     auto updateGeometry( const T& item, VkCommandBuffer cb ) -> void {
-        const auto maxVerticesCount = _quadsCapacity * VERTICIES_PER_QUAD;
-        const auto itemVerticesCount = item.lettersCount() * VERTICIES_PER_QUAD;
+        const auto maxVerticesCount = _quadsCapacity * d_verticesPerQuad;
+        const auto itemVerticesCount = item.lettersCount() * d_verticesPerQuad;
 
         if ( _verticesCount + itemVerticesCount > maxVerticesCount ) {
             log::fatal( "UiGeometryBuffer overflow: vertices {}, incoming vertices {}, max vertices {}",
@@ -182,7 +179,7 @@ public:
         vkCmdCopyBuffer( cb, _stagingBuffer, _deviceBuffer, static_cast<uint32_t>( copyRegions.size() ),
                          copyRegions.data() );
 
-        _verticesCount += item.lettersCount() * VERTICIES_PER_QUAD;
+        _verticesCount += item.lettersCount() * d_verticesPerQuad;
     }
 
     [[nodiscard]]

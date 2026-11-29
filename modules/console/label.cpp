@@ -10,6 +10,7 @@ export module console : label;
 
 import image;
 import algebra;
+
 import : uicomponent;
 
 namespace tire {
@@ -127,7 +128,7 @@ export struct Label final : UiComponentBase {
         float tcGapY = 1.0f / static_cast<float>( _fontRowCount );
 
         // Truncation protects the fixed quad arrays from out of bounds writes.
-        const auto length = std::min( string.length(), static_cast<size_t>( MAX_LETTERS_COUNT ) );
+        const auto length = std::min( string.length(), static_cast<size_t>( d_maxLettersCount ) );
 
         for ( size_t i{ 0 }; i < length; ++i ) {
             // Offset of the quad with the i-th glyph, depends on the quad width and the gap between quads.
@@ -146,33 +147,33 @@ export struct Label final : UiComponentBase {
             const vector3_type bottomLeftVt = { ( offset + 0.0f ) + _posX, -_glyphQuadHgt + _posY, _z };
 
             // Build character quad texture coordinates data.
-            _letterQuadsVertecies[( i * VERTICIES_PER_QUAD ) + 0] = topLeftVt;
-            _letterQuadsVertecies[( i * VERTICIES_PER_QUAD ) + 1] = topRightVt;
-            _letterQuadsVertecies[( i * VERTICIES_PER_QUAD ) + 2] = bottomRightVt;
-            _letterQuadsVertecies[( i * VERTICIES_PER_QUAD ) + 3] = bottomRightVt;
-            _letterQuadsVertecies[( i * VERTICIES_PER_QUAD ) + 4] = bottomLeftVt;
-            _letterQuadsVertecies[( i * VERTICIES_PER_QUAD ) + 5] = topLeftVt;
+            _letterQuadsVertecies[( i * d_verticesPerQuad ) + 0] = topLeftVt;
+            _letterQuadsVertecies[( i * d_verticesPerQuad ) + 1] = topRightVt;
+            _letterQuadsVertecies[( i * d_verticesPerQuad ) + 2] = bottomRightVt;
+            _letterQuadsVertecies[( i * d_verticesPerQuad ) + 3] = bottomRightVt;
+            _letterQuadsVertecies[( i * d_verticesPerQuad ) + 4] = bottomLeftVt;
+            _letterQuadsVertecies[( i * d_verticesPerQuad ) + 5] = topLeftVt;
 
             const vector2_type topLeftTc{ ( tcGapX * glyphX ) + 0.0f, ( tcGapY * glyphY ) + 0.0f };
             const vector2_type topRightTc{ ( tcGapX * glyphX ) + tcGapX, ( tcGapY * glyphY ) + 0.0f };
             const vector2_type bottomRightTc{ ( tcGapX * glyphX ) + tcGapX, ( tcGapY * glyphY ) + tcGapY };
             const vector2_type bottomLeftTc{ ( tcGapX * glyphX ) + 0.0f, ( tcGapY * glyphY ) + tcGapY };
 
-            _letterQuadsTexcrds[( i * VERTICIES_PER_QUAD ) + 0] = topLeftTc;
-            _letterQuadsTexcrds[( i * VERTICIES_PER_QUAD ) + 1] = topRightTc;
-            _letterQuadsTexcrds[( i * VERTICIES_PER_QUAD ) + 2] = bottomRightTc;
-            _letterQuadsTexcrds[( i * VERTICIES_PER_QUAD ) + 3] = bottomRightTc;
-            _letterQuadsTexcrds[( i * VERTICIES_PER_QUAD ) + 4] = bottomLeftTc;
-            _letterQuadsTexcrds[( i * VERTICIES_PER_QUAD ) + 5] = topLeftTc;
+            _letterQuadsTexcrds[( i * d_verticesPerQuad ) + 0] = topLeftTc;
+            _letterQuadsTexcrds[( i * d_verticesPerQuad ) + 1] = topRightTc;
+            _letterQuadsTexcrds[( i * d_verticesPerQuad ) + 2] = bottomRightTc;
+            _letterQuadsTexcrds[( i * d_verticesPerQuad ) + 3] = bottomRightTc;
+            _letterQuadsTexcrds[( i * d_verticesPerQuad ) + 4] = bottomLeftTc;
+            _letterQuadsTexcrds[( i * d_verticesPerQuad ) + 5] = topLeftTc;
 
             // Build character quad color data.
             const vector4_type color = _color.asVector4f();
-            _letterQuadsColors[( i * VERTICIES_PER_QUAD ) + 0] = color;
-            _letterQuadsColors[( i * VERTICIES_PER_QUAD ) + 1] = color;
-            _letterQuadsColors[( i * VERTICIES_PER_QUAD ) + 2] = color;
-            _letterQuadsColors[( i * VERTICIES_PER_QUAD ) + 3] = color;
-            _letterQuadsColors[( i * VERTICIES_PER_QUAD ) + 4] = color;
-            _letterQuadsColors[( i * VERTICIES_PER_QUAD ) + 5] = color;
+            _letterQuadsColors[( i * d_verticesPerQuad ) + 0] = color;
+            _letterQuadsColors[( i * d_verticesPerQuad ) + 1] = color;
+            _letterQuadsColors[( i * d_verticesPerQuad ) + 2] = color;
+            _letterQuadsColors[( i * d_verticesPerQuad ) + 3] = color;
+            _letterQuadsColors[( i * d_verticesPerQuad ) + 4] = color;
+            _letterQuadsColors[( i * d_verticesPerQuad ) + 5] = color;
             _lettersCount++;
         }
     }
@@ -202,9 +203,9 @@ export struct Label final : UiComponentBase {
     }
 
 private:
-    std::array<vector3_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _letterQuadsVertecies{};
-    std::array<vector2_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _letterQuadsTexcrds{};
-    std::array<vector4_type, MAX_LETTERS_COUNT * VERTICIES_PER_QUAD> _letterQuadsColors{};
+    std::array<vector3_type, d_maxLettersCount * d_verticesPerQuad> _letterQuadsVertecies{};
+    std::array<vector2_type, d_maxLettersCount * d_verticesPerQuad> _letterQuadsTexcrds{};
+    std::array<vector4_type, d_maxLettersCount * d_verticesPerQuad> _letterQuadsColors{};
 
     float _glyphWidth{ 0.5f };
     float _glyphHeight{ 1.6f };

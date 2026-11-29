@@ -11,16 +11,14 @@ namespace tire {
 
 using namespace algebra;
 
+export constexpr auto d_maxLettersCount = int{64};
+export constexpr auto d_verticesPerQuad = int{6};
+
 // ============================================================================
 // =================== UiComponentBase ========================================
 // ============================================================================
 
 export struct UiComponentBase {
-protected:
-    static constexpr int VERTICIES_PER_QUAD{ 6 };
-    static constexpr int MAX_LETTERS_COUNT{ 64 };
-
-public:
     using value_type = float;
     using vector2_type = vector2<value_type>;
     using vector3_type = vector3<value_type>;
@@ -73,19 +71,19 @@ public:
     [[nodiscard]]
     auto bufferVerticesSize() const -> size_t {
         //
-        return lettersCount() * VERTICIES_PER_QUAD * sizeof( vector3_type );
+        return lettersCount() * d_verticesPerQuad * sizeof( vector3_type );
     }
 
     [[nodiscard]]
     auto bufferTexcrdsSize() const -> size_t {
         //
-        return lettersCount() * VERTICIES_PER_QUAD * sizeof( vector2_type );
+        return lettersCount() * d_verticesPerQuad * sizeof( vector2_type );
     }
 
     [[nodiscard]]
     auto bufferVertclrsSize() const -> size_t {
         //
-        return lettersCount() * VERTICIES_PER_QUAD * sizeof( vector4_type );
+        return lettersCount() * d_verticesPerQuad * sizeof( vector4_type );
     }
 
 protected:
