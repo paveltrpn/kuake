@@ -18,22 +18,22 @@ export struct PlayerStateSct {
 };
 
 // Tunables mirroring sv_ cvars.
-export constexpr float _maxSpeed{ 320.0f };
-export constexpr float _accelerate{ 10.0f };
-export constexpr float _friction{ 6.0f };
-export constexpr float _stopSpeed{ 100.0f };
-export constexpr float _planeZ{ 0.0f };
+constexpr float d_maxSpeed{ 320.0f };
+constexpr float d_accelerate{ 10.0f };
+constexpr float d_friction{ 6.0f };
+constexpr float d_stopSpeed{ 100.0f };
+constexpr float d_planeZ{ 0.0f };
 
 export auto playerSpawn() -> PlayerStateSct {
     auto state = PlayerStateSct{};
-    state._origin = { 0.0f, 0.0f, _planeZ };
+    state._origin = { 0.0f, -5.0f, d_planeZ };
     state._viewAngles = { 0.0f, 0.0f, 0.0f };
     return state;
 }
 
-// 1. Calculate planar wish velocity (mirrors SV_AirMove wishvel calculation).
+// Calculate planar wish velocity (mirrors SV_AirMove wishvel calculation).
 export auto playerWishVelocity( const PlayerStateSct& state, const sproto::UserCmdSct& cmd ) -> std::array<float, 3> {
-    const auto yawRad = cmd._viewAngles[1] * ( 3.14159265358979323846f / 180.0f );
+    const auto yawRad = cmd._viewAngles[1] * ( std::numbers::pi_v<float> / 180.0f );
     const auto forwardX = std::cos( yawRad );
     const auto forwardY = std::sin( yawRad );
     const auto rightX = std::sin( yawRad );
@@ -45,7 +45,7 @@ export auto playerWishVelocity( const PlayerStateSct& state, const sproto::UserC
     return { wishX, wishY, 0.0f };
 }
 
-// 2. Friction (Exact match for SV_UserFriction).
+// Friction (Exact match for SV_UserFriction).
 export auto playerApplyFriction( PlayerStateSct& state, float dt ) -> void {
     const auto speed = std::hypot( state._velocity[0], state._velocity[1] );
 
@@ -57,11 +57,11 @@ export auto playerApplyFriction( PlayerStateSct& state, float dt ) -> void {
     // player stops in a fixed number of steps instead of asymptotically.
     auto control = speed;
 
-    if ( speed < _stopSpeed ) {
-        control = _stopSpeed;
+    if ( speed < d_stopSpeed ) {
+        control = d_stopSpeed;
     }
 
-    auto newSpeed = speed - dt * control * _friction;
+    auto newSpeed = speed - dt * control * d_friction;
 
     if ( newSpeed < 0.0f ) {
         newSpeed = 0.0f;
@@ -73,7 +73,7 @@ export auto playerApplyFriction( PlayerStateSct& state, float dt ) -> void {
     state._velocity[1] *= speedScale;
 }
 
-// 3. Acceleration (Exact match for SV_Accelerate).
+// Acceleration (Exact match for SV_Accelerate).
 export auto playerAccelerate( PlayerStateSct& state, const std::array<float, 3>& wishDir, float wishSpeed, float dt )
     -> void {
     const auto currentSpeed = state._velocity[0] * wishDir[0] + state._velocity[1] * wishDir[1];
@@ -83,23 +83,23 @@ export auto playerAccelerate( PlayerStateSct& state, const std::array<float, 3>&
         return;
     }
 
-    const auto accelSpeed = std::fmin( _accelerate * wishSpeed * dt, addSpeed );
+    const auto accelSpeed = std::fmin( d_accelerate * wishSpeed * dt, addSpeed );
 
     state._velocity[0] += accelSpeed * wishDir[0];
     state._velocity[1] += accelSpeed * wishDir[1];
 }
 
-// 4. Collision stub (Future: SV_ClipMoveToEntity / SV_FlyMove).
+// Collision stub (Future: SV_ClipMoveToEntity / SV_FlyMove).
 export auto playerCollideAndSlide( PlayerStateSct& state, float dt ) -> void {
     (void)state;
     (void)dt;
 }
 
-// 5. Integration (Locks movement to X-Y plane for now).
+// Integration (Locks movement to X-Y plane for now).
 export auto playerIntegrate( PlayerStateSct& state, float dt ) -> void {
     state._origin[0] += state._velocity[0] * dt;
     state._origin[1] += state._velocity[1] * dt;
-    state._origin[2] = _planeZ;
+    state._origin[2] = d_planeZ;
     state._velocity[2] = 0.0f;
 }
 
@@ -117,8 +117,8 @@ export auto playerApplyUserCmd( PlayerStateSct& state, const sproto::UserCmdSct&
         wishDir[1] = wish[1] * invWishSpeed;
     }
 
-    if ( wishSpeed > _maxSpeed ) {
-        wishSpeed = _maxSpeed;
+    if ( wishSpeed > d_maxSpeed ) {
+        wishSpeed = d_maxSpeed;
     }
 
     // Execute physics pipeline in Quake's exact order.

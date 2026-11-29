@@ -216,6 +216,7 @@ export auto decodeSnapshot( std::span<const std::byte> payload ) -> std::expecte
     if ( !sequence ) {
         return std::unexpected( sequence.error() );
     }
+
     snapshot._sequence = *sequence;
 
     const auto serverTime = msgcodec::readFloat( payload, 5 );
