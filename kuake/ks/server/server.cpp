@@ -47,8 +47,6 @@ export struct KuakeServer final {
     auto run() -> int {
         _session.listen( std::string{ d_serverHost }, d_serverPort );
 
-        // One authoritative player for the single accepted client, spawned
-        // at loop start; the tick clock starts with the loop.
         _playerState = playerSpawn();
 
         _lastTickTime = Time::sysDoubleTime();
@@ -98,7 +96,6 @@ export struct KuakeServer final {
                 return 1;
             }
 
-            // The loop runs until the process is killed otherwise.
             Time::sysSleep( static_cast<double>( d_serverTickMilliseconds ) );
         }
     }
