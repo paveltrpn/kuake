@@ -148,6 +148,18 @@ export struct Console
         _keepaliveLastTime = lastTime;
     }
 
+    auto snapshotData( bool valid, uint32_t sequence, float serverTime,
+                       algebra::vector3f origin, algebra::vector3f velocity,
+                       algebra::vector3f viewAngles ) -> void override {
+        //
+        _snapshotValid = valid;
+        _snapshotSequence = sequence;
+        _snapshotServerTime = serverTime;
+        _snapshotOrigin = origin;
+        _snapshotVelocity = velocity;
+        _snapshotViewAngles = viewAngles;
+    }
+
     // Rebuilds the ui component list from the data provided this frame.
     auto update() -> void {
         //
@@ -308,6 +320,78 @@ export struct Console
                     const auto text = std::format( "last time = {:.3f}", _keepaliveLastTime );
                     createLabel( x, y, z, text, kGlyphStyleConsole );
                     ++lines;
+                }
+
+                {
+                    const auto x = blockPosX - ( stringGap / 2.0f );
+                    const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
+                    const auto width = 30.0f;
+                    const auto height = ( stringGap * static_cast<float>( ++lines ) );
+                    createBillboard( x, y, width, height, z, backdropColor );
+                }
+            }
+
+            {
+                constexpr float blockPosX{ -43.2f };
+                constexpr float blockPosY{ 32.0f };
+                constexpr float stringGap{ 2.8f };
+
+                auto lines{ 0 };
+                {
+                    const auto x = blockPosX;
+                    const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
+                    createLabel( x, y, z, "LAST SNAPSHOT", kGlyphStyleConsole );
+                    ++lines;
+                }
+
+                if ( !_snapshotValid ) {
+                    const auto x = blockPosX;
+                    const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
+                    createLabel( x, y, z, "none", kGlyphStyleConsole );
+                    ++lines;
+                } else {
+                    {
+                        const auto x = blockPosX;
+                        const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
+                        const auto text = std::format( "seq = {}", _snapshotSequence );
+                        createLabel( x, y, z, text, kGlyphStyleConsole );
+                        ++lines;
+                    }
+
+                    {
+                        const auto x = blockPosX;
+                        const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
+                        const auto text = std::format( "time = {:.3f}", _snapshotServerTime );
+                        createLabel( x, y, z, text, kGlyphStyleConsole );
+                        ++lines;
+                    }
+
+                    {
+                        const auto x = blockPosX;
+                        const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
+                        const auto text =
+                            std::format( "origin = {:.1f} {:.1f} {:.1f}", _snapshotOrigin.x(), _snapshotOrigin.y(), _snapshotOrigin.z() );
+                        createLabel( x, y, z, text, kGlyphStyleConsole );
+                        ++lines;
+                    }
+
+                    {
+                        const auto x = blockPosX;
+                        const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
+                        const auto text =
+                            std::format( "vel = {:.1f} {:.1f} {:.1f}", _snapshotVelocity.x(), _snapshotVelocity.y(), _snapshotVelocity.z() );
+                        createLabel( x, y, z, text, kGlyphStyleConsole );
+                        ++lines;
+                    }
+
+                    {
+                        const auto x = blockPosX;
+                        const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
+                        const auto text =
+                            std::format( "angles = {:.1f} {:.1f} {:.1f}", _snapshotViewAngles.x(), _snapshotViewAngles.y(), _snapshotViewAngles.z() );
+                        createLabel( x, y, z, text, kGlyphStyleConsole );
+                        ++lines;
+                    }
                 }
 
                 {

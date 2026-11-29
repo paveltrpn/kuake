@@ -1,6 +1,7 @@
 module;
 
 #include <cstddef>
+#include <cstdint>
 
 export module console : consoledata;
 
@@ -28,6 +29,9 @@ export struct ConsoleData {
     virtual auto cameraAnglesData( float azimuth, float elevation ) -> void = 0;
     virtual auto eyeVectorData( algebra::vector3f eye ) -> void = 0;
     virtual auto keepaliveData( size_t count, float lastTime ) -> void = 0;
+    virtual auto snapshotData( bool valid, uint32_t sequence, float serverTime,
+                               algebra::vector3f origin, algebra::vector3f velocity,
+                               algebra::vector3f viewAngles ) -> void = 0;
 
 protected:
     float _frameDuration{};
@@ -38,6 +42,14 @@ protected:
 
     size_t _keepaliveCount{};
     float _keepaliveLastTime{};
+
+    bool _snapshotValid{};
+    uint32_t _snapshotSequence{};
+    float _snapshotServerTime{};
+
+    algebra::vector3f _snapshotOrigin{};
+    algebra::vector3f _snapshotVelocity{};
+    algebra::vector3f _snapshotViewAngles{};
 };
 
 }  // namespace tire

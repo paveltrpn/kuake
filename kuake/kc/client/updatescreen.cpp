@@ -81,6 +81,19 @@ auto KuakeClient::updateScreen() -> void {
     _console->eyeVectorData( _scene->camera()->look() );
     _console->keepaliveData( _clientState._keepaliveCount, _clientState._lastKeepaliveTime );
 
+    if ( _clientState._lastSnapshot.has_value() ) {
+        const auto& snapshot = _clientState._lastSnapshot.value();
+
+        _console->snapshotData( true,
+                                snapshot._sequence,
+                                snapshot._serverTime,
+                                algebra::vector3f{ snapshot._origin[0], snapshot._origin[1], snapshot._origin[2] },
+                                algebra::vector3f{ snapshot._velocity[0], snapshot._velocity[1], snapshot._velocity[2] },
+                                algebra::vector3f{ snapshot._viewAngles[0], snapshot._viewAngles[1], snapshot._viewAngles[2] } );
+    } else {
+        _console->snapshotData( false, 0u, 0.0f, {}, {}, {} );
+    }
+
     _console->update();
 
     auto uploadSemaphore = VkSemaphore{};
