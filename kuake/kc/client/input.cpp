@@ -85,45 +85,70 @@ export struct Input {
     auto collect() -> sproto::MoveIntentSct {
         const auto events = _events.tryPopBatch( d_inputEventCapacity );
 
+        auto forward{ false };
+        auto back{ false };
+        auto moveLeft{ false };
+        auto moveRight{ false };
+        auto speedKey{ false };
+        auto pitch{ 0.0f };
+        auto yaw{ 0.0f };
+
         for ( const auto& event : events ) {
             if ( event._type == InputEventType::KEY ) {
-                if ( event._key == KeyCode{ 'w' } ) {
-                    _forward = event._down;
+                switch ( event._key ) {
+                    case KeyCode{ 'w' }: {
+                        forward = event._down;
+                        break;
+                    }
+
+                    case KeyCode{ 's' }: {
+                        back = event._down;
+                        break;
+                    }
+
+                    case KeyCode{ 'a' }: {
+                        moveLeft = event._down;
+                        break;
+                    }
+
+                    case KeyCode{ 'd' }: {
+                        moveRight = event._down;
+                        break;
+                    }
+
+                    case KeyCode::SHIFT: {
+                        speedKey = event._down;
+                        break;
+                    }
+
+                    default: {
+                        break;
+                    }
                 }
-                if ( event._key == KeyCode{ 's' } ) {
-                    _back = event._down;
-                }
-                if ( event._key == KeyCode{ 'a' } ) {
-                    _moveLeft = event._down;
-                }
-                if ( event._key == KeyCode{ 'd' } ) {
-                    _moveRight = event._down;
-                }
-                if ( event._key == KeyCode::SHIFT ) {
-                    _speedKey = event._down;
-                }
+
                 // Untracked keys (console/UI concerns) are silently ignored.
             } else {
-                _yaw -= event._dx * d_mouseSensitivity;
-                _pitch -= event._dy * d_mouseSensitivity;
+                yaw -= event._dx * d_mouseSensitivity;
+                pitch -= event._dy * d_mouseSensitivity;
 
                 // Clamp per event: batch-level clamping would differ when
                 // intermediate sums overshoot and return.
-                if ( _pitch > d_maxPitch ) {
-                    _pitch = d_maxPitch;
+                if ( pitch > d_maxPitch ) {
+                    pitch = d_maxPitch;
                 }
-                if ( _pitch < d_minPitch ) {
-                    _pitch = d_minPitch;
+
+                if ( pitch < d_minPitch ) {
+                    pitch = d_minPitch;
                 }
             }
         }
 
-        const auto intent = sproto::MoveIntentSct{ ._forward = _forward,
-                                                   ._back = _back,
-                                                   ._moveLeft = _moveLeft,
-                                                   ._moveRight = _moveRight,
-                                                   ._speedKey = _speedKey,
-                                                   ._viewAngles = { _pitch, _yaw, 0.0f } };
+        const auto intent = sproto::MoveIntentSct{ ._forward = forward,
+                                                   ._back = back,
+                                                   ._moveLeft = moveLeft,
+                                                   ._moveRight = moveRight,
+                                                   ._speedKey = speedKey,
+                                                   ._viewAngles = { pitch, yaw, 0.0f } };
         return intent;
     }
 
@@ -131,15 +156,6 @@ public:
     InputTarget _inputTarget{ InputTarget::GAME };
 
     common::SPSCRingBuffer<InputEventSct> _events{ d_inputEventCapacity };
-
-    // Consumer-only latched state: touched by exactly one thread.
-    bool _forward{ false };
-    bool _back{ false };
-    bool _moveLeft{ false };
-    bool _moveRight{ false };
-    bool _speedKey{ false };
-    float _pitch{ 0.0f };
-    float _yaw{ 0.0f };
 };
 
 }  // namespace tire

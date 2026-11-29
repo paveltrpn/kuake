@@ -92,12 +92,9 @@ auto KuakeClient::loop() -> void {
 }
 
 auto KuakeClient::sendKeyEvents() -> void {
-    // Always collect first: the latched key and view angle state stays
-    // fresh even while the client is not connected or not spawned yet.
+    // Drain collected input events.
     const auto intent = collect();
 
-    // Game traffic flows only while the session is connected and the
-    // signon is done, same gating as the keepalives.
     if ( _session.status() != NetSessionStatus::CONNECTED ) {
         return;
     }
