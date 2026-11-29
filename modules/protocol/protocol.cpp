@@ -313,14 +313,4 @@ export struct EntityStateSct {
     int32_t _effects{};
 };
 
-/* User movement command payload of the clc_move message */
-export struct UserCmdSct {
-    std::array<float, 3> _viewAngles{};
-
-    // Intended velocities.
-    float _forwardMove{};
-    float _sideMove{};
-    float _upMove{};
-};
-
 }  // namespace tire

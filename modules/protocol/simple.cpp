@@ -5,6 +5,7 @@ module;
 #include <array>
 #include <algorithm>
 #include <expected>
+#include <optional>
 #include <vector>
 #include <span>
 
@@ -83,7 +84,7 @@ export struct SnapshotSct {
     float _serverTime{};
 };
 
-auto buildUserCmd( const MoveIntentSct& intent, uint32_t sequence ) -> UserCmdSct {
+export auto buildUserCmd( const MoveIntentSct& intent, uint32_t sequence ) -> UserCmdSct {
     auto cmd = UserCmdSct{};
     cmd._viewAngles = intent._viewAngles;
     cmd._sequence = sequence;
@@ -275,6 +276,15 @@ export struct ClientState final {
 
     // Guards the one-shot terminal session failure log.
     bool _failureLogged{ false };
+
+    // Per-session monotonic usercmd index: bumped only when a command
+    // queues successfully, so a failed send retries with the same
+    // sequence next frame.
+    uint32_t _nextUserCmdSequence{ 0 };
+
+    // Latest snapshot received from the server, latest-wins; empty until
+    // the first SNAPSHOT message is decoded.
+    std::optional<SnapshotSct> _lastSnapshot{ std::nullopt };
 
     // Persistent outgoing message buffer: reused for every send, no
     // per-send payload allocation on the game plane.

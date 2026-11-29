@@ -197,6 +197,13 @@ private:
 
     sproto::ClientState _clientState{};
 
+    // Last GLFW cursor position and tracking flag for the mouse-look delta:
+    // the first cursor callback initializes the tracked position instead of
+    // feeding a spurious jump delta.
+    double _lastCursorX{};
+    double _lastCursorY{};
+    bool _cursorTracked{ false };
+
     // Server connection owned by the transport session layer; its uv-thread
     // coroutines are joined by the destructor before the scheduler shuts
     // down, since this object dies in main before Scheduler::shutdown().

@@ -400,6 +400,10 @@ namespace tire {
             tire::log::fatal( "glfw window create faild!" );
         }
 
+        // Grab the cursor for mouse look: the pointer is hidden and locked
+        // to the window, the cursor callback reports raw position deltas.
+        glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_DISABLED );
+
     #ifdef SURFACE_X11
         tire::log::info( "glfw platform X11 is used!" );
 
@@ -447,6 +451,13 @@ namespace tire {
                 return;
             }
             // NOTE: zeroed scanacode, it may be useful...
+            // Releases must reach the queue too. Repeat actions are
+            // ignored: the movement keys work on the pressed latch and a
+            // held backtick must not re-toggle the console.
+            if ( action == GLFW_REPEAT ) {
+                return;
+            }
+
             client->eventWithKeycode( mappedKey.value(), action == GLFW_PRESS, 0 );
         } );
 
@@ -479,23 +490,25 @@ namespace tire {
         } );
 
         glfwSetCursorPosCallback( _window, []( GLFWwindow* window, double posX, double posY ) -> void {
-            // const auto rndrHandle = static_cast<tire::RenderVK*>( glfwGetWindowUserPointer( window ) );
+            const auto client = static_cast<KuakeClient*>( glfwGetWindowUserPointer( window ) );
 
-            // if ( !rndrHandle->holdMouse() ) {
-            //     return;
-            // }
+            // First callback initializes the tracked position instead of
+            // feeding a spurious jump delta from an unknown previous
+            // position.
+            if ( !client->_cursorTracked ) {
+                client->_lastCursorX = posX;
+                client->_lastCursorY = posY;
+                client->_cursorTracked = true;
+                return;
+            }
 
-            // int width{};
-            // int height{};
+            const auto dx = posX - client->_lastCursorX;
+            const auto dy = posY - client->_lastCursorY;
 
-            // glfwGetWindowSize( window, &width, &height );
+            client->_lastCursorX = posX;
+            client->_lastCursorY = posY;
 
-            // const auto centerX = static_cast<double>( width ) * 0.5;
-            // const auto centerY = static_cast<double>( height ) * 0.5;
-
-            // auto event = std::make_shared<tire::EventMouseOffset>( static_cast<float>( posX - centerX ),
-            //                                                        static_cast<float>( centerY - posY ) );
-            // tire::GlobalEventEmitter::instance().notify( std::move( event ) );
+            client->mouseMotion( static_cast<int>( dx ), static_cast<int>( dy ) );
         } );
 
         glfwSetCursorEnterCallback( _window, []( GLFWwindow* window, int entered ) -> void {

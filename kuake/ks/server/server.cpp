@@ -1,5 +1,6 @@
 module;
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -16,6 +17,8 @@ import common;
 import log;
 import time;
 import protocol;
+
+import : phys;
 
 namespace tire {
 
@@ -44,9 +47,26 @@ export struct KuakeServer final {
     auto run() -> int {
         _session.listen( std::string{ d_serverHost }, d_serverPort );
 
+        // One authoritative player for the single accepted client, spawned
+        // at loop start; the tick clock starts with the loop.
+        _playerState = playerSpawn();
+
+        _lastTickTime = Time::sysDoubleTime();
+
         auto sessionError = 0;
 
         while ( true ) {
+            // Measured server tick dt: the physics step time base. A long
+            // stall must not teleport the player, hence the
+            // Host_AdvanceTime-style clamp.
+            const auto now = Time::sysDoubleTime();
+
+            auto tickDt = now - _lastTickTime;
+
+            _lastTickTime = now;
+
+            tickDt = std::clamp( tickDt, 0.0, 0.2 );
+
             // Drain every queued incoming frame; UV_EAGAIN (alive and
             // empty) and UV_ENOTCONN (no client between accepts) are the
             // normal ways out.
@@ -67,7 +87,7 @@ export struct KuakeServer final {
                     break;
                 }
 
-                handleMessage( message._payload );
+                handleMessage( message._payload, static_cast<float>( tickDt ) );
             }
 
             // A terminal tryPop status carries the session error; log it
@@ -88,7 +108,7 @@ private:
     // fresh signon request is handled regardless of the state, because a
     // status poll can miss a fast disconnect and re-accept swap between
     // ticks.
-    auto handleMessage( std::span<std::byte> payload ) -> void {
+    auto handleMessage( std::span<std::byte> payload, float tickDt ) -> void {
         if ( payload.empty() ) {
             log::warning( "ks: empty message, dropped" );
 
@@ -104,7 +124,7 @@ private:
         }
 
         if ( _signonState == sproto::SignonEnum::SPAWNED ) {
-            respond( payload );
+            respond( payload, tickDt );
 
             return;
         }
@@ -156,7 +176,7 @@ private:
         log::warning( "ks: unexpected signon request code, dropped" );
     }
 
-    auto respond( std::span<std::byte> payload ) -> void {
+    auto respond( std::span<std::byte> payload, float tickDt ) -> void {
         // DEAR AGENT: Do not touch this.
         // if ( payload.empty() ) {
         //     return std::unexpected( ParseError::InsufficientData );
@@ -217,6 +237,33 @@ private:
             }
 
             case sproto::GameMsgType::MOVE: {
+                const auto cmd = sproto::decodeUserCmd( payload );
+
+                if ( !cmd ) {
+                    log::warning( "ks: malformed move command, dropped" );
+                    break;
+                }
+
+                // One physics step per received MOVE with the measured
+                // tick dt, never the inter-MOVE interval.
+                playerApplyUserCmd( _playerState, *cmd, tickDt );
+
+                const auto snapshot = sproto::SnapshotSct{ ._origin = _playerState._origin,
+                                                           ._velocity = _playerState._velocity,
+                                                           ._viewAngles = _playerState._viewAngles,
+                                                           ._sequence = cmd->_sequence,
+                                                           ._serverTime = static_cast<float>( Time::sysDoubleTime() ) };
+
+                const auto snapshotPayload = sproto::encodeSnapshot( snapshot );
+
+                const auto sendStatus = _session.trySend( snapshotPayload );
+
+                // A UV_ENOTCONN send is silent, there is no client between
+                // accepts; any other failure warns.
+                if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
+                    log::warning( "ks: snapshot send failed: {}", uv_strerror( sendStatus ) );
+                }
+
                 break;
             }
 
@@ -236,6 +283,14 @@ private:
     float _lastKeepaliveTime{};
 
     size_t _keepaliveCount{ 0 };
+
+    // Authoritative player state for the single accepted client, advanced
+    // by one physics step per received MOVE.
+    PlayerStateSct _playerState{};
+
+    // Time reading of the previous loop iteration, the base for the
+    // measured tick dt fed to the physics step.
+    double _lastTickTime{};
 
     // Persistent outgoing message buffer: reused for every send, no
     // per-send payload allocation on the game plane.

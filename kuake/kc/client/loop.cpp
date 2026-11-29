@@ -91,6 +91,36 @@ auto KuakeClient::loop() -> void {
     windowShouldClose();
 }
 
+auto KuakeClient::sendKeyEvents() -> void {
+    // Always collect first: the latched key and view angle state stays
+    // fresh even while the client is not connected or not spawned yet.
+    const auto intent = collect();
+
+    // Game traffic flows only while the session is connected and the
+    // signon is done, same gating as the keepalives.
+    if ( _session.status() != NetSessionStatus::CONNECTED ) {
+        return;
+    }
+
+    if ( _clientState._signonState != sproto::SignonEnum::SPAWNED ) {
+        return;
+    }
+
+    const auto cmd = sproto::buildUserCmd( intent, _clientState._nextUserCmdSequence );
+
+    // Encode: the encode parameter is the wire clientTime per spec, the
+    // cmd's own field is only meaningful after a decode.
+    const auto payload = sproto::encodeUserCmd( cmd, static_cast<float>( tire::Time::sysDoubleTime() ) );
+
+    const auto sendStatus = _session.trySend( payload );
+
+    // Bump the sequence only on a successful queue: a failed send stays
+    // silent and retries next frame with the same sequence.
+    if ( sendStatus == 0 ) {
+        ++_clientState._nextUserCmdSequence;
+    }
+}
+
 auto KuakeClient::sendSpawnMe() -> void {
     if ( _session.status() != NetSessionStatus::CONNECTED ) {
         return;
@@ -167,7 +197,17 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
             }
 
             if ( *mark != sproto::d_keepaliveMark ) {
-                // A real game snapshot, decoded by the future movement code.
+                // A real game snapshot: decode and store latest-wins, a
+                // decode failure warns and drops the message.
+                const auto snapshot = sproto::decodeSnapshot( payload );
+
+                if ( !snapshot ) {
+                    log::warning( "kc: malformed snapshot message, dropped" );
+                    break;
+                }
+
+                _clientState._lastSnapshot = *snapshot;
+
                 break;
             }
 
@@ -203,12 +243,10 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
 
 auto KuakeClient::readFromServer() -> void {
     // Drain: pop every queued incoming message. UV_EAGAIN (alive and empty)
-    // and UV_ENOTCONN (never connected) are the normal ways out.
+    // and UV_ENOTCONN (never connected) are the normal ways out. The drain
+    // runs before any transport status check so frames queued before a
+    // terminal error are not skipped.
     while ( true ) {
-        if ( _session.status() != NetSessionStatus::CONNECTED ) {
-            break;
-        }
-
         auto message = _session.tryPop();
 
         // NOTE: Signal that queue is empty, strange and unclear, change it.

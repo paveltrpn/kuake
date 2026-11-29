@@ -7,6 +7,7 @@ module;
 
 module client : updatescreen;
 
+import algebra;
 import context;
 import log;
 import program;
@@ -19,6 +20,11 @@ import : client;
 import : render;
 
 namespace tire {
+
+// Quake units to scene units scale: 1 scene unit is roughly a player
+// height (56-64 qu), so eye height 22 qu ~ 0.34 and run speed 320 qu/s
+// ~ 5 u/s. Tunable.
+constexpr auto d_worldScale = float{ 1.0f / 64.0f };
 
 namespace {
 
@@ -48,6 +54,25 @@ auto KuakeClient::updateScreen() -> void {
     // acquired and no semaphore will be signaled — skip the whole frame.
     if ( !ctxHandle.acquireImage( currentFrame ) ) {
         return;
+    }
+
+    // Apply the latest server snapshot to the scene camera before the
+    // console billboard reads it, so the display reflects server state.
+    // Azimuth maps yaw as azim = 90 - yaw: server forward at yaw is
+    // (cos yaw, sin yaw), camera look at elevation 0 is (sin azim,
+    // cos azim); pitch and elevation share the positive-up sign.
+    if ( _clientState._lastSnapshot.has_value() ) {
+        const auto& snapshot = _clientState._lastSnapshot.value();
+
+        const auto eye = algebra::vector3f{ snapshot._origin[0] * d_worldScale,
+                                            snapshot._origin[1] * d_worldScale,
+                                            snapshot._origin[2] * d_worldScale + static_cast<float>( d_defaultViewHeight ) * d_worldScale };
+
+        _scene->camera()->setEye( eye );
+
+        _scene->camera()->setAzimuth( 90.0f - snapshot._viewAngles[1] );
+
+        _scene->camera()->setElevation( snapshot._viewAngles[0] );
     }
 
     _console->frameData( tire::Time::instance().frameTime() );

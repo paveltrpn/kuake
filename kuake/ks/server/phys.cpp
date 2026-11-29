@@ -32,7 +32,7 @@ export auto playerSpawn() -> PlayerStateSct {
 }
 
 // 1. Calculate planar wish velocity (mirrors SV_AirMove wishvel calculation).
-export auto playerWishVelocity( const PlayerStateSct& state, const UserCmdSct& cmd ) -> std::array<float, 3> {
+export auto playerWishVelocity( const PlayerStateSct& state, const sproto::UserCmdSct& cmd ) -> std::array<float, 3> {
     const auto yawRad = cmd._viewAngles[1] * ( 3.14159265358979323846f / 180.0f );
     const auto forwardX = std::cos( yawRad );
     const auto forwardY = std::sin( yawRad );
@@ -45,10 +45,32 @@ export auto playerWishVelocity( const PlayerStateSct& state, const UserCmdSct& c
     return { wishX, wishY, 0.0f };
 }
 
-// 2. Friction stub (Future: SV_UserFriction).
+// 2. Friction (Exact match for SV_UserFriction).
 export auto playerApplyFriction( PlayerStateSct& state, float dt ) -> void {
-    (void)state;
-    (void)dt;
+    const auto speed = std::hypot( state._velocity[0], state._velocity[1] );
+
+    if ( speed <= 0.0f ) {
+        return;
+    }
+
+    // Below the stop speed the control speed floors at _stopSpeed, so the
+    // player stops in a fixed number of steps instead of asymptotically.
+    auto control = speed;
+
+    if ( speed < _stopSpeed ) {
+        control = _stopSpeed;
+    }
+
+    auto newSpeed = speed - dt * control * _friction;
+
+    if ( newSpeed < 0.0f ) {
+        newSpeed = 0.0f;
+    }
+
+    const auto speedScale = newSpeed / speed;
+
+    state._velocity[0] *= speedScale;
+    state._velocity[1] *= speedScale;
 }
 
 // 3. Acceleration (Exact match for SV_Accelerate).
@@ -82,7 +104,7 @@ export auto playerIntegrate( PlayerStateSct& state, float dt ) -> void {
 }
 
 // Master pipeline: SV_ClientThink equivalent.
-export auto playerApplyUserCmd( PlayerStateSct& state, const UserCmdSct& cmd, float dt ) -> void {
+export auto playerApplyUserCmd( PlayerStateSct& state, const sproto::UserCmdSct& cmd, float dt ) -> void {
     const auto wish = playerWishVelocity( state, cmd );
 
     // Normalize wish direction and clamp wish speed.
