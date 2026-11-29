@@ -225,14 +225,14 @@ export struct Console
             for ( size_t i{ 0 }; const auto& line : rv ) {
                 const auto x = -_viewportSize.x() + kConsoleLabelMargin * 0.5f;
                 const auto y = promptPosY + kConsoleLineHeight * static_cast<float>( i + 1 );
-                createLabel( x, y, z, line, kGlyphStyleConsole );
+                createLabel( x, y, z, line, d_glyphStyleConsole );
                 ++i;
             }
 
             {
                 const auto x = -_viewportSize.x() + kConsoleLabelMargin * 0.5f;
                 const auto text = std::format( ":]{}", consoleString() );
-                createLabel( x, promptPosY, z, text, kGlyphStyleConsole );
+                createLabel( x, promptPosY, z, text, d_glyphStyleConsole );
             }
 
             {
@@ -256,7 +256,7 @@ export struct Console
                 const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                 const auto text =
                     std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() );
-                createLabel( x, y, z, text, kGlyphStyleConsole );
+                createLabel( x, y, z, text, d_glyphStyleConsole );
                 ++lines;
             }
 
@@ -265,7 +265,7 @@ export struct Console
                 const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                 const auto text =
                     std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() );
-                createLabel( x, y, z, text, kGlyphStyleConsole );
+                createLabel( x, y, z, text, d_glyphStyleConsole );
                 ++lines;
             }
 
@@ -273,7 +273,7 @@ export struct Console
                 const auto x = blockPosX;
                 const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                 const auto text = std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() );
-                createLabel( x, y, z, text, kGlyphStyleConsole );
+                createLabel( x, y, z, text, d_glyphStyleConsole );
                 ++lines;
             }
 
@@ -281,7 +281,7 @@ export struct Console
                 const auto x = blockPosX;
                 const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                 const auto text = std::format( "frame duration: {:.3f}", _frameDuration );
-                createLabel( x, y, z, text, kGlyphStyleConsole );
+                createLabel( x, y, z, text, d_glyphStyleConsole );
                 ++lines;
             }
 
@@ -302,7 +302,7 @@ export struct Console
                 {
                     const auto x = blockPosX;
                     const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                    createLabel( x, y, z, "KEEPALIVE", kGlyphStyleConsole );
+                    createLabel( x, y, z, "KEEPALIVE", d_glyphStyleConsole );
                     ++lines;
                 }
 
@@ -310,7 +310,7 @@ export struct Console
                     const auto x = blockPosX;
                     const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                     const auto text = std::format( "count = {}", _keepaliveCount );
-                    createLabel( x, y, z, text, kGlyphStyleConsole );
+                    createLabel( x, y, z, text, d_glyphStyleConsole );
                     ++lines;
                 }
 
@@ -318,7 +318,7 @@ export struct Console
                     const auto x = blockPosX;
                     const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                     const auto text = std::format( "last time = {:.3f}", _keepaliveLastTime );
-                    createLabel( x, y, z, text, kGlyphStyleConsole );
+                    createLabel( x, y, z, text, d_glyphStyleConsole );
                     ++lines;
                 }
 
@@ -340,21 +340,21 @@ export struct Console
                 {
                     const auto x = blockPosX;
                     const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                    createLabel( x, y, z, "LAST SNAPSHOT", kGlyphStyleConsole );
+                    createLabel( x, y, z, "LAST SNAPSHOT", d_glyphStyleConsole );
                     ++lines;
                 }
 
                 if ( !_snapshotValid ) {
                     const auto x = blockPosX;
                     const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                    createLabel( x, y, z, "none", kGlyphStyleConsole );
+                    createLabel( x, y, z, "none", d_glyphStyleConsole );
                     ++lines;
                 } else {
                     {
                         const auto x = blockPosX;
                         const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                         const auto text = std::format( "seq = {}", _snapshotSequence );
-                        createLabel( x, y, z, text, kGlyphStyleConsole );
+                        createLabel( x, y, z, text, d_glyphStyleConsole );
                         ++lines;
                     }
 
@@ -362,7 +362,7 @@ export struct Console
                         const auto x = blockPosX;
                         const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                         const auto text = std::format( "time = {:.3f}", _snapshotServerTime );
-                        createLabel( x, y, z, text, kGlyphStyleConsole );
+                        createLabel( x, y, z, text, d_glyphStyleConsole );
                         ++lines;
                     }
 
@@ -371,7 +371,7 @@ export struct Console
                         const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                         const auto text =
                             std::format( "origin = {:.1f} {:.1f} {:.1f}", _snapshotOrigin.x(), _snapshotOrigin.y(), _snapshotOrigin.z() );
-                        createLabel( x, y, z, text, kGlyphStyleConsole );
+                        createLabel( x, y, z, text, d_glyphStyleConsole );
                         ++lines;
                     }
 
@@ -380,7 +380,7 @@ export struct Console
                         const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                         const auto text =
                             std::format( "vel = {:.1f} {:.1f} {:.1f}", _snapshotVelocity.x(), _snapshotVelocity.y(), _snapshotVelocity.z() );
-                        createLabel( x, y, z, text, kGlyphStyleConsole );
+                        createLabel( x, y, z, text, d_glyphStyleConsole );
                         ++lines;
                     }
 
@@ -389,7 +389,7 @@ export struct Console
                         const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
                         const auto text =
                             std::format( "angles = {:.1f} {:.1f} {:.1f}", _snapshotViewAngles.x(), _snapshotViewAngles.y(), _snapshotViewAngles.z() );
-                        createLabel( x, y, z, text, kGlyphStyleConsole );
+                        createLabel( x, y, z, text, d_glyphStyleConsole );
                         ++lines;
                     }
                 }
@@ -417,14 +417,14 @@ export struct Console
                 {
                     const auto x = blockPosX;
                     const auto y = blockPosY - stringGap * 0.0f + pageOffset;
-                    createLabel( x, y, z, "page 2", kGlyphStyleConsole );
+                    createLabel( x, y, z, "page 2", d_glyphStyleConsole );
                     ++lines;
                 }
 
                 {
                     const auto x = blockPosX;
                     const auto y = blockPosY - stringGap * 1.0f + pageOffset;
-                    createLabel( x, y, z, "placeholder", kGlyphStyleConsole );
+                    createLabel( x, y, z, "placeholder", d_glyphStyleConsole );
                     ++lines;
                 }
 
@@ -446,14 +446,14 @@ export struct Console
                 {
                     const auto x = blockPosX;
                     const auto y = blockPosY - stringGap * 0.0f + pageOffset;
-                    createLabel( x, y, z, "page 2", kGlyphStyleConsole );
+                    createLabel( x, y, z, "page 2", d_glyphStyleConsole );
                     ++lines;
                 }
 
                 {
                     const auto x = blockPosX;
                     const auto y = blockPosY - stringGap * 1.0f + pageOffset;
-                    createLabel( x, y, z, "placeholder", kGlyphStyleConsole );
+                    createLabel( x, y, z, "placeholder", d_glyphStyleConsole );
                     ++lines;
                 }
 
@@ -480,7 +480,7 @@ export struct Console
                 {
                     const auto x = blockPosX;
                     const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                    createLabel( x, y, z, "CHAT:", kGlyphStyleConsole );
+                    createLabel( x, y, z, "CHAT:", d_glyphStyleConsole );
                     ++lines;
                 }
 

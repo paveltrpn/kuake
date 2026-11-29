@@ -30,13 +30,13 @@ export struct GlyphStyle final {
 };
 
 // Standard console text style, matches the long standing console metrics.
-export const GlyphStyle kGlyphStyleConsole = GlyphStyle{ 0.62f, 1.6f, -0.14f, 1.8f, Colorf{ "white" } };
+export const GlyphStyle d_glyphStyleConsole = GlyphStyle{ 0.62f, 1.6f, -0.14f, 1.8f, Colorf{ "white" } };
 
 // Compact style for dense info pages.
-export const GlyphStyle kGlyphStyleCompact = GlyphStyle{ 0.62f, 1.6f, -0.08f, 1.4f, Colorf{ "lightblue" } };
+export const GlyphStyle d_glyphStyleCompact = GlyphStyle{ 0.62f, 1.6f, -0.08f, 1.4f, Colorf{ "lightblue" } };
 
 // Large headline style for page titles.
-export const GlyphStyle kGlyphStyleHeadline = GlyphStyle{ 0.65f, 1.6f, 0.2f, 3.0f, Colorf{ "limegreen" } };
+export const GlyphStyle d_glyphStyleHeadline = GlyphStyle{ 0.65f, 1.6f, 0.2f, 3.0f, Colorf{ "limegreen" } };
 
 // ============================================================================
 // =================== Label ==================================================
@@ -121,22 +121,22 @@ export struct Label final : UiComponentBase {
     }
 
     auto draw( const std::string& string ) -> void {
-        // Размер ячейки с символом в долях текстурных координат по горизонтали
+        // Glyph cell size in texture coordinate fractions horizontally.
         float tcGapX = 1.0f / static_cast<float>( _fontColumnCount );
-        // Размер ячейки с символом в долях текстурных координат по вертикали
+        // Glyph cell size in texture coordinate fractions vertically.
         float tcGapY = 1.0f / static_cast<float>( _fontRowCount );
 
         // Truncation protects the fixed quad arrays from out of bounds writes.
         const auto length = std::min( string.length(), static_cast<size_t>( MAX_LETTERS_COUNT ) );
 
         for ( size_t i{ 0 }; i < length; ++i ) {
-            // Смещение квада с i-ым символом, зависит от ширины квадов и зазора между ними
+            // Offset of the quad with the i-th glyph, depends on the quad width and the gap between quads.
             const auto offset = ( _glyphQuadWdt + _glyphGap ) * static_cast<float>( i );
 
-            // Столбец, в котором находится символ
+            // Column in which the glyph is located.
             const auto glyphX = static_cast<float>( string[i] % _fontColumnCount );
 
-            // Строка, в котором находится символ
+            // Row in which the glyph is located.
             const auto glyphY = static_cast<float>( ( string[i] / _fontColumnCount ) - 1 );
 
             // Build character quad vertecies data.
@@ -215,12 +215,12 @@ private:
     float _glyphQuadWdt{ _glyphWidth * _glyphScale };
     float _glyphQuadHgt{ _glyphHeight * _glyphScale };
 
-    // Формат шрифта - изображение TGA с началом сверху слева,
-    // 32 столбца на 8 строк символов, первый символ - 32 ("пробел").
-    // Размер ячейки с символом получается делением горизонтального и вертикального
-    // размера изображения на количество столбцов и строк соответственно.
-    int32_t _fontColumnCount{ 32 };  // Количество столбцов символов в шрифте
-    int32_t _fontRowCount{ 8 };      // Количество строк символов в шрифте
+    // Font format is a TGA image with the origin at the top left,
+    // 32 columns by 8 rows of glyphs, the first glyph is 32 ("space").
+    // The glyph cell size is obtained by dividing the image width and height
+    // by the number of columns and rows respectively.
+    int32_t _fontColumnCount{ 32 };  // Number of glyph columns in the font.
+    int32_t _fontRowCount{ 8 };      // Number of glyph rows in the font.
 
     size_t _lettersCount{};
 };
