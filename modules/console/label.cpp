@@ -30,13 +30,13 @@ export struct GlyphStyle final {
 };
 
 // Standard console text style, matches the long standing console metrics.
-export const GlyphStyle d_glyphStyleConsole = GlyphStyle{ 0.62f, 1.6f, -0.14f, 1.8f, Colorf{ "white" } };
+export const auto d_glyphStyleConsole = GlyphStyle{ 0.62f, 1.6f, -0.14f, 1.8f, Colorf{ "white" } };
 
 // Compact style for dense info pages.
-export const GlyphStyle d_glyphStyleCompact = GlyphStyle{ 0.62f, 1.6f, -0.08f, 1.4f, Colorf{ "lightblue" } };
+export const auto d_glyphStyleCompact = GlyphStyle{ 0.62f, 1.6f, -0.08f, 1.4f, Colorf{ "lightblue" } };
 
 // Large headline style for page titles.
-export const GlyphStyle d_glyphStyleHeadline = GlyphStyle{ 0.65f, 1.6f, 0.2f, 3.0f, Colorf{ "limegreen" } };
+export const auto d_glyphStyleHeadline = GlyphStyle{ 0.65f, 1.6f, 0.2f, 3.0f, Colorf{ "limegreen" } };
 
 // ============================================================================
 // =================== Label ==================================================
