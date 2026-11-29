@@ -283,6 +283,13 @@ export struct ClientState final {
     // sequence next frame.
     uint32_t _nextUserCmdSequence{ 0 };
 
+    // Last GLFW cursor position and tracking flag for the mouse-look delta:
+    // the first cursor callback initializes the tracked position instead of
+    // feeding a spurious jump delta.
+    double _lastCursorX{};
+    double _lastCursorY{};
+    bool _cursorTracked{ false };
+
     // Latest snapshot received from the server, latest-wins; empty until
     // the first SNAPSHOT message is decoded.
     std::optional<SnapshotSct> _lastSnapshot{ std::nullopt };

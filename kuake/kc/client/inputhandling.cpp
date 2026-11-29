@@ -59,16 +59,20 @@ auto KuakeClient::eventWithKeycode( tire::KeyCode key, bool down, int keycode ) 
     // queue, otherwise a key latches down forever. Keys consumed above
     // returned early; untracked keys are ignored downstream by collect().
     if ( _inputTarget == InputTarget::GAME ) {
-        _events.push( InputEventSct{ ._type = InputEventType::KEY, ._key = key, ._down = down } );
+        _events.push( InputEventSct{ //
+                                     ._type = InputEventType::KEY,
+                                     ._key = key,
+                                     ._down = down } );
     }
 }
 
 auto KuakeClient::mouseMotion( int dx, int dy ) -> void {
-    //
     // Mouse look only feeds the view while the game owns the input target.
     if ( _inputTarget == InputTarget::GAME ) {
-        _events.push( InputEventSct{
-            ._type = InputEventType::MOUSE_MOTION, ._dx = static_cast<float>( dx ), ._dy = static_cast<float>( dy ) } );
+        _events.push( InputEventSct{ //
+                                     ._type = InputEventType::MOUSE_MOTION,
+                                     ._dx = static_cast<float>( dx ),
+                                     ._dy = static_cast<float>( dy ) } );
     }
 }
 

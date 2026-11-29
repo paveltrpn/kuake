@@ -25,7 +25,11 @@ export enum class InputTarget {
     CHAT
 };
 
-export enum class InputEventType : uint8_t { KEY, MOUSE_MOTION };
+export enum class InputEventType : uint8_t {
+    //
+    KEY,
+    MOUSE_MOTION
+};
 
 export struct InputEventSct {
     InputEventType _type{ InputEventType::KEY };
