@@ -141,12 +141,13 @@ public:
         //
         return _loop;
     }
-    
+
 private:
     static auto asyncCallback( uv_async_t* handle ) -> void;
 
     auto dequeue() -> std::optional<std::function<void( uv_loop_t* )>>;
     auto stop() -> void;
+
 private:
     inline static std::atomic<Scheduler*> _instance{ nullptr };
     inline static std::once_flag _initFlag;

@@ -26,13 +26,11 @@ export struct TcpConnectResult {
     std::shared_ptr<TcpConnection> _connection{};
 };
 
+auto startConnect( tire::TcpConnectAwaitable* operation ) -> void;
+
 // ======================================================================================
 // ==================== TcpConnectAwaitable =============================================
 // ======================================================================================
-
-using ConnectAwaitable = tire::TcpConnectAwaitable;
-
-auto startConnect( ConnectAwaitable* operation ) -> void;
 
 export struct TcpConnectAwaitable final : AwaitableState<TcpConnectResult> {
     TcpConnectAwaitable( Scheduler* scheduler, std::string host, uint16_t port )
@@ -46,7 +44,10 @@ export struct TcpConnectAwaitable final : AwaitableState<TcpConnectResult> {
     auto operator=( const TcpConnectAwaitable& other ) -> TcpConnectAwaitable& = delete;
     auto operator=( TcpConnectAwaitable&& other ) -> TcpConnectAwaitable& = delete;
 
-    auto await_ready() noexcept -> bool { return false; }
+    auto await_ready() noexcept -> bool {
+        //
+        return false;
+    }
 
     auto await_suspend( std::coroutine_handle<> coroutine ) -> void {
         _coroutine = coroutine;
@@ -57,7 +58,10 @@ export struct TcpConnectAwaitable final : AwaitableState<TcpConnectResult> {
         } );
     }
 
-    auto await_resume() noexcept -> TcpConnectResult { return std::move( _result ); }
+    auto await_resume() noexcept -> TcpConnectResult {
+        //
+        return std::move( _result );
+    }
 
     Scheduler* _scheduler{ nullptr };
     std::shared_ptr<TcpConnection> _connection{};
@@ -66,14 +70,14 @@ export struct TcpConnectAwaitable final : AwaitableState<TcpConnectResult> {
     uv_connect_t _request{};
 };
 
-auto completeConnect( ConnectAwaitable* operation, int status ) -> void {
+auto completeConnect( TcpConnectAwaitable* operation, int status ) -> void {
     const auto coroutine = operation->complete( status );
     if ( coroutine ) {
         coroutine.resume();
     }
 }
 
-auto failConnect( ConnectAwaitable* operation, int status ) -> void {
+auto failConnect( TcpConnectAwaitable* operation, int status ) -> void {
     if ( operation->_connection != nullptr ) {
         operation->_scheduler->close( operation->_connection );
         operation->_connection.reset();
@@ -83,7 +87,7 @@ auto failConnect( ConnectAwaitable* operation, int status ) -> void {
 }
 
 auto connectCallback( uv_connect_t* request, int status ) -> void {
-    auto* operation = static_cast<ConnectAwaitable*>( request->data );
+    auto* operation = static_cast<TcpConnectAwaitable*>( request->data );
     request->data = nullptr;
 
     if ( status != 0 ) {
@@ -95,7 +99,7 @@ auto connectCallback( uv_connect_t* request, int status ) -> void {
     completeConnect( operation, status );
 }
 
-auto startConnect( ConnectAwaitable* operation ) -> void {
+auto startConnect( TcpConnectAwaitable* operation ) -> void {
     auto status = 0;
     operation->_connection = operation->_scheduler->initTcp( status );
     if ( status != 0 ) {
