@@ -70,6 +70,8 @@ export struct TcpConnectAwaitable final : AwaitableState<TcpConnectResult> {
     uv_connect_t _request{};
 };
 
+// Free functions.
+
 auto completeConnect( TcpConnectAwaitable* operation, int status ) -> void {
     const auto coroutine = operation->complete( status );
     if ( coroutine ) {
@@ -123,6 +125,8 @@ auto startConnect( TcpConnectAwaitable* operation ) -> void {
         failConnect( operation, status );
     }
 }
+
+// Sheduler interface.
 
 auto Scheduler::connect( std::string host, uint16_t port ) -> TcpConnectAwaitable {
     //
