@@ -46,66 +46,83 @@ auto parseCmdLineArgs( int argc, char** argv ) -> void {
 }
 
 auto main( int argc, char** argv ) -> int {
-    tire::Time::init();
-
-    tire::log::Logger::init( "client.log" );
-
-    tire::log::info<false>( "Kuake client start..." );
-
-    tire::Scheduler::init();
-
-    tire::EngControl::init();
-
-    std::shared_ptr<tire::PakCollection> paks{};
+    // Init singltons.
     {
-        // Default id directory can only be resolved after EngControl init.
-        const auto defaultIdPath = tire::EngControl::basePath() / "id1";
-        paks = std::make_shared<tire::PakCollection>( defaultIdPath );
+        tire::Time::init();
+
+        tire::log::Logger::init( "client.log" );
+
+        tire::log::info( "Kuake client start..." );
+
+        tire::Scheduler::init();
+
+        tire::EngControl::init();
     }
 
-    // Spawn the default ks server with no
-    // arguments, the net session below absorbs its
-    // startup latency.
-    std::shared_ptr<tire::Process> serverProcess{};
+    // Cummulative singletons finalization.
+    const auto finalizeSingltons = []() -> void {
+        tire::Scheduler::ptr()->shutdown();
+        tire::log::Logger::ptr()->flushAndStop();
+        tire::Time::ptr()->shutdown();
+    };
+
+    // Default id directory can only be resolved after EngControl init.
+    const auto defaultIdPath = tire::EngControl::basePath() / "id1";
+
+    // Read available pak files. If not exist then nothing to start.
+    auto paks = std::shared_ptr<tire::PakCollection>{};
+    {
+        try {
+            paks = std::make_shared<tire::PakCollection>( defaultIdPath );
+        } catch ( const std::exception& e ) {
+            std::println( "Caught exception: {}!", e.what() );
+            finalizeSingltons();
+            return 1;
+        }
+    }
+
+    // Spawn the default ks server. If fails then nothing to start.
+    auto serverProcess = std::shared_ptr<tire::Process>{};
     {
         const auto path = std::filesystem::read_symlink( "/proc/self/exe" ).parent_path() / "ks";
 
         if ( !std::filesystem::exists( path ) ) {
             tire::log::error( "kc: server executable not found: {}", path.string() );
 
+            finalizeSingltons();
+
             return 1;
         }
 
-        serverProcess = std::make_shared<tire::Process>( tire::Scheduler::ptr() );
-        serverProcess->start( path.string(), "" );
+        try {
+            serverProcess = std::make_shared<tire::Process>( tire::Scheduler::ptr() );
+
+            // TODO: Pass paks directory path, if we reach this point then pak file exists.
+            serverProcess->start( path.string(), "" );
+        } catch ( const std::exception& e ) {
+            std::println( "Caught exception: {}!", e.what() );
+            finalizeSingltons();
+            return 1;
+        }
     }
 
-    const auto finalize = [&serverProcess]() -> void {
-        serverProcess.reset();
+    // Initialize client itself.
+    auto client = std::shared_ptr<tire::KuakeClient>{};
+    {
+        try {
+            client = std::make_shared<tire::KuakeClient>( std::move( paks ) );
 
-        // NOTE: Finalize other singletons?
-
-        tire::Scheduler::ptr()->shutdown();
-
-        tire::log::info( "Kuake client stopped." );
-
-        tire::log::Logger::ptr()->flushAndStop();
-
-        tire::Time::ptr()->shutdown();
-    };
-
-    try {
-        auto foo = tire::KuakeClient{ std::move( paks ) };
-        foo.loop();
-    } catch ( const std::exception& e ) {
-        std::println( "Caught exception: {}!", e.what() );
-
-        finalize();
-
-        return 1;
+            // Start main loop.
+            client->loop();
+        } catch ( const std::exception& e ) {
+            std::println( "Caught exception: {}!", e.what() );
+            finalizeSingltons();
+            return 1;
+        }
     }
 
-    finalize();
+    // Normal exit.
+    finalizeSingltons();
 
     return 0;
 }

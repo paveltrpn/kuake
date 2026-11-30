@@ -158,6 +158,14 @@ private:
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};
 
+    // Server connection owned by the transport session layer; its uv-thread
+    // coroutines are joined by the destructor before the scheduler shuts
+    // down, since this object dies in main before Scheduler::shutdown().
+    tire::NetSession _session{};
+
+    // Client state data.
+    sproto::ClientState _clientState{};
+
     // Scene.
     std::shared_ptr<tire::Scene> _scene{};
 
@@ -166,13 +174,6 @@ private:
 
     // Pak files storage.
     std::shared_ptr<tire::PakCollection> _paks{};
-
-    sproto::ClientState _clientState{};
-
-    // Server connection owned by the transport session layer; its uv-thread
-    // coroutines are joined by the destructor before the scheduler shuts
-    // down, since this object dies in main before Scheduler::shutdown().
-    tire::NetSession _session{};
 };
 
 }  // namespace tire
