@@ -237,9 +237,12 @@ auto NetSession::tryPop() -> TcpBridgeMessage {
     // observes every payload that arrived before a terminal error.
     auto message = _incoming.tryPop();
 
+    // Alright, obtain some data from queue.
     if ( message ) {
         return TcpBridgeMessage{ 0, std::move( *message ) };
     }
+
+    // Next cases is all about bad date or empty queue.
 
     const auto currentStatus = _status.load();
 
