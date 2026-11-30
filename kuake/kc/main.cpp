@@ -3,6 +3,7 @@
 #include <exception>
 #include <memory>
 #include <filesystem>
+#include <optional>
 
 import client;
 import log;
@@ -19,7 +20,9 @@ auto printHelp() -> void {
     std::println( "  --help           print this help and exit" );
 }
 
-auto parseCmdLineArgs( int argc, char** argv ) -> void {
+auto parseCmdLineArgs( int argc, char** argv ) -> std::optional<std::filesystem::path> {
+    auto idPath = std::optional<std::filesystem::path>{};
+
     for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
         const auto arg = std::string{ argv[i] };
 
@@ -36,13 +39,15 @@ auto parseCmdLineArgs( int argc, char** argv ) -> void {
 
             ++i;
 
-            // _id1Path = std::string{ argv[i] };
+            idPath = std::filesystem::path{ argv[i] };
 
             continue;
         }
 
         tire::log::warning( "client: unknown command line argument \"{}\"", arg );
     }
+
+    return idPath;
 }
 
 auto main( int argc, char** argv ) -> int {
@@ -59,38 +64,49 @@ auto main( int argc, char** argv ) -> int {
         tire::EngControl::init();
     }
 
-    // Cummulative singletons finalization.
-    const auto finalizeSingltons = []() -> void {
+    // Default id directory can only be resolved after EngControl init.
+    const auto defaultIdPath = tire::EngControl::basePath() / "id1";
+
+    // Pick the id directory from command line arguments if given.
+    auto idPath = defaultIdPath;
+
+    const auto cmdIdPath = parseCmdLineArgs( argc, argv );
+
+    if ( cmdIdPath.has_value() ) {
+        idPath = cmdIdPath.value();
+    }
+
+    auto paks = std::shared_ptr<tire::PakCollection>{};
+    auto serverProcess = std::shared_ptr<tire::Process>{};
+    auto client = std::shared_ptr<tire::KuakeClient>{};
+
+    const auto finalize = [&client, &serverProcess]() -> void {
+        client.reset();
+        serverProcess.reset();
+
         tire::Scheduler::ptr()->shutdown();
         tire::log::Logger::ptr()->flushAndStop();
         tire::Time::ptr()->shutdown();
     };
 
-    // Default id directory can only be resolved after EngControl init.
-    const auto defaultIdPath = tire::EngControl::basePath() / "id1";
-
     // Read available pak files. If not exist then nothing to start.
-    auto paks = std::shared_ptr<tire::PakCollection>{};
     {
         try {
-            paks = std::make_shared<tire::PakCollection>( defaultIdPath );
+            paks = std::make_shared<tire::PakCollection>( idPath );
         } catch ( const std::exception& e ) {
             std::println( "Caught exception: {}!", e.what() );
-            finalizeSingltons();
+            finalize();
             return 1;
         }
     }
 
     // Spawn the default ks server. If fails then nothing to start.
-    auto serverProcess = std::shared_ptr<tire::Process>{};
     {
         const auto path = std::filesystem::read_symlink( "/proc/self/exe" ).parent_path() / "ks";
 
         if ( !std::filesystem::exists( path ) ) {
             tire::log::error( "kc: server executable not found: {}", path.string() );
-
-            finalizeSingltons();
-
+            finalize();
             return 1;
         }
 
@@ -101,13 +117,12 @@ auto main( int argc, char** argv ) -> int {
             serverProcess->start( path.string(), "" );
         } catch ( const std::exception& e ) {
             std::println( "Caught exception: {}!", e.what() );
-            finalizeSingltons();
+            finalize();
             return 1;
         }
     }
 
     // Initialize client itself.
-    auto client = std::shared_ptr<tire::KuakeClient>{};
     {
         try {
             client = std::make_shared<tire::KuakeClient>( std::move( paks ) );
@@ -116,13 +131,13 @@ auto main( int argc, char** argv ) -> int {
             client->loop();
         } catch ( const std::exception& e ) {
             std::println( "Caught exception: {}!", e.what() );
-            finalizeSingltons();
+            finalize();
             return 1;
         }
     }
 
     // Normal exit.
-    finalizeSingltons();
+    finalize();
 
     return 0;
 }
