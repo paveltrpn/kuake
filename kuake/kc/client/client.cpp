@@ -203,6 +203,9 @@ private:
     // Console.
     std::shared_ptr<tire::Console> _console{};
 
+    // Pak files storage.
+    std::shared_ptr<tire::PakCollection> _paks{};
+
     std::optional<std::string> _id1Path{ std::nullopt };
     std::string kDefaultIdPath{};
     bool _listPakEntries{ false };
