@@ -19,6 +19,7 @@ import : bspfile;
 namespace tire {
 
 enum class BspParseError {
+    //
     Success = 0,
     DataTooSmall,
     BadVersion,
@@ -27,22 +28,22 @@ enum class BspParseError {
     BadReference
 };
 
-/* Vertex of an expanded face, position is transformed to GL orientation and
-   texture coordinates are mapped from the raw quake position */
+// Vertex of an expanded face, position is transformed to GL orientation and
+// texture coordinates are mapped from the raw quake position.
 export struct BspVertex {
     std::array<float, 3> _position{};
     std::array<float, 2> _texCoord{};
     std::array<float, 3> _normal{};
 };
 
-/* Expanded face geometry, index aligned with the parsed DsFace array, faces
-   that are skipped keep an empty vertex list */
+// Expanded face geometry, index aligned with the parsed DsFace array, faces
+// that are skipped keep an empty vertex list.
 export struct BspFace {
     std::vector<BspVertex> _vertices{};
     int32_t _texInfo{};
 };
 
-/* Raw palettized texture, only the level 0 mip bytes are kept */
+// Raw palettized texture, only the level 0 mip bytes are kept.
 export struct BspTexture {
     std::array<char, 16> _name{};
     uint32_t _width{};
@@ -54,11 +55,6 @@ export struct BspTexture {
 // ============== Bsp =========================================================
 // ============================================================================
 
-// Parser over quake bsp byte data in the id tech 1 format, every lump read is
-// bounds-checked against the file and returns std::expected with a
-// BspParseError code on failure. Texture data stays raw with level 0 mip bytes
-// only, no palette conversion is performed. Reads use std::memcpy with a
-// little-endian host assumption.
 export struct Bsp final {
 public:
     Bsp() = delete;
@@ -127,8 +123,6 @@ public:
     }
 
 private:
-    // Reads a whole lump of fixed size elements, bounds are checked with
-    // overflow protection and the size must be divisible by the element size.
     template <typename T>
     auto readLump( const DEntry& entry ) -> std::expected<std::vector<T>, BspParseError> {
         if ( ( entry._offset < 0 ) || ( entry._size < 0 ) ) {
@@ -196,7 +190,7 @@ private:
         for ( size_t i{ 0 }; i < textures.size(); ++i ) {
             const auto directoryOffset = lumpOffset + sizeof( int32_t ) + ( i * sizeof( int32_t ) );
 
-            auto slotOffset{ int32_t{} };
+            auto slotOffset = int32_t{};
             std::memcpy( &slotOffset, _bspData.data() + directoryOffset, sizeof( slotOffset ) );
 
             // Slot offset -1 marks a missing texture, the slot keeps an empty
@@ -314,7 +308,8 @@ private:
                 // A negative surfedge marks a counterclockwise edge use, the
                 // index is widened to 64 bits so negating the most negative
                 // surfedge cannot overflow.
-                auto edgeIndex{ int64_t{} };
+                auto edgeIndex = int64_t{};
+
                 if ( surfEdge < 0 ) {
                     edgeIndex = -static_cast<int64_t>( surfEdge );
                 } else {
@@ -327,7 +322,8 @@ private:
 
                 const auto& edge = _edges[static_cast<size_t>( edgeIndex )];
 
-                auto vertIndex{ size_t{} };
+                auto vertIndex = size_t{};
+
                 if ( surfEdge < 0 ) {
                     vertIndex = static_cast<size_t>( edge._v[1] );
                 } else {
@@ -349,14 +345,12 @@ private:
                 vertex._position[2] = -position[1];
 
                 // Texture coordinates are computed on the raw quake position.
-                vertex._texCoord[0] =
-                    ( ( position[0] * texInfo._vecs[0][0] ) + ( position[1] * texInfo._vecs[0][1] ) +
-                      ( position[2] * texInfo._vecs[0][2] ) + texInfo._vecs[0][3] ) /
-                    widthDivisor;
-                vertex._texCoord[1] =
-                    ( ( position[0] * texInfo._vecs[1][0] ) + ( position[1] * texInfo._vecs[1][1] ) +
-                      ( position[2] * texInfo._vecs[1][2] ) + texInfo._vecs[1][3] ) /
-                    heightDivisor;
+                vertex._texCoord[0] = ( ( position[0] * texInfo._vecs[0][0] ) + ( position[1] * texInfo._vecs[0][1] ) +
+                                        ( position[2] * texInfo._vecs[0][2] ) + texInfo._vecs[0][3] ) /
+                                      widthDivisor;
+                vertex._texCoord[1] = ( ( position[0] * texInfo._vecs[1][0] ) + ( position[1] * texInfo._vecs[1][1] ) +
+                                        ( position[2] * texInfo._vecs[1][2] ) + texInfo._vecs[1][3] ) /
+                                      heightDivisor;
 
                 vertex._normal = plane._normal;
 
@@ -371,8 +365,6 @@ private:
         return {};
     }
 
-    // Common data blob parse entry: validates the header, reads all geometry
-    // lumps and expands the face geometry, propagating the first inner error.
     auto parse() -> std::expected<void, BspParseError> {
         if ( _bspData.size() < sizeof( DHeader ) ) {
             return std::unexpected( BspParseError::DataTooSmall );
@@ -473,10 +465,9 @@ private:
     }
 
 private:
-    // NOTE: read related data.
+    // Binary BSP data blob.
     std::vector<std::byte> _bspData{};
 
-    // NOTE: bsp related data.
     DHeader _bspHeader{};
 
     std::vector<DPlane> _planes{};
