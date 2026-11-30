@@ -1,18 +1,23 @@
 module;
 
-#include <vector>
 #include <array>
-#include <cstddef>
 #include <cstring>
 #include <format>
+#include <memory>
 #include <print>
 #include <stdexcept>
 #include <string_view>
-#include <utility>
+#include <span>
 
 export module level : level;
 
+import engcontrol;
+import graph;
+import mdl;
+import pak;
+
 import : bspfile;
+import : readbsp;
 
 namespace tire {
 
@@ -23,6 +28,11 @@ namespace tire {
 export struct Level final {
 public:
     Level() = delete;
+
+    Level( std::span<std::shared_ptr<Pak>> paks )
+        : _paks{ paks } {
+        //
+    }
 
     Level( std::vector<std::byte> bspData )
         : _bspData{ std::move( bspData ) } {
@@ -41,6 +51,20 @@ public:
     auto operator=( Level&& other ) -> Level& = delete;
 
     ~Level() = default;
+
+    // Get current level graph root to traverse it. Consumed by render.
+    auto levelGraph() const -> std::shared_ptr<Locale> {
+        //
+        return _levelGraph;
+    }
+
+    // TODO: get bsp data in format suitable to use by server for
+    // entitites and player collision detection? event handling and other.
+    // I.e. this data used  by server to simulate world every frame.
+    auto level() -> std::shared_ptr<Bsp> {
+        //
+        return _level;
+    }
 
     auto printHeader() const -> void {
         std::println( "bsp header: version {}", _bspHeader._version );
@@ -68,10 +92,40 @@ public:
         }
     }
 
-private:
-    std::vector<std::byte> _bspData{};
+    // Accept map name and serach appropriate map
+    // across pak files load it and build level graph, server data and other.
+    auto loadLevel( std::string_view levelName ) -> void {
+        //
+        // TODO: Clear loaded level. Load bsp data into blob. Parse it, build a Bsp level geometry, models
+        // entities, textures and other. Then we can build a level render graph and server
+        // data.
+    }
 
+private:
+    // Build a level graph to render for. Level graph is a root locale with attached
+    // state groups and child geometry (drawable) nodes - such as mdl`s, bsp
+    // geometry and other.
+    auto buildLevelGraph( const std::vector<std::byte> bspData ) -> void {
+        //
+    }
+
+    auto registerCommands() -> void {
+        // List pak entries of particular pak file.
+        // call: $ listpakentries {pakname}
+        tire::EngControl::addCommand( "listpakentries", [this]( const tire::CmdArgs& args ) -> void {
+            //
+        } );
+    }
+
+private:
+    std::span<std::shared_ptr<Pak>> _paks{};
+
+    std::shared_ptr<Bsp> _level{};
+
+    std::vector<std::byte> _bspData{};
     DHeader _bspHeader{};
+
+    std::shared_ptr<Locale> _levelGraph{};
 };
 
 }  // namespace tire

@@ -56,6 +56,18 @@ export struct KuakeClient final
             _isRun = false;
         } );
 
+        // List loaded pak files.
+        // call: $ poaklist {_noargs_}
+        tire::EngControl::addCommand( "paklist", [this]( const tire::CmdArgs& args ) -> void {
+            //
+        } );
+
+        // List pak entries of particular pak file.
+        // call: $ listpakentries {pakname}
+        tire::EngControl::addCommand( "listpakentries", [this]( const tire::CmdArgs& args ) -> void {
+            //
+        } );
+
         // Default id directory can only be resolved after EngControl init.
         kDefaultIdPath = tire::EngControl::basePath() / "id1";
 

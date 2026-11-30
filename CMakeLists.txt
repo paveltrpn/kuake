@@ -145,7 +145,13 @@ kuake_module(mdl          BASE_DIR modules
                           vkresources
 )
 
-kuake_module(level BASE_DIR modules)
+kuake_module(level BASE_DIR modules
+                          DEPS log
+                          pak
+                          mdl
+                          graph
+                          engcontrol
+)
 
 kuake_module(transport BASE_DIR modules
                        DEPS io
