@@ -1,302 +1,492 @@
 module;
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <expected>
+#include <format>
+#include <print>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 export module level : readbsp;
 
+import : bspfile;
+
 namespace tire {
 
-#define BSP_VERSION 29
-
-typedef struct {
-    int32_t offset;
-    int32_t size;
-} BspEntry;
-
-typedef struct {
-    int32_t version;
-    BspEntry entities;
-    BspEntry planes;
-
-    BspEntry miptex;
-    BspEntry vertices;
-
-    BspEntry visilist;
-    BspEntry nodes;
-
-    BspEntry texinfo;
-
-    BspEntry faces;
-
-    BspEntry lightmaps;
-    BspEntry clipnodes;
-
-    BspEntry leaves;
-
-    BspEntry lface;
-    BspEntry edges;
-
-    BspEntry ledges;
-    BspEntry models;
-} BspHeader;
-
-typedef struct {
-    char name[16];
-    uint32_t width;
-    uint32_t height;
-    uint32_t offset1;
-    uint32_t offset2;
-    uint32_t offset4;
-    uint32_t offset8;
-} TextureDef;
-
-typedef struct {
-    int16_t planeId;
-
-    int16_t side;
-    int32_t edgeId;
-    int16_t edgeNum;
-
-    int16_t texinfoId;
-    uint8_t typeLight;
-    uint8_t baseLight;
-    uint8_t light[2];
-    int32_t lightmap;
-} FaceDef;
-
-typedef struct {
-    uint16_t vert0;
-    uint16_t vert1;
-} EdgeDef;
-
-typedef struct {
-    vec3Float normal;
-    float dist;
-    int32_t type;
-} PlaneDef;
-
-typedef struct {
-    vec3Float vecS;
-    float distS;
-    vec3Float vecT;
-    float distT;
-    int32_t texId;
-    int32_t animated;
-} TexInfoDef;
-
-typedef struct {
-    vec3Float position;
-    vec2Float texCoord;
-    vec3Float normal;
-} Vert;
-
-typedef struct {
-    GLuint glId;
-    Texture* texture;
-    int numVerts;
-    Vert* verts;
-} Face;
-
-struct s_Bsp {
-    GLuint vaoId;
-    int32_t numTextures;
-    Texture** textures;
-
-    vec3Float* verts;
-    TexInfoDef* texInfo;
-    PlaneDef* planes;
-
-    int numFaces;
-    Face* faces;
+enum class BspParseError {
+    Success = 0,
+    DataTooSmall,
+    BadVersion,
+    TruncatedData,
+    BadLumpSize,
+    BadReference
 };
 
-static PlaneDef* getPlane( Bsp* bsp, int planeId ) {
-    return &bsp->planes[planeId];
-}
+/* Vertex of an expanded face, position is transformed to GL orientation and
+   texture coordinates are mapped from the raw quake position */
+export struct BspVertex {
+    std::array<float, 3> _position{};
+    std::array<float, 2> _texCoord{};
+    std::array<float, 3> _normal{};
+};
 
-static vec3Float getVert( Bsp* bsp, int vertId ) {
-    return bsp->verts[vertId];
-}
+/* Expanded face geometry, index aligned with the parsed DsFace array, faces
+   that are skipped keep an empty vertex list */
+export struct BspFace {
+    std::vector<BspVertex> _vertices{};
+    int32_t _texInfo{};
+};
 
-static TexInfoDef* getTexInfo( Bsp* bsp, int texInfoId ) {
-    return &bsp->texInfo[texInfoId];
-}
+/* Raw palettized texture, only the level 0 mip bytes are kept */
+export struct BspTexture {
+    std::array<char, 16> _name{};
+    uint32_t _width{};
+    uint32_t _height{};
+    std::vector<std::byte> _pixels{};
+};
 
-static Texture* getTexture( Bsp* bsp, int texId ) {
-    return bsp->textures[texId];
-}
+// ============================================================================
+// ============== Bsp =========================================================
+// ============================================================================
 
-static void loadBspPlanes( Bsp* bsp, void* planeData, int32_t planeSize ) {
-    // Load plane data
-    bsp->planes = malloc( planeSize );
-    memcpy( bsp->planes, planeData, planeSize );
-}
+// Parser over quake bsp byte data in the id tech 1 format, every lump read is
+// bounds-checked against the file and returns std::expected with a
+// BspParseError code on failure. Texture data stays raw with level 0 mip bytes
+// only, no palette conversion is performed. Reads use std::memcpy with a
+// little-endian host assumption.
+export struct Bsp final {
+public:
+    Bsp() = delete;
 
-static void loadBspVerts( Bsp* bsp, void* vertData, int32_t vertSize ) {
-    // Load vertex positions
-    bsp->verts = malloc( vertSize );
-    memcpy( bsp->verts, vertData, vertSize );
-}
+    Bsp( std::vector<std::byte> bspData )
+        : _bspData{ std::move( bspData ) } {
+        //
+        const auto parsed = parse();
 
-static void loadBspTexInfo( Bsp* bsp, void* texInfoData, int32_t texInfoSize ) {
-    // Load Texture mapping information
-    bsp->texInfo = malloc( texInfoSize );
-    memcpy( bsp->texInfo, texInfoData, texInfoSize );
-}
-
-static void loadBspGeometry( Bsp* bsp, void* faceData, int32_t faceSize, void* edgeData, int32_t edgeSize,
-                             void* ledgeData, int32_t ledgeSize ) {
-    bsp->numFaces = faceSize / sizeof( FaceDef );
-    bsp->faces = malloc( sizeof( Face ) * bsp->numFaces );
-    FaceDef* faces = malloc( faceSize );
-    memcpy( faces, faceData, faceSize );
-
-    EdgeDef* edges = malloc( edgeSize );
-    memcpy( edges, edgeData, edgeSize );
-
-    int32_t* ledges = malloc( ledgeSize );
-    memcpy( ledges, ledgeData, ledgeSize );
-
-    for ( int i = 0; i < bsp->numFaces; i++ ) {
-        // Read all verts from edge data into a vert data structure
-        // that is more suitable for GL rendering
-        Face* face = &bsp->faces[i];
-        face->numVerts = faces[i].edgeNum;
-        face->verts = malloc( sizeof( Vert ) * face->numVerts );
-        TexInfoDef* texInfo = getTexInfo( bsp, faces[i].texinfoId );
-        face->texture = getTexture( bsp, texInfo->texId );
-        face->glId = 0;
-        // If face is a trigger or clip skip loading it's verts
-        // TODO make somekind of stack or vector to store faces so we don't bother
-        // allocating useless memory
-        if ( strcmp( "trigger", getTexName( face->texture ) ) == 0 ||
-             strcmp( "clip", getTexName( face->texture ) ) == 0 ) {
-            continue;
+        if ( !parsed.has_value() ) {
+            throw std::runtime_error( getErrorMessage( parsed.error(), _bspHeader._version ) );
         }
-        for ( int edge = 0; edge < faces[i].edgeNum; edge++ ) {
-            int32_t edgeIndex = ledges[edge + faces[i].edgeId];
-            vec3Float verts[2];
-            // if edgeIndex is negative flip v0 and v1
-            if ( edgeIndex < 0 ) {
-                edgeIndex = -edgeIndex;
-                verts[0] = getVert( bsp, edges[edgeIndex].vert1 );
-                verts[1] = getVert( bsp, edges[edgeIndex].vert0 );
-            } else {
-                verts[0] = getVert( bsp, edges[edgeIndex].vert0 );
-                verts[1] = getVert( bsp, edges[edgeIndex].vert1 );
+    }
+
+    Bsp( const Bsp& other ) = default;
+    Bsp( Bsp&& other ) = default;
+
+    auto operator=( const Bsp& other ) -> Bsp& = default;
+    auto operator=( Bsp&& other ) -> Bsp& = default;
+
+    ~Bsp() = default;
+
+    [[nodiscard]] auto header() const -> DHeader {
+        //
+        return _bspHeader;
+    }
+
+    [[nodiscard]] auto planes() const -> std::vector<DPlane> {
+        //
+        return _planes;
+    }
+
+    [[nodiscard]] auto vertices() const -> std::vector<DVertex> {
+        //
+        return _vertices;
+    }
+
+    [[nodiscard]] auto texInfo() const -> std::vector<TexInfo> {
+        //
+        return _texInfo;
+    }
+
+    [[nodiscard]] auto faces() const -> std::vector<DsFace> {
+        //
+        return _faces;
+    }
+
+    [[nodiscard]] auto edges() const -> std::vector<DsEdge> {
+        //
+        return _edges;
+    }
+
+    [[nodiscard]] auto surfEdges() const -> std::vector<int32_t> {
+        //
+        return _surfEdges;
+    }
+
+    [[nodiscard]] auto textures() const -> std::vector<BspTexture> {
+        //
+        return _textures;
+    }
+
+    [[nodiscard]] auto faceGeometry() const -> std::vector<BspFace> {
+        //
+        return _faceGeometry;
+    }
+
+private:
+    // Reads a whole lump of fixed size elements, bounds are checked with
+    // overflow protection and the size must be divisible by the element size.
+    template <typename T>
+    auto readLump( const DEntry& entry ) -> std::expected<std::vector<T>, BspParseError> {
+        if ( ( entry._offset < 0 ) || ( entry._size < 0 ) ) {
+            return std::unexpected( BspParseError::TruncatedData );
+        }
+
+        const auto offset = static_cast<size_t>( entry._offset );
+        const auto size = static_cast<size_t>( entry._size );
+
+        if ( ( offset > _bspData.size() ) || ( size > _bspData.size() - offset ) ) {
+            return std::unexpected( BspParseError::TruncatedData );
+        }
+
+        if ( ( size % sizeof( T ) ) != 0 ) {
+            return std::unexpected( BspParseError::BadLumpSize );
+        }
+
+        auto elements = std::vector<T>{};
+        elements.resize( size / sizeof( T ) );
+
+        if ( size > 0 ) {
+            std::memcpy( elements.data(), _bspData.data() + offset, size );
+        }
+
+        return elements;
+    }
+
+    // Parses the miptex lump, texture offsets are relative to the lump start
+    // and slots with a -1 offset keep an empty entry so miptex indexing stays
+    // valid.
+    auto readTextures() -> std::expected<void, BspParseError> {
+        const auto& lump = _bspHeader._miptex;
+
+        if ( ( lump._offset < 0 ) || ( lump._size < 0 ) ) {
+            return std::unexpected( BspParseError::TruncatedData );
+        }
+
+        const auto lumpOffset = static_cast<size_t>( lump._offset );
+        const auto lumpSize = static_cast<size_t>( lump._size );
+
+        if ( ( lumpOffset > _bspData.size() ) || ( lumpSize > _bspData.size() - lumpOffset ) ) {
+            return std::unexpected( BspParseError::TruncatedData );
+        }
+
+        if ( lumpSize < sizeof( int32_t ) ) {
+            return std::unexpected( BspParseError::TruncatedData );
+        }
+
+        auto count{ int32_t{} };
+        std::memcpy( &count, _bspData.data() + lumpOffset, sizeof( count ) );
+
+        if ( ( count < 0 ) || ( count > d_maxMapTextures ) ) {
+            return std::unexpected( BspParseError::BadReference );
+        }
+
+        const auto offsetsSize = static_cast<size_t>( count ) * sizeof( int32_t );
+
+        if ( ( sizeof( int32_t ) + offsetsSize ) > lumpSize ) {
+            return std::unexpected( BspParseError::TruncatedData );
+        }
+
+        auto textures = std::vector<BspTexture>{};
+        textures.resize( static_cast<size_t>( count ) );
+
+        for ( size_t i{ 0 }; i < textures.size(); ++i ) {
+            const auto directoryOffset = lumpOffset + sizeof( int32_t ) + ( i * sizeof( int32_t ) );
+
+            auto slotOffset{ int32_t{} };
+            std::memcpy( &slotOffset, _bspData.data() + directoryOffset, sizeof( slotOffset ) );
+
+            // Slot offset -1 marks a missing texture, the slot keeps an empty
+            // entry so miptex indexing stays valid.
+            if ( slotOffset == -1 ) {
+                continue;
             }
 
-            face->verts[edge].normal = getPlane( bsp, faces[i].planeId )->normal;
+            const auto miptexOffset = lumpOffset + static_cast<size_t>( slotOffset );
 
-            // Negate y and flip y & z so it's oriented properly
-            face->verts[edge].position.x = verts[0].x;
-            face->verts[edge].position.y = verts[0].z;
-            face->verts[edge].position.z = -verts[0].y;
+            if ( ( miptexOffset > _bspData.size() ) || ( sizeof( Miptex ) > _bspData.size() - miptexOffset ) ) {
+                return std::unexpected( BspParseError::TruncatedData );
+            }
 
-            // compute s and t coordinate for texture mapping
-            face->verts[edge].texCoord.x =
-                ( vec3FDot( &verts[0], &texInfo->vecS ) + texInfo->distS ) / getTexWidth( face->texture );
-            face->verts[edge].texCoord.y =
-                ( vec3FDot( &verts[0], &texInfo->vecT ) + texInfo->distT ) / getTexHeight( face->texture );
+            auto miptex = Miptex{};
+            std::memcpy( &miptex, _bspData.data() + miptexOffset, sizeof( miptex ) );
+
+            const auto pixelsOffset = miptexOffset + static_cast<size_t>( miptex._offsets[0] );
+            const auto pixelCount = static_cast<size_t>( miptex._width ) * static_cast<size_t>( miptex._height );
+
+            if ( ( pixelsOffset > _bspData.size() ) || ( pixelCount > _bspData.size() - pixelsOffset ) ) {
+                return std::unexpected( BspParseError::TruncatedData );
+            }
+
+            auto& texture = textures[i];
+            texture._name = miptex._name;
+            texture._width = miptex._width;
+            texture._height = miptex._height;
+            texture._pixels.resize( pixelCount );
+
+            if ( pixelCount > 0 ) {
+                std::memcpy( texture._pixels.data(), _bspData.data() + pixelsOffset, pixelCount );
+            }
         }
 
-        // Now that we have loaded all vertex data for this face
-        // We can generate a vbo for it
-        glGenBuffers( 1, &face->glId );
-        glBindBuffer( GL_ARRAY_BUFFER, face->glId );
-        glBufferData( GL_ARRAY_BUFFER, sizeof( Vert ) * face->numVerts, &face->verts[0], GL_STATIC_DRAW );
+        _textures = std::move( textures );
+
+        return {};
     }
 
-    free( faces );
-    free( edges );
-    free( ledges );
-}
+    // Expands every DsFace into render ready vertices, positions are
+    // transformed from quake to GL orientation and normals come from the face
+    // plane, the _side field is ignored. Reference validation is all or
+    // nothing, one out of range index fails the whole parse.
+    auto buildFaceGeometry() -> std::expected<void, BspParseError> {
+        auto geometry = std::vector<BspFace>{};
+        geometry.reserve( _faces.size() );
 
-static void loadBspTextures( Bsp* bsp, void* texData, Palette* plt ) {
-    // Read in number of textures
-    memcpy( &bsp->numTextures, texData, sizeof( int32_t ) );
-    bsp->textures = malloc( sizeof( Texture* ) * bsp->numTextures );
+        for ( size_t i{ 0 }; i < _faces.size(); ++i ) {
+            const auto& bspFace = _faces[i];
 
-    // For each texture read its offset and then read texture data
-    int32_t* offsetData = texData + sizeof( int32_t );
-    for ( int i = 0; i < bsp->numTextures; i++ ) {
-        int32_t offset = offsetData[i];
+            if ( ( bspFace._planeNum < 0 ) || ( static_cast<size_t>( bspFace._planeNum ) >= _planes.size() ) ) {
+                return std::unexpected( BspParseError::BadReference );
+            }
 
-        void* texDefData = texData + offset;
-        TextureDef texDef;
-        memcpy( &texDef, texDefData, sizeof( TextureDef ) );
+            if ( ( bspFace._texInfo < 0 ) || ( static_cast<size_t>( bspFace._texInfo ) >= _texInfo.size() ) ) {
+                return std::unexpected( BspParseError::BadReference );
+            }
 
-        // Load and convert the texture to RGB
-        // TODO: deal with mipmaps
-        bsp->textures[i] = readPltTex( texDefData + texDef.offset1, texDef.width, texDef.height, plt, texDef.name );
-    }
+            if ( ( bspFace._firstEdge < 0 ) || ( bspFace._numEdges < 0 ) ) {
+                return std::unexpected( BspParseError::BadReference );
+            }
 
-    return;
-}
+            const auto firstEdge = static_cast<size_t>( bspFace._firstEdge );
+            const auto numEdges = static_cast<size_t>( bspFace._numEdges );
 
-Bsp* readBsp( void* bspData, Palette* plt ) {
-    BspHeader header;
+            if ( ( firstEdge > _surfEdges.size() ) || ( numEdges > _surfEdges.size() - firstEdge ) ) {
+                return std::unexpected( BspParseError::BadReference );
+            }
 
-    memcpy( &header, bspData, sizeof( BspHeader ) );
-    if ( header.version != BSP_VERSION ) {
-        printf( "Invalid BSP version expected %d found %d\n", BSP_VERSION, header.version );
-        return NULL;
-    }
+            auto face = BspFace{};
+            face._texInfo = bspFace._texInfo;
 
-    Bsp* bsp = malloc( sizeof( Bsp ) );
-    // Start by loading texture data from BSP
-    loadBspTextures( bsp, bspData + header.miptex.offset, plt );
+            const auto& texInfo = _texInfo[static_cast<size_t>( bspFace._texInfo )];
+            const auto& plane = _planes[static_cast<size_t>( bspFace._planeNum )];
 
-    // Next we load the vertex data, plane data, and texture mapping data
-    loadBspVerts( bsp, bspData + header.vertices.offset, header.vertices.size );
-    loadBspPlanes( bsp, bspData + header.planes.offset, header.planes.size );
-    loadBspTexInfo( bsp, bspData + header.texinfo.offset, header.texinfo.size );
+            // Faces without a texture or with a trigger or clip texture carry
+            // no renderable geometry, keep them as empty entries.
+            if ( ( texInfo._miptex < 0 ) || ( static_cast<size_t>( texInfo._miptex ) >= _textures.size() ) ) {
+                geometry.push_back( std::move( face ) );
+                continue;
+            }
 
-    // Next we can load the rest of geometry from the BSP
-    loadBspGeometry( bsp, bspData + header.faces.offset, header.faces.size, bspData + header.edges.offset,
-                     header.edges.size, bspData + header.ledges.offset, header.ledges.size );
+            const auto& texture = _textures[static_cast<size_t>( texInfo._miptex )];
 
-    // Create vao for face data
-    glGenVertexArrays( 1, &bsp->vaoId );
-    glBindVertexArray( bsp->vaoId );
-    glEnableVertexAttribArray( 0 );
-    glEnableVertexAttribArray( 1 );
-    return bsp;
-}
+            // Texture names on disk are not guaranteed to be NUL terminated,
+            // bound the name to the first NUL or the full 16 bytes.
+            size_t nameLength{ 0 };
+            while ( ( nameLength < texture._name.size() ) && ( texture._name[nameLength] != '\0' ) ) {
+                ++nameLength;
+            }
 
-void renderAllBspFaces( Bsp* bsp ) {
-    glBindVertexArray( bsp->vaoId );
-    for ( int f = 0; f < bsp->numFaces; f++ ) {
-        Face* face = &bsp->faces[f];
-        if ( face->glId == 0 ) {
-            continue;
+            const auto textureName = std::string_view{ texture._name.data(), nameLength };
+
+            if ( ( textureName == "trigger" ) || ( textureName == "clip" ) ) {
+                geometry.push_back( std::move( face ) );
+                continue;
+            }
+
+            // Guard zero texture dimensions by substituting a unit divisor.
+            auto widthDivisor{ 1.0f };
+            auto heightDivisor{ 1.0f };
+            if ( texture._width != 0 ) {
+                widthDivisor = static_cast<float>( texture._width );
+            }
+            if ( texture._height != 0 ) {
+                heightDivisor = static_cast<float>( texture._height );
+            }
+
+            face._vertices.reserve( numEdges );
+
+            for ( size_t j{ 0 }; j < numEdges; ++j ) {
+                const auto surfEdge = _surfEdges[firstEdge + j];
+
+                // A negative surfedge marks a counterclockwise edge use, the
+                // index is widened to 64 bits so negating the most negative
+                // surfedge cannot overflow.
+                auto edgeIndex{ int64_t{} };
+                if ( surfEdge < 0 ) {
+                    edgeIndex = -static_cast<int64_t>( surfEdge );
+                } else {
+                    edgeIndex = surfEdge;
+                }
+
+                if ( static_cast<size_t>( edgeIndex ) >= _edges.size() ) {
+                    return std::unexpected( BspParseError::BadReference );
+                }
+
+                const auto& edge = _edges[static_cast<size_t>( edgeIndex )];
+
+                auto vertIndex{ size_t{} };
+                if ( surfEdge < 0 ) {
+                    vertIndex = static_cast<size_t>( edge._v[1] );
+                } else {
+                    vertIndex = static_cast<size_t>( edge._v[0] );
+                }
+
+                if ( vertIndex >= _vertices.size() ) {
+                    return std::unexpected( BspParseError::BadReference );
+                }
+
+                const auto& position = _vertices[vertIndex]._point;
+
+                auto vertex = BspVertex{};
+
+                // Negate y and flip y and z so the geometry is oriented
+                // properly for GL.
+                vertex._position[0] = position[0];
+                vertex._position[1] = position[2];
+                vertex._position[2] = -position[1];
+
+                // Texture coordinates are computed on the raw quake position.
+                vertex._texCoord[0] =
+                    ( ( position[0] * texInfo._vecs[0][0] ) + ( position[1] * texInfo._vecs[0][1] ) +
+                      ( position[2] * texInfo._vecs[0][2] ) + texInfo._vecs[0][3] ) /
+                    widthDivisor;
+                vertex._texCoord[1] =
+                    ( ( position[0] * texInfo._vecs[1][0] ) + ( position[1] * texInfo._vecs[1][1] ) +
+                      ( position[2] * texInfo._vecs[1][2] ) + texInfo._vecs[1][3] ) /
+                    heightDivisor;
+
+                vertex._normal = plane._normal;
+
+                face._vertices.push_back( std::move( vertex ) );
+            }
+
+            geometry.push_back( std::move( face ) );
         }
 
-        glBindBuffer( GL_ARRAY_BUFFER, face->glId );
+        _faceGeometry = std::move( geometry );
 
-        Vert* vert = NULL;
-        glVertexAttribPointer( 0, 3, GL_FLOAT, GL_FALSE, sizeof( Vert ), &vert->position );
-        glVertexAttribPointer( 1, 2, GL_FLOAT, GL_FALSE, sizeof( Vert ), &vert->texCoord );
-
-        bindTexture( face->texture );
-
-        glDrawArrays( GL_TRIANGLE_FAN, 0, face->numVerts );
+        return {};
     }
-}
 
-void freeBsp( Bsp* bsp ) {
-    for ( int i = 0; i < bsp->numTextures; i++ ) {
-        freeTex( bsp->textures[i] );
+    // Common data blob parse entry: validates the header, reads all geometry
+    // lumps and expands the face geometry, propagating the first inner error.
+    auto parse() -> std::expected<void, BspParseError> {
+        if ( _bspData.size() < sizeof( DHeader ) ) {
+            return std::unexpected( BspParseError::DataTooSmall );
+        }
+
+        // Little-endian host assumption.
+        std::memcpy( &_bspHeader, _bspData.data(), sizeof( _bspHeader ) );
+
+        if ( _bspHeader._version != d_bspVersion ) {
+            return std::unexpected( BspParseError::BadVersion );
+        }
+
+        const auto planes = readLump<DPlane>( _bspHeader._planes );
+
+        if ( !planes.has_value() ) {
+            return std::unexpected( planes.error() );
+        }
+
+        _planes = std::move( planes.value() );
+
+        const auto vertices = readLump<DVertex>( _bspHeader._vertices );
+
+        if ( !vertices.has_value() ) {
+            return std::unexpected( vertices.error() );
+        }
+
+        _vertices = std::move( vertices.value() );
+
+        const auto texInfo = readLump<TexInfo>( _bspHeader._texinfo );
+
+        if ( !texInfo.has_value() ) {
+            return std::unexpected( texInfo.error() );
+        }
+
+        _texInfo = std::move( texInfo.value() );
+
+        const auto faces = readLump<DsFace>( _bspHeader._faces );
+
+        if ( !faces.has_value() ) {
+            return std::unexpected( faces.error() );
+        }
+
+        _faces = std::move( faces.value() );
+
+        const auto edges = readLump<DsEdge>( _bspHeader._edges );
+
+        if ( !edges.has_value() ) {
+            return std::unexpected( edges.error() );
+        }
+
+        _edges = std::move( edges.value() );
+
+        const auto surfEdges = readLump<int32_t>( _bspHeader._ledges );
+
+        if ( !surfEdges.has_value() ) {
+            return std::unexpected( surfEdges.error() );
+        }
+
+        _surfEdges = std::move( surfEdges.value() );
+
+        const auto textures = readTextures();
+
+        if ( !textures.has_value() ) {
+            return std::unexpected( textures.error() );
+        }
+
+        const auto geometry = buildFaceGeometry();
+
+        if ( !geometry.has_value() ) {
+            return std::unexpected( geometry.error() );
+        }
+
+        return {};
     }
-    for ( int i = 0; i < bsp->numFaces; i++ ) {
-        free( bsp->faces[i].verts );
+
+private:
+    static auto getErrorMessage( BspParseError error, int32_t version ) -> std::string {
+        switch ( error ) {
+            case BspParseError::DataTooSmall: {
+                return std::format( "bsp: data too small: header requires {} bytes", sizeof( DHeader ) );
+            }
+            case BspParseError::BadVersion: {
+                return std::format( "bsp: unsupported version: {}, expected {}", version, d_bspVersion );
+            }
+            case BspParseError::TruncatedData: {
+                return "bsp: truncated data, lump or texture data exceeds file bounds";
+            }
+            case BspParseError::BadLumpSize: {
+                return "bsp: lump size is not a multiple of the element size";
+            }
+            case BspParseError::BadReference: {
+                return "bsp: index reference out of range";
+            }
+            default: {
+                return "bsp: unknown parsing error";
+            }
+        }
     }
-    free( bsp->faces );
-    free( bsp->textures );
-    free( bsp->verts );
-    free( bsp->planes );
-    free( bsp->texInfo );
-    free( bsp );
-}
+
+private:
+    // NOTE: read related data.
+    std::vector<std::byte> _bspData{};
+
+    // NOTE: bsp related data.
+    DHeader _bspHeader{};
+
+    std::vector<DPlane> _planes{};
+    std::vector<DVertex> _vertices{};
+    std::vector<TexInfo> _texInfo{};
+    std::vector<DsFace> _faces{};
+    std::vector<DsEdge> _edges{};
+    std::vector<int32_t> _surfEdges{};
+    std::vector<BspTexture> _textures{};
+    std::vector<BspFace> _faceGeometry{};
+};
 
 }  // namespace tire

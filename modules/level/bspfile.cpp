@@ -103,7 +103,7 @@ export constexpr auto d_lumpModels = int32_t{ 14 };
 
 export constexpr auto d_headerLumps = int32_t{ 15 };
 
-/* Sub-model with its own BSP tree, bounds and hull roots */
+// Sub-model with its own BSP tree, bounds and hull roots.
 export struct DModel {
     std::array<float, 3> _mins{};
     std::array<float, 3> _maxs{};
@@ -114,7 +114,7 @@ export struct DModel {
     int32_t _numFaces{};
 };
 
-/* Texture lump directory, offsets to miptex structs */
+// Texture lump directory, offsets to miptex structs.
 export struct DMiptexLump {
     int32_t _numMiptex{};
     std::array<int32_t, 4> _dataOfs{};  // [nummiptex]
@@ -122,7 +122,7 @@ export struct DMiptexLump {
 
 export constexpr auto d_mipLevels = int32_t{ 4 };
 
-/* Texture with four mip levels */
+// Texture with four mip levels.
 export struct Miptex {
     std::array<char, 16> _name{};
     uint32_t _width{};
@@ -130,7 +130,7 @@ export struct Miptex {
     std::array<uint32_t, d_mipLevels> _offsets{};  // four mip maps stored
 };
 
-/* Quake64 texture with four mip levels and a mipmap shift */
+// Quake64 texture with four mip levels and a mipmap shift.
 export struct Miptex64 {
     std::array<char, 16> _name{};
     uint32_t _width{};
@@ -139,7 +139,7 @@ export struct Miptex64 {
     std::array<uint32_t, d_mipLevels> _offsets{};  // four mip maps stored
 };
 
-/* Vertex position */
+// Vertex position.
 export struct DVertex {
     std::array<float, 3> _point{};
 };
@@ -154,7 +154,7 @@ export constexpr auto d_planeAnyX = int32_t{ 3 };
 export constexpr auto d_planeAnyY = int32_t{ 4 };
 export constexpr auto d_planeAnyZ = int32_t{ 5 };
 
-/* Plane definition */
+// Plane definition.
 export struct DPlane {
     std::array<float, 3> _normal{};
     float _dist{};
@@ -177,7 +177,7 @@ export constexpr auto d_contentsCurrent270 = int32_t{ -12 };
 export constexpr auto d_contentsCurrentUp = int32_t{ -13 };
 export constexpr auto d_contentsCurrentDown = int32_t{ -14 };
 
-/* BSP tree node, 16-bit fields */
+// BSP tree node, 16-bit fields.
 export struct DsNode {
     int32_t _planeNum{};
     std::array<int16_t, 2> _children{};  // negative numbers are -(leafs+1), not nodes
@@ -187,7 +187,7 @@ export struct DsNode {
     uint16_t _numFaces{};  // counting both sides
 };
 
-/* BSP tree node, 32-bit indices and counts */
+// BSP tree node, 32-bit indices and counts.
 export struct Dl1Node {
     int32_t _planeNum{};
     std::array<int32_t, 2> _children{};  // negative numbers are -(leafs+1), not nodes
@@ -197,7 +197,7 @@ export struct Dl1Node {
     uint32_t _numFaces{};  // counting both sides
 };
 
-/* BSP tree node, 32-bit indices and counts, float bounds */
+// BSP tree node, 32-bit indices and counts, float bounds.
 export struct Dl2Node {
     int32_t _planeNum{};
     std::array<int32_t, 2> _children{};  // negative numbers are -(leafs+1), not nodes
