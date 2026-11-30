@@ -12,7 +12,7 @@ module;
 
 export module level : level;
 
-import : bspheader;
+import : bspfile;
 
 namespace tire {
 
