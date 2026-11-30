@@ -57,19 +57,48 @@ export struct KuakeClient final
         } );
 
         // List loaded pak files.
-        // call: $ poaklist {_noargs_}
+        // call: $ paklist {_noargs_}
         tire::EngControl::addCommand( "paklist", [this]( const tire::CmdArgs& args ) -> void {
-            //
+            for ( const auto& [name, pak] : _paks->paks() ) {
+                std::println( "pak: {} ({} entries)", name, pak->entries().size() );
+            }
         } );
 
         // List pak entries of particular pak file.
         // call: $ listpakentries {pakname}
         tire::EngControl::addCommand( "listpakentries", [this]( const tire::CmdArgs& args ) -> void {
-            //
+            if ( args.argc() < 2 ) {
+                tire::log::warning( "kc: usage: listpakentries <pakname>" );
+
+                return;
+            }
+
+            const auto entries = _paks->entries( args.argv( 1 ) );
+
+            if ( !entries.has_value() ) {
+                tire::log::warning( "kc: pak \"{}\" is not loaded", args.argv( 1 ) );
+
+                return;
+            }
+
+            for ( const auto& entry : entries.value() ) {
+                std::println( "  {}", entry );
+            }
         } );
 
         // Default id directory can only be resolved after EngControl init.
         kDefaultIdPath = tire::EngControl::basePath() / "id1";
+
+        // Load every *.pak file from the id directory, defaults to
+        // basePath()/id1 and can be overridden with --id_dir. A bad id
+        // directory, no paks or a broken palette abort startup right here.
+        auto idDir = kDefaultIdPath;
+
+        if ( _id1Path.has_value() ) {
+            idDir = _id1Path.value();
+        }
+
+        _paks = std::make_shared<tire::PakCollection>( idDir );
 
         initWindowAndContext();
 
@@ -180,10 +209,15 @@ private:
     }
 
     auto listPakEntries( const std::shared_ptr<tire::PakCollection>& paks ) -> void {
-        for ( const auto& pak : paks->paks() ) {
+        // The --paklist startup helper keeps sizes, so it reads the full
+        // per-pak entry lists via Pak::entries() instead of the string-only
+        // collection view.
+        for ( const auto& [name, pak] : paks->paks() ) {
             const auto entries = pak->entries();
 
-            std::println( "pak: {} ({} entries)", pak->path().string(), entries.size() );
+            std::println( "pak: {} ({} entries)", name, entries.size() );
+
+            std::println( "  path: {}", pak->path().string() );
 
             for ( const auto& entry : entries ) {
                 std::println( "  {} ({} bytes)", entry._name, entry._size );

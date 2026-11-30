@@ -54,7 +54,7 @@ auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared
         auto data = paks->get( entry );
 
         if ( !data.has_value() ) {
-            throw std::runtime_error( std::format( "mdl: entry {} not found in {}", entry, paks->path().string() ) );
+            throw std::runtime_error( std::format( "mdl: entry {} not found in loaded paks", entry ) );
         }
 
         auto mdl = std::make_shared<tire::Mdl>( std::move( *data ) );

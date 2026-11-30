@@ -29,23 +29,13 @@ auto KuakeClient::loop() -> void {
     // session API.
     _session.connect( std::string{ d_serverHost }, d_serverPort );
 
-    // All pak work happens here, before the render loop: every *.pak
-    // file from the id directory is loaded at startup and the mdl test
-    // scene is built from it. The id directory defaults to
-    // basePath()/id1 and can be overridden with --id_dir.
-    auto idDir = kDefaultIdPath;
-
-    if ( _id1Path.has_value() ) {
-        idDir = _id1Path.value();
-    }
-
-    auto paks = std::make_shared<tire::PakCollection>( idDir );
-
+    // Paks are loaded in the constructor, the mdl test scene is built
+    // from them before the render loop starts.
     if ( _listPakEntries ) {
-        listPakEntries( paks );
+        listPakEntries( _paks );
     }
 
-    auto scene = mdlScene( paks );
+    auto scene = mdlScene( _paks );
 
     attachScene( std::move( scene ) );
 
