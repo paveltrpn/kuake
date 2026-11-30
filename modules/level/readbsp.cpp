@@ -171,7 +171,7 @@ private:
             return std::unexpected( BspParseError::TruncatedData );
         }
 
-        auto count{ int32_t{} };
+        auto count = int32_t{};
         std::memcpy( &count, _bspData.data() + lumpOffset, sizeof( count ) );
 
         if ( ( count < 0 ) || ( count > d_maxMapTextures ) ) {
@@ -354,7 +354,7 @@ private:
 
                 vertex._normal = plane._normal;
 
-                face._vertices.push_back( std::move( vertex ) );
+                face._vertices.push_back( vertex );
             }
 
             geometry.push_back( std::move( face ) );
