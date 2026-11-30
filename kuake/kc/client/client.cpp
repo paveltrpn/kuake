@@ -189,12 +189,6 @@ private:
                 continue;
             }
 
-            if ( arg == "--paklist" ) {
-                _listPakEntries = true;
-
-                continue;
-            }
-
             tire::log::warning( "client: unknown command line argument \"{}\"", arg );
         }
     }
@@ -204,25 +198,7 @@ private:
         std::println( "" );
         std::println( "options:" );
         std::println( "  --id_dir <path>  path to the id1 directory (default: <base_path>/id1)" );
-        std::println( "  --paklist        list all pak entries at startup, then run normally" );
         std::println( "  --help           print this help and exit" );
-    }
-
-    auto listPakEntries( const std::shared_ptr<tire::PakCollection>& paks ) -> void {
-        // The --paklist startup helper keeps sizes, so it reads the full
-        // per-pak entry lists via Pak::entries() instead of the string-only
-        // collection view.
-        for ( const auto& [name, pak] : paks->paks() ) {
-            const auto entries = pak->entries();
-
-            std::println( "pak: {} ({} entries)", name, entries.size() );
-
-            std::println( "  path: {}", pak->path().string() );
-
-            for ( const auto& entry : entries ) {
-                std::println( "  {} ({} bytes)", entry._name, entry._size );
-            }
-        }
     }
 
 private:
@@ -242,7 +218,6 @@ private:
 
     std::optional<std::string> _id1Path{ std::nullopt };
     std::string kDefaultIdPath{};
-    bool _listPakEntries{ false };
 
     sproto::ClientState _clientState{};
 

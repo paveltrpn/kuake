@@ -124,7 +124,7 @@ public:
     [[nodiscard]]
     auto get( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
         for ( const auto& loaded : _paks ) {
-            const auto data{ loaded.second->get( name ) };
+            const auto data = loaded.second->get( name );
 
             if ( data.has_value() ) {
                 return data;

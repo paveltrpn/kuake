@@ -10,7 +10,6 @@ export module client : loop;
 import common;
 import engcontrol;
 import log;
-import pak;
 import time;
 import transport;
 import protocol;
@@ -31,10 +30,6 @@ auto KuakeClient::loop() -> void {
 
     // Paks are loaded in the constructor, the mdl test scene is built
     // from them before the render loop starts.
-    if ( _listPakEntries ) {
-        listPakEntries( _paks );
-    }
-
     auto scene = mdlScene( _paks );
 
     attachScene( std::move( scene ) );
