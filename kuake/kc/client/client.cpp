@@ -48,9 +48,8 @@ export struct KuakeClient final
     auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
     auto operator=( KuakeClient&& other ) -> KuakeClient& = delete;
 
-    KuakeClient( int argc, char** argv ) {
-        parseCmdLineArgs( argc, argv );
-
+    KuakeClient( std::shared_ptr<tire::PakCollection> paks )
+        : _paks{ std::move( paks ) } {
         tire::EngControl::addCommand( "quit", [this]( const tire::CmdArgs& args ) -> void {
             //
             _isRun = false;
@@ -85,20 +84,6 @@ export struct KuakeClient final
                 std::println( "  {}", entry );
             }
         } );
-
-        // Default id directory can only be resolved after EngControl init.
-        kDefaultIdPath = tire::EngControl::basePath() / "id1";
-
-        // Load every *.pak file from the id directory, defaults to
-        // basePath()/id1 and can be overridden with --id_dir. A bad id
-        // directory, no paks or a broken palette abort startup right here.
-        auto idDir = kDefaultIdPath;
-
-        if ( _id1Path.has_value() ) {
-            idDir = _id1Path.value();
-        }
-
-        _paks = std::make_shared<tire::PakCollection>( idDir );
 
         initWindowAndContext();
 
@@ -167,40 +152,6 @@ private:
     // Utility function that sends keep alive in some period.
     auto sendKeepAlive() -> void;
 
-    auto parseCmdLineArgs( int argc, char** argv ) -> void {
-        for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
-            const auto arg = std::string{ argv[i] };
-
-            if ( arg == "--help" ) {
-                printHelp();
-
-                std::exit( 0 );
-            }
-
-            if ( arg == "--id_dir" ) {
-                if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
-                    throw std::runtime_error( "client: --id_dir requires a path argument" );
-                }
-
-                ++i;
-
-                _id1Path = std::string{ argv[i] };
-
-                continue;
-            }
-
-            tire::log::warning( "client: unknown command line argument \"{}\"", arg );
-        }
-    }
-
-    auto printHelp() -> void {
-        std::println( "usage: kc [options]" );
-        std::println( "" );
-        std::println( "options:" );
-        std::println( "  --id_dir <path>  path to the id1 directory (default: <base_path>/id1)" );
-        std::println( "  --help           print this help and exit" );
-    }
-
 private:
     bool _isRun{ true };
 
@@ -215,9 +166,6 @@ private:
 
     // Pak files storage.
     std::shared_ptr<tire::PakCollection> _paks{};
-
-    std::optional<std::string> _id1Path{ std::nullopt };
-    std::string kDefaultIdPath{};
 
     sproto::ClientState _clientState{};
 
