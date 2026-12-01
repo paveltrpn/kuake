@@ -304,13 +304,13 @@ export struct Console
         auto maxWidth = 0.0f;
 
         for ( size_t i{ 0 }; const auto& line : lines ) {
-            const auto lineWidth = Label::stringWidth( d_glyphStyleConsole, line );
+            const auto lineY = y - stringGap * static_cast<float>( i ) + pageOffset;
+            const auto lineWidth = createLabel( x, lineY, z, line, d_glyphStyleConsole );
+
             if ( lineWidth > maxWidth ) {
                 maxWidth = lineWidth;
             }
 
-            const auto lineY = y - stringGap * static_cast<float>( i ) + pageOffset;
-            createLabel( x, lineY, z, line, d_glyphStyleConsole );
             ++i;
         }
 
@@ -503,9 +503,8 @@ private:
         return static_cast<float>( _activePage - page ) * kPageHeight + _pageScrollOffset;
     }
 
-    // Builds a text label with the given glyph style and color and appends it
-    // to the component list.
-    auto createLabel( float px, float py, float z, const std::string& msg, const GlyphStyle& style ) -> void {
+    [[maybe_unused]]
+    auto createLabel( float px, float py, float z, const std::string& msg, const GlyphStyle& style ) -> float {
         auto l = Label{};
 
         // Applied after the style so the explicit color wins.
@@ -515,6 +514,16 @@ private:
         l.draw( msg );
 
         _componentsList.emplace_front( std::move( l ) );
+
+        // Width of resulting line on the screen.
+        const auto length = std::min( msg.size(), static_cast<size_t>( d_maxLettersCount ) );
+        if ( length == 0 ) {
+            return 0.0f;
+        }
+
+        const auto quadWidth = style._width * style._scale;
+
+        return ( quadWidth + style._gap ) * static_cast<float>( length - 1 ) + quadWidth;
     }
 
     // Builds a background billboard with the given color and appends it
