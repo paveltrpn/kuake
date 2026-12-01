@@ -9,6 +9,7 @@ module;
 #include <forward_list>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 #include <ranges>
@@ -491,6 +492,11 @@ export struct Console
                 }
             }
         }
+    }
+
+    auto createBlock( float x, float y, float width, ConsolePagesList page, std::span<std::string_view> lines )
+        -> void {
+        //
     }
 
     [[nodiscard]]
