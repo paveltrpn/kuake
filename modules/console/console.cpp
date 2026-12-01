@@ -240,36 +240,36 @@ export struct Console
         {
             const auto page = ConsolePagesList::PAGE_1;
 
-            const auto b1Strings = std::array<std::string, 4>{
-                std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ),
-                std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ),
-                std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() ),
-                std::format( "frame duration: {:.3f}", _frameDuration ) };
+            const auto b1Strings = std::array<std::string, 5>{
+                std::format( "pos  : {:6.1f} {:6.1f} {:6.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ),
+                std::format( "look : {:6.1f} {:6.1f} {:6.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ),
+                std::format( "az   : {:6.1f}", _cameraAngles.x() ), std::format( "el   : {:6.1f}", _cameraAngles.y() ),
+                std::format( "frame duration : {:6.3f}", _frameDuration ) };
 
-            createBlock( 16.0f, 44.0f, 30.0f, page, b1Strings );
+            createBlock( 16.0f, 44.0f, page, b1Strings );
 
             const auto b2Strings =
-                std::array<std::string, 3>{ "KEEPALIVE", std::format( "count = {}", _keepaliveCount ),
-                                            std::format( "last time = {:.3f}", _keepaliveLastTime ) };
+                std::array<std::string, 3>{ "KEEPALIVE", std::format( "count     : {:6}", _keepaliveCount ),
+                                            std::format( "last time : {:6.3f}", _keepaliveLastTime ) };
 
-            createBlock( -43.2f, 44.0f, 30.0f, page, b2Strings );
+            createBlock( -43.2f, 44.0f, page, b2Strings );
 
             auto snapshotLines = std::vector<std::string>{ "LAST SNAPSHOT" };
 
             if ( !_snapshotValid ) {
                 snapshotLines.emplace_back( "none" );
             } else {
-                snapshotLines.push_back( std::format( "seq = {}", _snapshotSequence ) );
-                snapshotLines.push_back( std::format( "time = {:.3f}", _snapshotServerTime ) );
-                snapshotLines.push_back( std::format( "origin = {:.1f} {:.1f} {:.1f}", _snapshotOrigin.x(),
+                snapshotLines.push_back( std::format( "seq     : {:6}", _snapshotSequence ) );
+                snapshotLines.push_back( std::format( "time    : {:6.3f}", _snapshotServerTime ) );
+                snapshotLines.push_back( std::format( "origin  : {:6.1f} {:6.1f} {:6.1f}", _snapshotOrigin.x(),
                                                       _snapshotOrigin.y(), _snapshotOrigin.z() ) );
-                snapshotLines.push_back( std::format( "vel = {:.1f} {:.1f} {:.1f}", _snapshotVelocity.x(),
+                snapshotLines.push_back( std::format( "vel     : {:6.1f} {:6.1f} {:6.1f}", _snapshotVelocity.x(),
                                                       _snapshotVelocity.y(), _snapshotVelocity.z() ) );
-                snapshotLines.push_back( std::format( "angles = {:.1f} {:.1f} {:.1f}", _snapshotViewAngles.x(),
+                snapshotLines.push_back( std::format( "angles  : {:6.1f} {:6.1f} {:6.1f}", _snapshotViewAngles.x(),
                                                       _snapshotViewAngles.y(), _snapshotViewAngles.z() ) );
             }
 
-            createBlock( -43.2f, 32.0f, 30.0f, ConsolePagesList::PAGE_1, snapshotLines );
+            createBlock( -43.2f, 32.0f, page, snapshotLines );
         }
 
         // PAGE_2: placeholder labels.
@@ -277,28 +277,38 @@ export struct Console
             const auto page = ConsolePagesList::PAGE_2;
 
             const auto b1Strings = std::array<std::string, 2>{ "page 2", "placeholder" };
-            createBlock( -44.0f, 44.0f, 30.0f, page, b1Strings );
+            createBlock( -44.0f, 44.0f, page, b1Strings );
 
             const auto b2Strings = std::array<std::string, 2>{ "page 2", "placeholder" };
-            createBlock( -44.0f, 22.0f, 30.0f, page, b2Strings );
+            createBlock( -44.0f, 22.0f, page, b2Strings );
         }
 
         // BLANK: most bottom page.
         {
             const auto page = ConsolePagesList::BLANK;
 
-            createBlock( 28.0f, 44.0f, 12.0f, page, std::array<std::string, 1>{ "BLANK" } );
+            const auto b1Strings = std::array<std::string, 1>{ "BLANK" };
+
+            createBlock( 36.0f, 44.0f, page, b1Strings );
         }
     }
 
-    auto createBlock( float x, float y, float width, ConsolePagesList page, std::span<const std::string> lines,
+    // Builds a stack of text lines with a fitted background billboard and
+    // appends them to the component list.
+    auto createBlock( float x, float y, ConsolePagesList page, std::span<const std::string> lines,
                       float stringGap = 2.8f ) -> void {
-        //
         const auto pageOffset = pageOffsetY( static_cast<int>( page ) );
         const auto z = 0.0f;
         const auto backdropColor = Colorf{ "#b852ac33" };
 
+        auto maxWidth = 0.0f;
+
         for ( size_t i{ 0 }; const auto& line : lines ) {
+            const auto lineWidth = Label::stringWidth( d_glyphStyleConsole, line );
+            if ( lineWidth > maxWidth ) {
+                maxWidth = lineWidth;
+            }
+
             const auto lineY = y - stringGap * static_cast<float>( i ) + pageOffset;
             createLabel( x, lineY, z, line, d_glyphStyleConsole );
             ++i;
@@ -307,8 +317,7 @@ export struct Console
         const auto bx = x - ( stringGap / 2.0f );
         const auto by = y + ( stringGap / 2.0f ) + pageOffset;
         const auto height = stringGap * static_cast<float>( lines.size() + 1 );
-
-        createBillboard( bx, by, width, height, z, backdropColor );
+        createBillboard( bx, by, maxWidth + stringGap, height, z, backdropColor );
     }
 
     [[nodiscard]]

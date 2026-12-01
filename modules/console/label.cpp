@@ -117,6 +117,19 @@ export struct Label final : UiComponentBase {
         return { _glyphWidth, _glyphHeight, _glyphGap, _glyphScale, _color };
     }
 
+    // Returns rendered width of a string in world units for the given style,
+    // matching the monospace advance and truncation used by draw.
+    static auto stringWidth( const GlyphStyle& style, const std::string& text ) -> float {
+        const auto length = std::min( text.size(), static_cast<size_t>( d_maxLettersCount ) );
+        if ( length == 0 ) {
+            return 0.0f;
+        }
+
+        const auto quadWidth = style._width * style._scale;
+
+        return ( quadWidth + style._gap ) * static_cast<float>( length - 1 ) + quadWidth;
+    }
+
     auto resetStringParameters() -> void {
         //
     }
