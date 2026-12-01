@@ -8,6 +8,7 @@ module;
 #include <format>
 #include <forward_list>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -163,12 +164,6 @@ export struct Console
     auto update() -> void {
         //
 
-        // Vertical offset of a page slot relative to the active page.
-        const auto pageOffsetY = [this]( int page ) -> float {
-            //
-            return static_cast<float>( _activePage - page ) * kPageHeight + _pageScrollOffset;
-        };
-
         switch ( _pageTransition ) {
             case ConsolePageTransitionState::IDLE: {
                 break;
@@ -243,260 +238,71 @@ export struct Console
 
         // PAGE_1: frame and camera.
         {
-            const auto pageOffset = pageOffsetY( ConsolePagesList::PAGE_1 );
+            const auto b1Strings = std::array<std::string, 4>{
+                std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ),
+                std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ),
+                std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() ),
+                std::format( "frame duration: {:.3f}", _frameDuration ) };
 
-            constexpr float blockPosX{ 16.0f };
-            constexpr float blockPosY{ 44.0f };
-            constexpr float stringGap{ 2.8f };
+            createBlock( 16.0f, 44.0f, 30.0f, ConsolePagesList::PAGE_1, b1Strings );
 
-            auto lines{ 0 };
-            {
-                const auto x = blockPosX;
-                const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                const auto text =
-                    std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() );
-                createLabel( x, y, z, text, d_glyphStyleConsole );
-                ++lines;
+            const auto b2Strings =
+                std::array<std::string, 3>{ "KEEPALIVE", std::format( "count = {}", _keepaliveCount ),
+                                            std::format( "last time = {:.3f}", _keepaliveLastTime ) };
+
+            createBlock( -43.2f, 44.0f, 30.0f, ConsolePagesList::PAGE_1, b2Strings );
+
+            auto snapshotLines = std::vector<std::string>{ "LAST SNAPSHOT" };
+
+            if ( !_snapshotValid ) {
+                snapshotLines.emplace_back( "none" );
+            } else {
+                snapshotLines.push_back( std::format( "seq = {}", _snapshotSequence ) );
+                snapshotLines.push_back( std::format( "time = {:.3f}", _snapshotServerTime ) );
+                snapshotLines.push_back( std::format( "origin = {:.1f} {:.1f} {:.1f}", _snapshotOrigin.x(),
+                                                      _snapshotOrigin.y(), _snapshotOrigin.z() ) );
+                snapshotLines.push_back( std::format( "vel = {:.1f} {:.1f} {:.1f}", _snapshotVelocity.x(),
+                                                      _snapshotVelocity.y(), _snapshotVelocity.z() ) );
+                snapshotLines.push_back( std::format( "angles = {:.1f} {:.1f} {:.1f}", _snapshotViewAngles.x(),
+                                                      _snapshotViewAngles.y(), _snapshotViewAngles.z() ) );
             }
 
-            {
-                const auto x = blockPosX;
-                const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                const auto text =
-                    std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() );
-                createLabel( x, y, z, text, d_glyphStyleConsole );
-                ++lines;
-            }
-
-            {
-                const auto x = blockPosX;
-                const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                const auto text = std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() );
-                createLabel( x, y, z, text, d_glyphStyleConsole );
-                ++lines;
-            }
-
-            {
-                const auto x = blockPosX;
-                const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                const auto text = std::format( "frame duration: {:.3f}", _frameDuration );
-                createLabel( x, y, z, text, d_glyphStyleConsole );
-                ++lines;
-            }
-
-            {
-                const auto x = blockPosX - ( stringGap / 2.0f );
-                const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
-                const auto width = 30.0f;
-                const auto height = ( stringGap * static_cast<float>( ++lines ) );
-                createBillboard( x, y, width, height, z, backdropColor );
-            }
-
-            {
-                constexpr float blockPosX{ -43.2f };
-                constexpr float blockPosY{ 44.0f };
-                constexpr float stringGap{ 2.8f };
-
-                auto lines{ 0 };
-                {
-                    const auto x = blockPosX;
-                    const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                    createLabel( x, y, z, "KEEPALIVE", d_glyphStyleConsole );
-                    ++lines;
-                }
-
-                {
-                    const auto x = blockPosX;
-                    const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                    const auto text = std::format( "count = {}", _keepaliveCount );
-                    createLabel( x, y, z, text, d_glyphStyleConsole );
-                    ++lines;
-                }
-
-                {
-                    const auto x = blockPosX;
-                    const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                    const auto text = std::format( "last time = {:.3f}", _keepaliveLastTime );
-                    createLabel( x, y, z, text, d_glyphStyleConsole );
-                    ++lines;
-                }
-
-                {
-                    const auto x = blockPosX - ( stringGap / 2.0f );
-                    const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
-                    const auto width = 30.0f;
-                    const auto height = ( stringGap * static_cast<float>( ++lines ) );
-                    createBillboard( x, y, width, height, z, backdropColor );
-                }
-            }
-
-            {
-                constexpr float blockPosX{ -43.2f };
-                constexpr float blockPosY{ 32.0f };
-                constexpr float stringGap{ 2.8f };
-
-                auto lines{ 0 };
-                {
-                    const auto x = blockPosX;
-                    const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                    createLabel( x, y, z, "LAST SNAPSHOT", d_glyphStyleConsole );
-                    ++lines;
-                }
-
-                if ( !_snapshotValid ) {
-                    const auto x = blockPosX;
-                    const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                    createLabel( x, y, z, "none", d_glyphStyleConsole );
-                    ++lines;
-                } else {
-                    {
-                        const auto x = blockPosX;
-                        const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                        const auto text = std::format( "seq = {}", _snapshotSequence );
-                        createLabel( x, y, z, text, d_glyphStyleConsole );
-                        ++lines;
-                    }
-
-                    {
-                        const auto x = blockPosX;
-                        const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                        const auto text = std::format( "time = {:.3f}", _snapshotServerTime );
-                        createLabel( x, y, z, text, d_glyphStyleConsole );
-                        ++lines;
-                    }
-
-                    {
-                        const auto x = blockPosX;
-                        const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                        const auto text = std::format( "origin = {:.1f} {:.1f} {:.1f}", _snapshotOrigin.x(),
-                                                       _snapshotOrigin.y(), _snapshotOrigin.z() );
-                        createLabel( x, y, z, text, d_glyphStyleConsole );
-                        ++lines;
-                    }
-
-                    {
-                        const auto x = blockPosX;
-                        const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                        const auto text = std::format( "vel = {:.1f} {:.1f} {:.1f}", _snapshotVelocity.x(),
-                                                       _snapshotVelocity.y(), _snapshotVelocity.z() );
-                        createLabel( x, y, z, text, d_glyphStyleConsole );
-                        ++lines;
-                    }
-
-                    {
-                        const auto x = blockPosX;
-                        const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                        const auto text = std::format( "angles = {:.1f} {:.1f} {:.1f}", _snapshotViewAngles.x(),
-                                                       _snapshotViewAngles.y(), _snapshotViewAngles.z() );
-                        createLabel( x, y, z, text, d_glyphStyleConsole );
-                        ++lines;
-                    }
-                }
-
-                {
-                    const auto x = blockPosX - ( stringGap / 2.0f );
-                    const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
-                    const auto width = 30.0f;
-                    const auto height = ( stringGap * static_cast<float>( ++lines ) );
-                    createBillboard( x, y, width, height, z, backdropColor );
-                }
-            }
+            createBlock( -43.2f, 32.0f, 30.0f, ConsolePagesList::PAGE_1, snapshotLines );
         }
 
         // PAGE_2: placeholder labels.
         {
-            const auto pageOffset = pageOffsetY( ConsolePagesList::PAGE_2 );
+            const auto b1Strings = std::array<std::string, 2>{ "page 2", "placeholder" };
+            createBlock( -44.0f, 44.0f, 30.0f, ConsolePagesList::PAGE_2, b1Strings );
 
-            {
-                constexpr float blockPosX{ -44.0f };
-                constexpr float blockPosY{ 44.0f };
-                constexpr float stringGap{ 3.2f };
-
-                auto lines{ 0 };
-                {
-                    const auto x = blockPosX;
-                    const auto y = blockPosY - stringGap * 0.0f + pageOffset;
-                    createLabel( x, y, z, "page 2", d_glyphStyleConsole );
-                    ++lines;
-                }
-
-                {
-                    const auto x = blockPosX;
-                    const auto y = blockPosY - stringGap * 1.0f + pageOffset;
-                    createLabel( x, y, z, "placeholder", d_glyphStyleConsole );
-                    ++lines;
-                }
-
-                {
-                    const auto x = blockPosX - ( stringGap / 2.0f );
-                    const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
-                    const auto width = 30.0f;
-                    const auto height = ( stringGap * static_cast<float>( ++lines ) );
-                    createBillboard( x, y, width, height, z, backdropColor );
-                }
-            }
-
-            {
-                constexpr float blockPosX{ -44.0f };
-                constexpr float blockPosY{ 22.0f };
-                constexpr float stringGap{ 3.2f };
-
-                auto lines{ 0 };
-                {
-                    const auto x = blockPosX;
-                    const auto y = blockPosY - stringGap * 0.0f + pageOffset;
-                    createLabel( x, y, z, "page 2", d_glyphStyleConsole );
-                    ++lines;
-                }
-
-                {
-                    const auto x = blockPosX;
-                    const auto y = blockPosY - stringGap * 1.0f + pageOffset;
-                    createLabel( x, y, z, "placeholder", d_glyphStyleConsole );
-                    ++lines;
-                }
-
-                {
-                    const auto x = blockPosX - ( stringGap / 2.0f );
-                    const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
-                    const auto width = 30.0f;
-                    const auto height = ( stringGap * static_cast<float>( ++lines ) );
-                    createBillboard( x, y, width, height, z, backdropColor );
-                }
-            }
+            const auto b2Strings = std::array<std::string, 2>{ "page 2", "placeholder" };
+            createBlock( -44.0f, 22.0f, 30.0f, ConsolePagesList::PAGE_2, b2Strings );
         }
 
         // BLANK: most bottom page.
         {
-            const auto pageOffset = pageOffsetY( ConsolePagesList::BLANK );
-
-            {
-                constexpr float blockPosX{ 26.0f };
-                constexpr float blockPosY{ 44.0f };
-                constexpr float stringGap{ 2.8f };
-
-                auto lines{ 0 };
-                {
-                    const auto x = blockPosX;
-                    const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                    createLabel( x, y, z, "BLANK", d_glyphStyleConsole );
-                    ++lines;
-                }
-
-                {
-                    const auto x = blockPosX - ( stringGap / 2.0f );
-                    const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
-                    const auto width = 16.0f;
-                    const auto height = stringGap * static_cast<float>( ++lines );
-                    createBillboard( x, y, width, height, z, backdropColor );
-                }
-            }
+            createBlock( 28.0f, 44.0f, 12.0f, ConsolePagesList::BLANK, std::array<std::string, 1>{ "BLANK" } );
         }
     }
 
-    auto createBlock( float x, float y, float width, ConsolePagesList page, std::span<std::string_view> lines )
-        -> void {
+    auto createBlock( float x, float y, float width, ConsolePagesList page, std::span<const std::string> lines,
+                      float stringGap = 2.8f ) -> void {
         //
+        const auto pageOffset = pageOffsetY( static_cast<int>( page ) );
+        const auto z = 0.0f;
+        const auto backdropColor = Colorf{ "#b852ac33" };
+
+        for ( size_t i{ 0 }; const auto& line : lines ) {
+            const auto lineY = y - stringGap * static_cast<float>( i ) + pageOffset;
+            createLabel( x, lineY, z, line, d_glyphStyleConsole );
+            ++i;
+        }
+
+        const auto bx = x - ( stringGap / 2.0f );
+        const auto by = y + ( stringGap / 2.0f ) + pageOffset;
+        const auto height = stringGap * static_cast<float>( lines.size() + 1 );
+
+        createBillboard( bx, by, width, height, z, backdropColor );
     }
 
     [[nodiscard]]
@@ -676,6 +482,12 @@ protected:
     std::forward_list<UiComponent> _componentsList{};
 
 private:
+    // Vertical offset of a page slot relative to the active page.
+    auto pageOffsetY( int page ) -> float {
+        //
+        return static_cast<float>( _activePage - page ) * kPageHeight + _pageScrollOffset;
+    }
+
     // Builds a text label with the given glyph style and color and appends it
     // to the component list.
     auto createLabel( float px, float py, float z, const std::string& msg, const GlyphStyle& style ) -> void {
