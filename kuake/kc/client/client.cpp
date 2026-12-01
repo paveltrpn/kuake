@@ -50,6 +50,19 @@ export struct KuakeClient final
 
     KuakeClient( std::shared_ptr<tire::PakCollection> paks )
         : _paks{ std::move( paks ) } {
+        initWindowAndContext();
+
+        // Initialize Console object. At this point vulkan context
+        // must exist.
+        try {
+            _console = std::make_shared<tire::Console>();
+        } catch ( const std::runtime_error& e ) {
+            tire::log::fatal( "Exception thrown while creating ui:\n{}", e.what() );
+        }
+
+        initWindowCallbacks();
+
+        // Init commands.
         tire::EngControl::addCommand( "quit", [this]( const tire::CmdArgs& args ) -> void {
             //
             _isRun = false;
@@ -84,18 +97,6 @@ export struct KuakeClient final
                 std::println( "  {}", entry );
             }
         } );
-
-        initWindowAndContext();
-
-        // Initialize Console object. At this point vulkan context
-        // must exist.
-        try {
-            _console = std::make_shared<tire::Console>();
-        } catch ( const std::runtime_error& e ) {
-            tire::log::fatal( "Exception thrown while creating ui:\n{}", e.what() );
-        }
-
-        initWindowCallbacks();
     }
 
     ~KuakeClient() {

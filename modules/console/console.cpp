@@ -43,7 +43,6 @@ export enum ConsolePagesList : int {
     PAGE_2,
     // More pages...
     BLANK,
-    CHAT,
     AFTER_LAST
 };
 
@@ -148,9 +147,8 @@ export struct Console
         _keepaliveLastTime = lastTime;
     }
 
-    auto snapshotData( bool valid, uint32_t sequence, float serverTime,
-                       algebra::vector3f origin, algebra::vector3f velocity,
-                       algebra::vector3f viewAngles ) -> void override {
+    auto snapshotData( bool valid, uint32_t sequence, float serverTime, algebra::vector3f origin,
+                       algebra::vector3f velocity, algebra::vector3f viewAngles ) -> void override {
         //
         _snapshotValid = valid;
         _snapshotSequence = sequence;
@@ -369,8 +367,8 @@ export struct Console
                     {
                         const auto x = blockPosX;
                         const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                        const auto text =
-                            std::format( "origin = {:.1f} {:.1f} {:.1f}", _snapshotOrigin.x(), _snapshotOrigin.y(), _snapshotOrigin.z() );
+                        const auto text = std::format( "origin = {:.1f} {:.1f} {:.1f}", _snapshotOrigin.x(),
+                                                       _snapshotOrigin.y(), _snapshotOrigin.z() );
                         createLabel( x, y, z, text, d_glyphStyleConsole );
                         ++lines;
                     }
@@ -378,8 +376,8 @@ export struct Console
                     {
                         const auto x = blockPosX;
                         const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                        const auto text =
-                            std::format( "vel = {:.1f} {:.1f} {:.1f}", _snapshotVelocity.x(), _snapshotVelocity.y(), _snapshotVelocity.z() );
+                        const auto text = std::format( "vel = {:.1f} {:.1f} {:.1f}", _snapshotVelocity.x(),
+                                                       _snapshotVelocity.y(), _snapshotVelocity.z() );
                         createLabel( x, y, z, text, d_glyphStyleConsole );
                         ++lines;
                     }
@@ -387,8 +385,8 @@ export struct Console
                     {
                         const auto x = blockPosX;
                         const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                        const auto text =
-                            std::format( "angles = {:.1f} {:.1f} {:.1f}", _snapshotViewAngles.x(), _snapshotViewAngles.y(), _snapshotViewAngles.z() );
+                        const auto text = std::format( "angles = {:.1f} {:.1f} {:.1f}", _snapshotViewAngles.x(),
+                                                       _snapshotViewAngles.y(), _snapshotViewAngles.z() );
                         createLabel( x, y, z, text, d_glyphStyleConsole );
                         ++lines;
                     }
@@ -467,27 +465,27 @@ export struct Console
             }
         }
 
-        // CHAT: most bottom page.
+        // BLANK: most bottom page.
         {
-            const auto pageOffset = pageOffsetY( ConsolePagesList::CHAT );
+            const auto pageOffset = pageOffsetY( ConsolePagesList::BLANK );
 
             {
-                constexpr float blockPosX{ -44.0f };
-                constexpr float blockPosY{ -43.0f };
-                constexpr float stringGap{ 2.5f };
+                constexpr float blockPosX{ 26.0f };
+                constexpr float blockPosY{ 44.0f };
+                constexpr float stringGap{ 2.8f };
 
                 auto lines{ 0 };
                 {
                     const auto x = blockPosX;
                     const auto y = blockPosY - stringGap * static_cast<float>( lines ) + pageOffset;
-                    createLabel( x, y, z, "CHAT:", d_glyphStyleConsole );
+                    createLabel( x, y, z, "BLANK", d_glyphStyleConsole );
                     ++lines;
                 }
 
                 {
                     const auto x = blockPosX - ( stringGap / 2.0f );
                     const auto y = blockPosY + ( stringGap / 2.0f ) + pageOffset;
-                    const auto width = 90.0f;
+                    const auto width = 16.0f;
                     const auto height = stringGap * static_cast<float>( ++lines );
                     createBillboard( x, y, width, height, z, backdropColor );
                 }
@@ -784,13 +782,11 @@ private:
             ._textureFlag = { static_cast<int32_t>( _textureUsage ), 0, 0, 0 },
         };
 
-        vkCmdPushConstants( cb, _pipeline->layout(),
-                            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof( float ) * 4,
-                            data._view.data() );
+        vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+                            sizeof( float ) * 4, data._view.data() );
 
-        vkCmdPushConstants( cb, _pipeline->layout(),
-                            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, sizeof( float ) * 4,
-                            sizeof( int32_t ) * 4, data._textureFlag.data() );
+        vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                            sizeof( float ) * 4, sizeof( int32_t ) * 4, data._textureFlag.data() );
     }
 
 private:

@@ -37,16 +37,6 @@ export struct LogMessage {
     std::string _text;
 };
 
-// Batch extraction (tryPopBatch): The logger must take a whole batch of messages from the queue at once.
-// This allows a single system call to write them to disk.
-// This way the logger does not lock the mutex for every message separately.
-//
-// "Drop Oldest" policy: A plain try_push simply returns false when full.
-// The logger must instead overwrite old messages, so application threads are never blocked.
-//
-// Graceful shutdown: Semaphores must be interruptible.
-// This lets the background logger thread finish and flush the remaining buffer on program exit.
-
 // ============================================================================
 // ================== Logger ==================================================
 // ============================================================================

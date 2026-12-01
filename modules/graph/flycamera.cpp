@@ -1,5 +1,6 @@
 module;
 
+#include <array>
 #include <cmath>
 
 export module graph : flycamera;
@@ -18,6 +19,22 @@ export enum class FlyCameraMoveBits {
     UP,
     DOWN
 };
+
+constexpr auto d_rlevationBound{ 80.0f };
+
+// Default pose constants: the camera starts exactly where the server
+// counts from, so the first snapshot applies without a jump. The server
+// spawns at origin (0, -5, 0) qu with viewangles (0, 0, 0) and the
+// client camera transform maps that to scene units (quake scale 1/64,
+// eye lifted by the 22 qu view height, azimuth 90 - yaw).
+constexpr auto d_flyCameraDefaultEye = std::array<float, 3>{ 0.0f, -5.0f / 64.0f, 22.0f / 64.0f };
+constexpr auto d_flyCameraDefaultAzimuth = float{ 90.0f };
+constexpr auto d_flyCameraDefaultElevation = float{ 0.0f };
+constexpr auto d_flyCameraDefaultFov = float{ 45.0f };
+constexpr auto d_flyCameraDefaultAspect = float{ 16.0f / 9.0f };
+constexpr auto d_flyCameraDefaultNcp = float{ 0.1f };
+constexpr auto d_flyCameraDefaultFcp = float{ 100.0f };
+constexpr auto d_flyCameraDefaultSpeed = float{ 2.0f };
 
 // ============================================================================
 // =================== FlyCamera ==============================================
@@ -44,12 +61,12 @@ public:
 
         _elevation += elevationOffset;
 
-        if ( _elevation > kElevationBound ) {
-            _elevation = kElevationBound;
+        if ( _elevation > d_rlevationBound ) {
+            _elevation = d_rlevationBound;
         }
 
-        if ( _elevation < -kElevationBound ) {
-            _elevation = -kElevationBound;
+        if ( _elevation < -d_rlevationBound ) {
+            _elevation = -d_rlevationBound;
         }
     }
 
@@ -247,26 +264,23 @@ private:
     }
 
 private:
-    float _fov{ 45.0f };
-    float _aspect{ 16.0f / 9.0f };
-    float _ncp{ 0.1f };
-    float _fcp{ 100.0f };
-    float _speed{ 2.0f };
+    float _fov{ d_flyCameraDefaultFov };
+    float _aspect{ d_flyCameraDefaultAspect };
+    float _ncp{ d_flyCameraDefaultNcp };
+    float _fcp{ d_flyCameraDefaultFcp };
+    float _speed{ d_flyCameraDefaultSpeed };
 
-    algebra::vector3f _eye{ 0.0f, -5.0f, 0.0f };
+    algebra::vector3f _eye{ d_flyCameraDefaultEye };
     algebra::vector3f _look{ 0.0f, 1.0f, 0.0f };
 
     algebra::vector3f _zenith{ 0.0f, 0.0f, 1.0f };
     algebra::vector3f _right{ -1.0f, 0.0f, 0.0f };
 
-    float _azimuth{};
-    float _elevation{};
+    float _azimuth{ d_flyCameraDefaultAzimuth };
+    float _elevation{ d_flyCameraDefaultElevation };
     float _roll{};
 
     unsigned _moveMask{};
-
-private:
-    static constexpr float kElevationBound{ 80.0f };
 };
 
 }  // namespace tire

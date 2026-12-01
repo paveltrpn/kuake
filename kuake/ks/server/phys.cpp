@@ -27,7 +27,7 @@ constexpr float d_planeZ{ 0.0f };
 export auto playerSpawn() -> PlayerStateSct {
     auto state = PlayerStateSct{};
     state._origin = { 0.0f, -5.0f, d_planeZ };
-    state._viewAngles = { 0.0f, 0.0f, 0.0f };
+    state._viewAngles = { 0.0f, -90.0f, 0.0f };
     return state;
 }
 

@@ -53,15 +53,18 @@ auto parseCmdLineArgs( int argc, char** argv ) -> std::optional<std::filesystem:
 auto main( int argc, char** argv ) -> int {
     // Init singltons.
     {
-        tire::Time::init();
+        try {
+            tire::Time::init();
 
-        tire::log::Logger::init( "client.log" );
+            tire::log::Logger::init( "client.log" );
 
-        tire::log::info( "Kuake client start..." );
+            tire::Scheduler::init();
 
-        tire::Scheduler::init();
-
-        tire::EngControl::init();
+            tire::EngControl::init();
+        } catch ( const std::exception& e ) {
+            std::println( "Exception durning singltos initialization:\n{}!", e.what() );
+            return 1;
+        }
     }
 
     // Default id directory can only be resolved after EngControl init.
@@ -94,7 +97,7 @@ auto main( int argc, char** argv ) -> int {
         try {
             paks = std::make_shared<tire::PakCollection>( idPath );
         } catch ( const std::exception& e ) {
-            std::println( "Caught exception: {}!", e.what() );
+            std::println( "Pak initialization exception:\n{}!", e.what() );
             finalize();
             return 1;
         }
@@ -105,7 +108,7 @@ auto main( int argc, char** argv ) -> int {
         const auto path = std::filesystem::read_symlink( "/proc/self/exe" ).parent_path() / "ks";
 
         if ( !std::filesystem::exists( path ) ) {
-            tire::log::error( "kc: server executable not found: {}", path.string() );
+            tire::log::error( "Server executable not found:\n{}", path.string() );
             finalize();
             return 1;
         }
@@ -116,7 +119,7 @@ auto main( int argc, char** argv ) -> int {
             // TODO: Pass paks directory path, if we reach this point then pak file exists.
             serverProcess->start( path.string(), "" );
         } catch ( const std::exception& e ) {
-            std::println( "Caught exception: {}!", e.what() );
+            std::println( "Server process start exception:\n{}!", e.what() );
             finalize();
             return 1;
         }
@@ -130,7 +133,7 @@ auto main( int argc, char** argv ) -> int {
             // Start main loop.
             client->loop();
         } catch ( const std::exception& e ) {
-            std::println( "Caught exception: {}!", e.what() );
+            std::println( "Client start exception:\n{}!", e.what() );
             finalize();
             return 1;
         }

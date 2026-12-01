@@ -24,7 +24,6 @@ export enum class InputTarget {
     //
     GAME,
     CONSOLE,
-    CHAT
 };
 
 export enum class InputEventType : uint8_t {
@@ -73,10 +72,7 @@ export struct Input {
                 _inputTarget = InputTarget::CONSOLE;
                 return;
             }
-            case ConsolePagesList::CHAT: {
-                _inputTarget = InputTarget::CHAT;
-                return;
-            }
+
             default: {
                 _inputTarget = InputTarget::GAME;
                 return;

@@ -63,8 +63,9 @@ auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared
 
         const auto radius = mdl->header()._boundingRadius;
 
-        // Normalize to ~unit size so the default camera at (0, 0, 4) sees
-        // the whole row.
+        // Normalize to ~unit size so the row matches the server world
+        // scale: the default camera starts at the spawn eye (0, -0.08,
+        // 0.34) with azimuth 90 and elevation 0, looking along the row.
         auto scale = 1.0f;
 
         if ( radius > 0.0f ) {
