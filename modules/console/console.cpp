@@ -238,19 +238,21 @@ export struct Console
 
         // PAGE_1: frame and camera.
         {
+            const auto page = ConsolePagesList::PAGE_1;
+
             const auto b1Strings = std::array<std::string, 4>{
                 std::format( "pos: {:.1f} {:.1f} {:.1f}", _cameraPos.x(), _cameraPos.y(), _cameraPos.z() ),
                 std::format( "look: {:.1f} {:.1f} {:.1f}", _eyeVector.x(), _eyeVector.y(), _eyeVector.z() ),
                 std::format( "az: {:.1f} el: {:.1f}", _cameraAngles.x(), _cameraAngles.y() ),
                 std::format( "frame duration: {:.3f}", _frameDuration ) };
 
-            createBlock( 16.0f, 44.0f, 30.0f, ConsolePagesList::PAGE_1, b1Strings );
+            createBlock( 16.0f, 44.0f, 30.0f, page, b1Strings );
 
             const auto b2Strings =
                 std::array<std::string, 3>{ "KEEPALIVE", std::format( "count = {}", _keepaliveCount ),
                                             std::format( "last time = {:.3f}", _keepaliveLastTime ) };
 
-            createBlock( -43.2f, 44.0f, 30.0f, ConsolePagesList::PAGE_1, b2Strings );
+            createBlock( -43.2f, 44.0f, 30.0f, page, b2Strings );
 
             auto snapshotLines = std::vector<std::string>{ "LAST SNAPSHOT" };
 
@@ -272,16 +274,20 @@ export struct Console
 
         // PAGE_2: placeholder labels.
         {
+            const auto page = ConsolePagesList::PAGE_2;
+
             const auto b1Strings = std::array<std::string, 2>{ "page 2", "placeholder" };
-            createBlock( -44.0f, 44.0f, 30.0f, ConsolePagesList::PAGE_2, b1Strings );
+            createBlock( -44.0f, 44.0f, 30.0f, page, b1Strings );
 
             const auto b2Strings = std::array<std::string, 2>{ "page 2", "placeholder" };
-            createBlock( -44.0f, 22.0f, 30.0f, ConsolePagesList::PAGE_2, b2Strings );
+            createBlock( -44.0f, 22.0f, 30.0f, page, b2Strings );
         }
 
         // BLANK: most bottom page.
         {
-            createBlock( 28.0f, 44.0f, 12.0f, ConsolePagesList::BLANK, std::array<std::string, 1>{ "BLANK" } );
+            const auto page = ConsolePagesList::BLANK;
+
+            createBlock( 28.0f, 44.0f, 12.0f, page, std::array<std::string, 1>{ "BLANK" } );
         }
     }
 
