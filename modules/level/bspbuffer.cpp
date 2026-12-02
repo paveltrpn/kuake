@@ -105,9 +105,11 @@ export struct BspBuffer final {
             // of the parser so raw texcoords are recovered exactly.
             auto widthDivisor{ 1.0f };
             auto heightDivisor{ 1.0f };
+
             if ( texture._width != 0 ) {
                 widthDivisor = static_cast<float>( texture._width );
             }
+
             if ( texture._height != 0 ) {
                 heightDivisor = static_cast<float>( texture._height );
             }
@@ -192,8 +194,9 @@ export struct BspBuffer final {
             const auto sampleEnd = static_cast<int64_t>( block._lightOffset ) + sampleCount;
 
             if ( sampleEnd > static_cast<int64_t>( lightData.size() ) ) {
-                log::fatal( "BspBuffer face {} lightmap block of {} bytes at offset {} exceeds the lighting lump size {}",
-                            i, sampleCount, block._lightOffset, lightData.size() );
+                log::fatal(
+                    "BspBuffer face {} lightmap block of {} bytes at offset {} exceeds the lighting lump size {}", i,
+                    sampleCount, block._lightOffset, lightData.size() );
             }
 
             for ( size_t row{ 0 }; row < block._tmax; ++row ) {
@@ -250,7 +253,8 @@ export struct BspBuffer final {
                 heightDivisor = static_cast<float>( texture._height );
             }
 
-            auto pushVertex = [&vertices, &block, widthDivisor, heightDivisor, this]( const BspVertex& vertex ) -> void {
+            auto pushVertex = [&vertices, &block, widthDivisor, heightDivisor,
+                               this]( const BspVertex& vertex ) -> void {
                 vertices.push_back( vertex._position[0] );
                 vertices.push_back( vertex._position[1] );
                 vertices.push_back( vertex._position[2] );
@@ -266,12 +270,12 @@ export struct BspBuffer final {
                     const auto rawS = vertex._texCoord[0] * widthDivisor;
                     const auto rawT = vertex._texCoord[1] * heightDivisor;
 
-                    const auto lmU = ( static_cast<float>( block._atlasX ) + ( rawS - block._minsS ) / d_bspLuxelSize +
-                                       0.5f ) /
-                                     static_cast<float>( _atlasWidth );
-                    const auto lmV = ( static_cast<float>( block._atlasY ) + ( rawT - block._minsT ) / d_bspLuxelSize +
-                                       0.5f ) /
-                                     static_cast<float>( _atlasHeight );
+                    const auto lmU =
+                        ( static_cast<float>( block._atlasX ) + ( rawS - block._minsS ) / d_bspLuxelSize + 0.5f ) /
+                        static_cast<float>( _atlasWidth );
+                    const auto lmV =
+                        ( static_cast<float>( block._atlasY ) + ( rawT - block._minsT ) / d_bspLuxelSize + 0.5f ) /
+                        static_cast<float>( _atlasHeight );
 
                     vertices.push_back( lmU );
                     vertices.push_back( lmV );

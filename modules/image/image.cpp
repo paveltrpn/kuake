@@ -80,6 +80,9 @@ struct STGAHeader {
 export struct Image : public RGBAImage {
     Image() = default;
 
+    // Init width*height*4 bitfield and fill it neutral grey.
+    Image( int32_t width, int32_t height );
+
     // Init width*height*4 bitfield and fill it with color.
     Image( int32_t width, int32_t height, const Colori& dc );
 
