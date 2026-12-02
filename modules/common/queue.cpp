@@ -22,6 +22,7 @@ struct MPMCRingBuffer final {
         , _full{ 0 }
         , _head{ 0 }
         , _tail{ 0 }
+        , _count{ 0 }
         , _capacity{ capacity }
         , _buffer{ capacity }
         , _isStopped{ false } {}
@@ -41,6 +42,8 @@ struct MPMCRingBuffer final {
             if ( !slotAcquired ) {
                 // Buffer is full, evict the oldest element, its slot is reused immediately.
                 _head = next( _head );
+            } else {
+                ++_count;
             }
             _buffer[_tail] = std::move( item );
             _tail = next( _tail );
@@ -70,6 +73,7 @@ struct MPMCRingBuffer final {
                 const auto lock = std::unique_lock{ _mtx };
                 batch.push_back( std::move( _buffer[_head] ) );
                 _head = next( _head );
+                --_count;
             }
             ++taken;
         } while ( taken < maxBatchSize && _full.try_acquire() );
@@ -98,6 +102,7 @@ struct MPMCRingBuffer final {
                 const auto lock = std::unique_lock{ _mtx };
                 batch.push_back( std::move( _buffer[_head] ) );
                 _head = next( _head );
+                --_count;
             }
             ++taken;
         } while ( taken < maxBatchSize && _full.try_acquire() );
@@ -118,6 +123,7 @@ struct MPMCRingBuffer final {
             const auto lock = std::unique_lock{ _mtx };
             *item = std::move( _buffer[_head] );
             _head = next( _head );
+            --_count;
         }
         _empty.release();
         return item;
@@ -139,6 +145,7 @@ struct MPMCRingBuffer final {
             const auto lock = std::unique_lock{ _mtx };
             *item = std::move( _buffer[_head] );
             _head = next( _head );
+            --_count;
         }
         _empty.release();
         return item;
@@ -156,6 +163,13 @@ struct MPMCRingBuffer final {
         return _isStopped.load();
     }
 
+    // Returns the count of elements currently stored in the buffer.
+    [[nodiscard]]
+    auto occupancyRate() -> size_t {
+        const auto lock = std::unique_lock{ _mtx };
+        return _count;
+    }
+
 private:
     [[nodiscard]]
     auto next( size_t idx ) const noexcept -> size_t {
@@ -169,6 +183,8 @@ private:
     std::counting_semaphore<> _full;
     size_t _head{ 0 };
     size_t _tail{ 0 };
+    // Count of stored elements, guarded by _mtx.
+    size_t _count{ 0 };
     size_t _capacity;
     std::vector<T> _buffer;
     std::atomic<bool> _isStopped{ false };
@@ -295,6 +311,15 @@ struct SPSCRingBuffer final {
     [[nodiscard]]
     auto isStopped() const -> bool {
         return _isStopped.load();
+    }
+
+    // Returns the count of elements currently stored in the buffer.
+    // Callable from any thread, the value is a transient snapshot of the counters.
+    [[nodiscard]]
+    auto occupancyRate() const -> size_t {
+        const auto tail = _tail.load();
+        const auto head = _head.load();
+        return tail - head;
     }
 
 private:

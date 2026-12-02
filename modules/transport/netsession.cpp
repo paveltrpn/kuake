@@ -24,7 +24,8 @@ namespace tire {
 
 constexpr auto d_queueCapacity = size_t{ 8192 };
 
-constexpr auto d_writerPollMilliseconds = uint64_t{ 2 };
+constexpr auto d_serverWriterPollMS = uint64_t{ 16 };
+constexpr auto d_clientWriterPollMS = uint64_t{ 16 };
 
 export enum class NetSessionStatus {
     //
@@ -133,7 +134,7 @@ private:
     // server accepts, and the game plane cannot enqueue while the status is
     // not CONNECTED, so this is insurance for the enqueue-vs-disconnect
     // race.
-    auto writer() -> Task<void>;
+    auto writer( uint64_t tickrate ) -> Task<void>;
 
     // Server pump only: flips the status back to CONNECTING first, so a
     // game-plane trySend during the drain window is rejected with
@@ -184,7 +185,7 @@ auto NetSession::startClient( std::string host, uint16_t port ) -> void {
     _status = NetSessionStatus::CONNECTING;
 
     _pump = pumpClient();
-    _writer = writer();
+    _writer = writer( d_clientWriterPollMS );
 }
 
 auto NetSession::startServer( std::string host, uint16_t port ) -> void {
@@ -197,7 +198,7 @@ auto NetSession::startServer( std::string host, uint16_t port ) -> void {
     _status = NetSessionStatus::CONNECTING;
 
     _pump = pumpServer();
-    _writer = writer();
+    _writer = writer( d_serverWriterPollMS );
 }
 
 auto NetSession::status() -> NetSessionStatus {
@@ -431,9 +432,9 @@ auto NetSession::readUntilTerminal() -> Task<int> {
     }
 }
 
-auto NetSession::writer() -> Task<void> {
+auto NetSession::writer( uint64_t tickrate ) -> Task<void> {
     while ( true ) {
-        const auto timeoutStatus = co_await _bridge.timeout( d_writerPollMilliseconds );
+        const auto timeoutStatus = co_await _bridge.timeout( tickrate );
 
         if ( timeoutStatus != 0 ) {
             break;
