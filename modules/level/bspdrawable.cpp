@@ -24,47 +24,6 @@ import : readbsp;
 namespace tire {
 
 // ============================================================================
-// ============================== RawImage ====================================
-// ============================================================================
-
-// Already expanded RGBA byte wrapper feeding the lightmap atlas through the
-// TextureImage upload path, which consumes any RGBAImage implementation. The
-// Image base owns the storage, this adapter only fills it at construction.
-struct RawImage final : public Image {
-    RawImage( const int32_t width, const int32_t height, std::vector<uint8_t> pixels ) {
-        _width = width;
-        _height = height;
-        _data = std::move( pixels );
-    }
-
-    RawImage( const RawImage& other ) = delete;
-    RawImage( RawImage&& other ) = delete;
-
-    auto operator=( const RawImage& other ) -> RawImage& = delete;
-    auto operator=( RawImage&& other ) -> RawImage& = delete;
-
-    ~RawImage() override = default;
-
-    [[nodiscard]]
-    auto width() const -> int override {
-        //
-        return _width;
-    }
-
-    [[nodiscard]]
-    auto height() const -> int override {
-        //
-        return _height;
-    }
-
-    [[nodiscard]]
-    auto data() const -> const uint8_t* override {
-        //
-        return _data.data();
-    }
-};
-
-// ============================================================================
 // ============================== BspDrawable =================================
 // ============================================================================
 
@@ -117,7 +76,7 @@ public:
         // Lightmap atlas built by the buffer, uploaded as its own texture.
         auto atlasPixels = _buffer->takeAtlasPixels();
 
-        auto atlas = RawImage{ static_cast<int32_t>( _buffer->atlasWidth() ),
+        auto atlas = Image{ static_cast<int32_t>( _buffer->atlasWidth() ),
                                static_cast<int32_t>( _buffer->atlasHeight() ), std::move( atlasPixels ) };
 
         _lightmapTexture = std::make_unique<TextureImage>( atlas );

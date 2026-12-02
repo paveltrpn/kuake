@@ -13,6 +13,7 @@ module;
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #define TGA_HEADER_SIZE 18
@@ -83,11 +84,11 @@ export struct Image : public RGBAImage {
     // Init width*height*4 bitfield and fill it with color.
     Image( int32_t width, int32_t height, const Colori& dc );
 
-    // Grab a "pixels" init init a RGBA image by it.
+    // Grab a "pixels" array and init a RGBA image by it.
     // pixels.size() == width*height*4.
     Image( int32_t width, int32_t height, std::vector<uint8_t> pixels );
 
-    // Load image from file and expand it ot RGBA.
+    // Load image from file (expand it ot RGBA i needed).
     explicit Image( const std::string& fname );
 
     Image( const Image& other ) = default;
@@ -143,6 +144,17 @@ Image::Image( int32_t width, int32_t height, const Colori& dc )
         _data[base + 3] = dc.a();
     }
 };
+
+Image::Image( int32_t width, int32_t height, std::vector<uint8_t> pixels )
+    : _width{ width }
+    , _height{ height }
+    , _data{ std::move( pixels ) } {
+        //
+        // TODO: Make runtime check pixels.size() == width*height*4.
+        // If pixels.size() == width*height - assume this is monochrom and expand to RGBA.
+        // If pixels.size() == width*height*3 - assume this is RGB and expand to RGBA.
+        // othrwise allocate dat FOR RGBA and fill with nuetral grey silentely.
+    };
 
 Image::Image( const std::string& fname ) {
     const auto ext = fileExtension( fname );
