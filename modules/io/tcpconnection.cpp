@@ -83,6 +83,8 @@ export struct TcpReadAwaitable final : AwaitableState<TcpReadResult> {
     auto operator=( const TcpReadAwaitable& other ) -> TcpReadAwaitable& = delete;
     auto operator=( TcpReadAwaitable&& other ) -> TcpReadAwaitable& = delete;
 
+    ~TcpReadAwaitable() = default;
+
     auto await_ready() noexcept -> bool {
         //
         return false;
@@ -122,6 +124,8 @@ export struct TcpWriteAwaitable final : AwaitableState<TcpWriteResult> {
 
     auto operator=( const TcpWriteAwaitable& other ) -> TcpWriteAwaitable& = delete;
     auto operator=( TcpWriteAwaitable&& other ) -> TcpWriteAwaitable& = delete;
+
+    ~TcpWriteAwaitable() = default;
 
     auto await_ready() noexcept -> bool {
         //

@@ -36,13 +36,17 @@ export struct TcpConnectAwaitable final : AwaitableState<TcpConnectResult> {
     TcpConnectAwaitable( Scheduler* scheduler, std::string host, uint16_t port )
         : _scheduler{ scheduler }
         , _host{ std::move( host ) }
-        , _port{ port } {}
+        , _port{ port } {
+        //
+    }
 
     TcpConnectAwaitable( const TcpConnectAwaitable& other ) = delete;
     TcpConnectAwaitable( TcpConnectAwaitable&& other ) = delete;
 
     auto operator=( const TcpConnectAwaitable& other ) -> TcpConnectAwaitable& = delete;
     auto operator=( TcpConnectAwaitable&& other ) -> TcpConnectAwaitable& = delete;
+
+    ~TcpConnectAwaitable() = default;
 
     auto await_ready() noexcept -> bool {
         //
@@ -70,7 +74,14 @@ export struct TcpConnectAwaitable final : AwaitableState<TcpConnectResult> {
     uv_connect_t _request{};
 };
 
-// Free functions.
+// Sheduler methods definitions.
+
+auto Scheduler::connect( std::string host, uint16_t port ) -> TcpConnectAwaitable {
+    //
+    return TcpConnectAwaitable{ this, std::move( host ), port };
+}
+
+// Callbacks.
 
 auto completeConnect( TcpConnectAwaitable* operation, int status ) -> void {
     const auto coroutine = operation->complete( status );
@@ -124,13 +135,6 @@ auto startConnect( TcpConnectAwaitable* operation ) -> void {
         operation->_request.data = nullptr;
         failConnect( operation, status );
     }
-}
-
-// Sheduler interface.
-
-auto Scheduler::connect( std::string host, uint16_t port ) -> TcpConnectAwaitable {
-    //
-    return TcpConnectAwaitable{ this, std::move( host ), port };
 }
 
 }  // namespace tire

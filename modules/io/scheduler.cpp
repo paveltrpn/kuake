@@ -40,6 +40,8 @@ export struct TcpAcceptAwaitable;
 export struct TcpReadAwaitable;
 export struct TcpWriteAwaitable;
 
+auto asyncCallback( uv_async_t* handle ) -> void;
+
 // ======================================================================================
 // ==================== Scheduler =======================================================
 // ======================================================================================
@@ -56,6 +58,8 @@ public:
     friend struct TcpAcceptAwaitable;
     friend struct TcpReadAwaitable;
     friend struct TcpWriteAwaitable;
+
+    friend auto asyncCallback( uv_async_t* handle ) -> void;
 
     Scheduler();
 
@@ -95,7 +99,10 @@ public:
     }
 
     // Destroy after all pending coroutine frames have completed and TCP handles have closed.
-    ~Scheduler();
+    ~Scheduler() {
+        //
+        shutdown();
+    }
 
     // Unref the loop, drain the loop thread and free it, idempotent.
     auto shutdown() -> void;
@@ -143,8 +150,6 @@ public:
     }
 
 private:
-    static auto asyncCallback( uv_async_t* handle ) -> void;
-
     auto dequeue() -> std::optional<std::function<void( uv_loop_t* )>>;
     auto stop() -> void;
 
@@ -174,10 +179,13 @@ private:
     std::once_flag _shutdownFlag{};
 };
 
+// Sheduler methods definitions.
+
 Scheduler::Scheduler()
     : _loop{ static_cast<uv_loop_t*>( std::malloc( sizeof( uv_loop_t ) ) ) } {
+    //
     if ( _loop == nullptr ) {
-        throw std::bad_alloc{};
+        throw std::runtime_error{ "Can`t allocate a Sheduler uv loop!" };
     }
 
     _thread = std::make_unique<std::thread>( [this]() -> void {
@@ -246,10 +254,6 @@ Scheduler::Scheduler()
     }
 }
 
-Scheduler::~Scheduler() {
-    shutdown();
-}
-
 auto Scheduler::shutdown() -> void {
     // Serialize teardown, repeated calls are no-ops.
     std::call_once( _shutdownFlag, [&]() -> void {
@@ -265,25 +269,6 @@ auto Scheduler::shutdown() -> void {
 
         _loop = nullptr;
     } );
-}
-
-auto Scheduler::asyncCallback( uv_async_t* handle ) -> void {
-    auto* context = static_cast<Scheduler*>( handle->data );
-
-    while ( true ) {
-        auto item = context->dequeue();
-
-        if ( !item.has_value() ) {
-            break;
-        }
-
-        try {
-            ( *item )( context->_loop );
-        } catch ( const std::exception& exception ) {
-            // NOTE: error
-            log::error( "Scheduled libuv job failed: {}", exception.what() );
-        }
-    }
 }
 
 auto Scheduler::stop() -> void {
@@ -323,6 +308,26 @@ auto Scheduler::schedule( std::function<void( uv_loop_t* )> task ) -> void {
     // Note that multiple sequenced uv_async_send() calls
     // coalesced into one asyncCallback call on uv loop.
     uv_async_send( &_asyncWakeup );
+}
+
+// Callbacks.
+
+auto asyncCallback( uv_async_t* handle ) -> void {
+    auto* context = static_cast<Scheduler*>( handle->data );
+
+    while ( true ) {
+        auto taskFn = context->dequeue();
+
+        if ( !taskFn.has_value() ) {
+            break;
+        }
+
+        try {
+            std::invoke( taskFn.value(), context->_loop );
+        } catch ( const std::exception& exception ) {
+            log::error( "Scheduled libuv job failed: {}", exception.what() );
+        }
+    }
 }
 
 }  // namespace tire

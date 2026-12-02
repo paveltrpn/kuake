@@ -12,6 +12,8 @@ namespace tire {
 // ==================== AwaitableState ==================================================
 // ======================================================================================
 
+// TODO: Clearify result type, introduce a type hieararchy and place concept here, or something...
+
 export template <typename Result>
 struct AwaitableState {
     auto complete( int status ) -> std::coroutine_handle<> {
