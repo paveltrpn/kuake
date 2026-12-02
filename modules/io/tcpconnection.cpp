@@ -5,6 +5,7 @@ module;
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include <expected>
 #include <limits>
 #include <memory>
 #include <utility>
@@ -31,49 +32,64 @@ export struct TcpWriteResult {
     int _status{ 0 };
 };
 
-export struct TcpConnectionState : std::enable_shared_from_this<TcpConnectionState> {
+// ======================================================================================
+// ==================== TcpConnection ===================================================
+// ======================================================================================
+
+export struct TcpConnection final {
+    TcpConnection() = default;
+
+    TcpConnection( const TcpConnection& other ) = delete;
+    TcpConnection( TcpConnection&& other ) = delete;
+
+    auto operator=( const TcpConnection& other ) -> TcpConnection& = delete;
+    auto operator=( TcpConnection&& other ) -> TcpConnection& = delete;
+
+    ~TcpConnection() = default;
+
+    [[nodiscard]]
+    auto nativeHandle() const -> uv_tcp_t* {
+        //
+        return const_cast<uv_tcp_t*>( &_handle );
+    }
+
+    // Create a connection with an eagerly initialized uv handle.
+    static auto create( Scheduler* scheduler ) -> std::expected<std::shared_ptr<TcpConnection>, int> {
+        auto connection = std::make_shared<TcpConnection>();
+        connection->_scheduler = scheduler;
+
+        const auto status = uv_tcp_init( scheduler->loop(), &connection->_handle );
+        if ( status != 0 ) {
+            return std::unexpected{ status };
+        }
+
+        connection->_initialized = true;
+        connection->_lifetime = new std::shared_ptr<TcpConnection>{ connection };
+        connection->_handle.data = connection->_lifetime;
+
+        return connection;
+    }
+
     Scheduler* _scheduler{ nullptr };
     uv_tcp_t _handle{};
-    std::shared_ptr<TcpConnectionState>* _lifetime{ nullptr };
+    std::shared_ptr<TcpConnection>* _lifetime{ nullptr };
     TcpReadAwaitable* _readOperation{ nullptr };
     TcpWriteAwaitable* _writeOperation{ nullptr };
     bool _initialized{ false };
     bool _closing{ false };
 };
 
-auto closeConnection( const std::shared_ptr<TcpConnectionState>& state ) -> void;
+auto closeConnection( const std::shared_ptr<TcpConnection>& connection ) -> void;
 auto startRead( TcpReadAwaitable* operation ) -> void;
 auto startWrite( TcpWriteAwaitable* operation ) -> void;
-
-// ======================================================================================
-// ==================== TcpConnection ===================================================
-// ======================================================================================
-
-export struct TcpConnection final {
-    friend struct Scheduler;
-
-    explicit TcpConnection( std::shared_ptr<TcpConnectionState> state )
-        : _state{ std::move( state ) } {
-        //
-    }
-
-    [[nodiscard]]
-    auto nativeHandle() const -> uv_tcp_t* {
-        //
-        return &_state->_handle;
-    }
-
-private:
-    std::shared_ptr<TcpConnectionState> _state{};
-};
 
 // ======================================================================================
 // ==================== TcpReadAwaitable ================================================
 // ======================================================================================
 
 export struct TcpReadAwaitable final : AwaitableState<TcpReadResult> {
-    explicit TcpReadAwaitable( std::shared_ptr<TcpConnectionState> state )
-        : _state{ std::move( state ) } {
+    explicit TcpReadAwaitable( std::shared_ptr<TcpConnection> connection )
+        : _connection{ std::move( connection ) } {
         //
     }
 
@@ -93,7 +109,7 @@ export struct TcpReadAwaitable final : AwaitableState<TcpReadResult> {
     auto await_suspend( std::coroutine_handle<> coroutine ) -> void {
         _coroutine = coroutine;
 
-        _state->_scheduler->schedule( [this]( uv_loop_t* ) -> void {
+        _connection->_scheduler->schedule( [this]( uv_loop_t* ) -> void {
             //
             startRead( this );
         } );
@@ -104,7 +120,7 @@ export struct TcpReadAwaitable final : AwaitableState<TcpReadResult> {
         return std::move( _result );
     }
 
-    std::shared_ptr<TcpConnectionState> _state{};
+    std::shared_ptr<TcpConnection> _connection{};
     void* _allocation{ nullptr };
 };
 
@@ -113,8 +129,8 @@ export struct TcpReadAwaitable final : AwaitableState<TcpReadResult> {
 // ======================================================================================
 
 export struct TcpWriteAwaitable final : AwaitableState<TcpWriteResult> {
-    TcpWriteAwaitable( std::shared_ptr<TcpConnectionState> state, std::vector<std::byte> bytes )
-        : _state{ std::move( state ) }
+    TcpWriteAwaitable( std::shared_ptr<TcpConnection> connection, std::vector<std::byte> bytes )
+        : _connection{ std::move( connection ) }
         , _bytes{ std::move( bytes ) } {
         //
     }
@@ -135,7 +151,7 @@ export struct TcpWriteAwaitable final : AwaitableState<TcpWriteResult> {
     auto await_suspend( std::coroutine_handle<> coroutine ) -> void {
         _coroutine = coroutine;
 
-        _state->_scheduler->schedule( [this]( uv_loop_t* ) -> void {
+        _connection->_scheduler->schedule( [this]( uv_loop_t* ) -> void {
             //
             startWrite( this );
         } );
@@ -146,44 +162,28 @@ export struct TcpWriteAwaitable final : AwaitableState<TcpWriteResult> {
         return _result;
     }
 
-    std::shared_ptr<TcpConnectionState> _state{};
+    std::shared_ptr<TcpConnection> _connection{};
     std::vector<std::byte> _bytes{};
     uv_write_t _request{};
 };
 
 // Sheduler methods definitions.
 
-auto Scheduler::initTcp( int& status ) -> std::shared_ptr<TcpConnection> {
-    auto state = std::make_shared<TcpConnectionState>();
-    state->_scheduler = this;
-    status = uv_tcp_init( _loop, &state->_handle );
-
-    if ( status != 0 ) {
-        return {};
-    }
-
-    state->_initialized = true;
-    state->_lifetime = new std::shared_ptr<TcpConnectionState>{ state };
-    state->_handle.data = state->_lifetime;
-
-    return std::make_shared<TcpConnection>( std::move( state ) );
-}
-
 auto Scheduler::read( const std::shared_ptr<TcpConnection>& connection ) -> TcpReadAwaitable {
     //
-    return TcpReadAwaitable{ connection->_state };
+    return TcpReadAwaitable{ connection };
 }
 
 auto Scheduler::write( const std::shared_ptr<TcpConnection>& connection, std::vector<std::byte> bytes )
     -> TcpWriteAwaitable {
     //
-    return TcpWriteAwaitable{ connection->_state, std::move( bytes ) };
+    return TcpWriteAwaitable{ connection, std::move( bytes ) };
 }
 
 auto Scheduler::close( const std::shared_ptr<TcpConnection>& connection ) -> void {
-    connection->_state->_scheduler->schedule( [state = connection->_state]( uv_loop_t* ) -> void {
+    connection->_scheduler->schedule( [connection]( uv_loop_t* ) -> void {
         //
-        closeConnection( state );
+        closeConnection( connection );
     } );
 }
 
@@ -199,8 +199,8 @@ auto completeRead( TcpReadAwaitable* operation, int status ) -> void {
         operation->_allocation = nullptr;
     }
 
-    if ( operation->_state->_readOperation == operation ) {
-        operation->_state->_readOperation = nullptr;
+    if ( operation->_connection->_readOperation == operation ) {
+        operation->_connection->_readOperation = nullptr;
     }
 
     const auto coroutine = operation->complete( status );
@@ -214,8 +214,8 @@ auto completeWrite( TcpWriteAwaitable* operation, int status ) -> void {
         return;
     }
 
-    if ( operation->_state->_writeOperation == operation ) {
-        operation->_state->_writeOperation = nullptr;
+    if ( operation->_connection->_writeOperation == operation ) {
+        operation->_connection->_writeOperation = nullptr;
     }
 
     const auto coroutine = operation->complete( status );
@@ -224,24 +224,24 @@ auto completeWrite( TcpWriteAwaitable* operation, int status ) -> void {
     }
 }
 
-auto closeConnection( const std::shared_ptr<TcpConnectionState>& state ) -> void {
-    if ( state == nullptr || state->_closing ) {
+auto closeConnection( const std::shared_ptr<TcpConnection>& connection ) -> void {
+    if ( connection == nullptr || connection->_closing ) {
         return;
     }
 
-    state->_closing = true;
+    connection->_closing = true;
 
-    auto* readOperation = std::exchange( state->_readOperation, nullptr );
-    state->_writeOperation = nullptr;
+    auto* readOperation = std::exchange( connection->_readOperation, nullptr );
+    connection->_writeOperation = nullptr;
 
-    if ( state->_initialized && !uv_is_closing( reinterpret_cast<uv_handle_t*>( &state->_handle ) ) ) {
-        uv_read_stop( reinterpret_cast<uv_stream_t*>( &state->_handle ) );
-        uv_close( reinterpret_cast<uv_handle_t*>( &state->_handle ), []( uv_handle_t* handle ) -> void {
-            auto* lifetime = static_cast<std::shared_ptr<TcpConnectionState>*>( handle->data );
-            auto state = *lifetime;
+    if ( connection->_initialized && !uv_is_closing( reinterpret_cast<uv_handle_t*>( &connection->_handle ) ) ) {
+        uv_read_stop( reinterpret_cast<uv_stream_t*>( &connection->_handle ) );
+        uv_close( reinterpret_cast<uv_handle_t*>( &connection->_handle ), []( uv_handle_t* handle ) -> void {
+            auto* lifetime = static_cast<std::shared_ptr<TcpConnection>*>( handle->data );
+            auto connection = *lifetime;
             delete lifetime;
             handle->data = nullptr;
-            state->_initialized = false;
+            connection->_initialized = false;
         } );
     }
 
@@ -249,9 +249,9 @@ auto closeConnection( const std::shared_ptr<TcpConnectionState>& state ) -> void
 }
 
 auto allocateReadBuffer( uv_handle_t* handle, size_t suggestedSize, uv_buf_t* buffer ) -> void {
-    auto* lifetime = static_cast<std::shared_ptr<TcpConnectionState>*>( handle->data );
-    auto state = *lifetime;
-    auto* operation = state->_readOperation;
+    auto* lifetime = static_cast<std::shared_ptr<TcpConnection>*>( handle->data );
+    auto connection = *lifetime;
+    auto* operation = connection->_readOperation;
 
     buffer->base = nullptr;
     buffer->len = 0;
@@ -270,9 +270,9 @@ auto allocateReadBuffer( uv_handle_t* handle, size_t suggestedSize, uv_buf_t* bu
 }
 
 auto readCallback( uv_stream_t* stream, ssize_t nread, const uv_buf_t* buffer ) -> void {
-    auto* lifetime = static_cast<std::shared_ptr<TcpConnectionState>*>( stream->data );
-    auto state = *lifetime;
-    auto* operation = state->_readOperation;
+    auto* lifetime = static_cast<std::shared_ptr<TcpConnection>*>( stream->data );
+    auto connection = *lifetime;
+    auto* operation = connection->_readOperation;
 
     if ( nread > 0 && operation != nullptr && !operation->_completed && buffer != nullptr && buffer->base != nullptr ) {
         const auto size = static_cast<size_t>( nread );
@@ -306,7 +306,7 @@ auto writeCallback( uv_write_t* request, int status ) -> void {
     auto* operation = static_cast<TcpWriteAwaitable*>( request->data );
     request->data = nullptr;
 
-    if ( operation->_state->_closing ) {
+    if ( operation->_connection->_closing ) {
         status = UV_ECANCELED;
     }
 
@@ -314,21 +314,21 @@ auto writeCallback( uv_write_t* request, int status ) -> void {
 }
 
 auto startRead( TcpReadAwaitable* operation ) -> void {
-    const auto state = operation->_state;
+    const auto connection = operation->_connection;
 
-    if ( state->_closing || !state->_initialized ) {
+    if ( connection->_closing || !connection->_initialized ) {
         completeRead( operation, UV_ECANCELED );
         return;
     }
 
-    if ( state->_readOperation != nullptr ) {
+    if ( connection->_readOperation != nullptr ) {
         completeRead( operation, UV_EALREADY );
         return;
     }
 
-    state->_readOperation = operation;
+    connection->_readOperation = operation;
     const auto status =
-        uv_read_start( reinterpret_cast<uv_stream_t*>( &state->_handle ), allocateReadBuffer, readCallback );
+        uv_read_start( reinterpret_cast<uv_stream_t*>( &connection->_handle ), allocateReadBuffer, readCallback );
 
     if ( status != 0 ) {
         completeRead( operation, status );
@@ -336,13 +336,13 @@ auto startRead( TcpReadAwaitable* operation ) -> void {
 }
 
 auto startWrite( TcpWriteAwaitable* operation ) -> void {
-    const auto state = operation->_state;
+    const auto connection = operation->_connection;
 
-    if ( state->_closing || !state->_initialized ) {
+    if ( connection->_closing || !connection->_initialized ) {
         completeWrite( operation, UV_ECANCELED );
         return;
     }
-    if ( state->_writeOperation != nullptr ) {
+    if ( connection->_writeOperation != nullptr ) {
         completeWrite( operation, UV_EALREADY );
         return;
     }
@@ -352,12 +352,12 @@ auto startWrite( TcpWriteAwaitable* operation ) -> void {
         return;
     }
 
-    state->_writeOperation = operation;
+    connection->_writeOperation = operation;
     operation->_request.data = operation;
     auto buffer = uv_buf_init( reinterpret_cast<char*>( operation->_bytes.data() ),
                                static_cast<unsigned int>( operation->_bytes.size() ) );
-    const auto status =
-        uv_write( &operation->_request, reinterpret_cast<uv_stream_t*>( &state->_handle ), &buffer, 1, writeCallback );
+    const auto status = uv_write( &operation->_request, reinterpret_cast<uv_stream_t*>( &connection->_handle ), &buffer,
+                                  1, writeCallback );
     if ( status != 0 ) {
         operation->_request.data = nullptr;
         completeWrite( operation, status );

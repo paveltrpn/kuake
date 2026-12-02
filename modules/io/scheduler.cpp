@@ -146,10 +146,6 @@ public:
         return _loop;
     }
 
-    // Create a connection handle.
-    // TODO: Make it free function or TcpConnection part.
-    auto initTcp( int& status ) -> std::shared_ptr<TcpConnection>;
-
 private:
     auto dequeue() -> std::optional<std::function<void( uv_loop_t* )>>;
     auto stop() -> void;

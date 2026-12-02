@@ -3,6 +3,7 @@ module;
 
 #include <cstdint>
 #include <coroutine>
+#include <expected>
 #include <memory>
 #include <string>
 #include <utility>
@@ -113,13 +114,15 @@ auto connectCallback( uv_connect_t* request, int status ) -> void {
 }
 
 auto startConnect( TcpConnectAwaitable* operation ) -> void {
-    auto status = 0;
-    operation->_connection = operation->_scheduler->initTcp( status );
-    if ( status != 0 ) {
-        failConnect( operation, status );
+    const auto created = TcpConnection::create( operation->_scheduler );
+    if ( !created ) {
+        failConnect( operation, created.error() );
         return;
     }
 
+    operation->_connection = created.value();
+
+    auto status = 0;
     sockaddr_in address{};
     status = uv_ip4_addr( operation->_host.c_str(), static_cast<int>( operation->_port ), &address );
 
