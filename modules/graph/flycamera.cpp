@@ -30,7 +30,7 @@ constexpr auto d_rlevationBound{ 80.0f };
 constexpr auto d_flyCameraDefaultEye = std::array<float, 3>{ 0.0f, -5.0f / 64.0f, 22.0f / 64.0f };
 constexpr auto d_flyCameraDefaultAzimuth = float{ 90.0f };
 constexpr auto d_flyCameraDefaultElevation = float{ 0.0f };
-constexpr auto d_flyCameraDefaultFov = float{ 45.0f };
+constexpr auto d_flyCameraDefaultFov = float{ 85.0f };
 constexpr auto d_flyCameraDefaultAspect = float{ 16.0f / 9.0f };
 constexpr auto d_flyCameraDefaultNcp = float{ 0.1f };
 constexpr auto d_flyCameraDefaultFcp = float{ 100.0f };
