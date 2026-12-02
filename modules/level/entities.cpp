@@ -9,9 +9,9 @@ module;
 #include <utility>
 #include <vector>
 
-export module collide : entities;
+export module level : entities;
 
-import bspfile;
+import : bspfile;
 
 namespace tire {
 

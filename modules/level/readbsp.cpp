@@ -5,7 +5,6 @@ module;
 #include <cstdint>
 #include <cstring>
 #include <expected>
-#include <format>
 #include <print>
 #include <stdexcept>
 #include <string_view>
@@ -14,19 +13,9 @@ module;
 
 export module level : readbsp;
 
-import bspfile;
+import : bspfile;
 
 namespace tire {
-
-enum class BspParseError {
-    //
-    Success = 0,
-    DataTooSmall,
-    BadVersion,
-    TruncatedData,
-    BadLumpSize,
-    BadReference
-};
 
 // Vertex of an expanded face, position is transformed to GL orientation and
 // texture coordinates are mapped from the raw quake position.
@@ -65,7 +54,7 @@ public:
         const auto parsed = parse();
 
         if ( !parsed.has_value() ) {
-            throw std::runtime_error( getErrorMessage( parsed.error(), _bspHeader._version ) );
+            throw std::runtime_error( bspParseErrorMessage( parsed.error(), _bspHeader._version ) );
         }
     }
 
@@ -128,33 +117,6 @@ public:
     }
 
 private:
-    template <typename T>
-    auto readLump( const DEntry& entry ) -> std::expected<std::vector<T>, BspParseError> {
-        if ( ( entry._offset < 0 ) || ( entry._size < 0 ) ) {
-            return std::unexpected( BspParseError::TruncatedData );
-        }
-
-        const auto offset = static_cast<size_t>( entry._offset );
-        const auto size = static_cast<size_t>( entry._size );
-
-        if ( ( offset > _bspData.size() ) || ( size > _bspData.size() - offset ) ) {
-            return std::unexpected( BspParseError::TruncatedData );
-        }
-
-        if ( ( size % sizeof( T ) ) != 0 ) {
-            return std::unexpected( BspParseError::BadLumpSize );
-        }
-
-        auto elements = std::vector<T>{};
-        elements.resize( size / sizeof( T ) );
-
-        if ( size > 0 ) {
-            std::memcpy( elements.data(), _bspData.data() + offset, size );
-        }
-
-        return elements;
-    }
-
     // Parses the miptex lump, texture offsets are relative to the lump start
     // and slots with a -1 offset keep an empty entry so miptex indexing stays
     // valid.
@@ -385,7 +347,7 @@ private:
             return std::unexpected( BspParseError::BadVersion );
         }
 
-        const auto planes = readLump<DPlane>( _bspHeader._planes );
+        const auto planes = readLump<DPlane>( _bspData, _bspHeader._planes );
 
         if ( !planes.has_value() ) {
             return std::unexpected( planes.error() );
@@ -393,7 +355,7 @@ private:
 
         _planes = std::move( planes.value() );
 
-        const auto vertices = readLump<DVertex>( _bspHeader._vertices );
+        const auto vertices = readLump<DVertex>( _bspData, _bspHeader._vertices );
 
         if ( !vertices.has_value() ) {
             return std::unexpected( vertices.error() );
@@ -401,7 +363,7 @@ private:
 
         _vertices = std::move( vertices.value() );
 
-        const auto texInfo = readLump<TexInfo>( _bspHeader._texinfo );
+        const auto texInfo = readLump<TexInfo>( _bspData, _bspHeader._texinfo );
 
         if ( !texInfo.has_value() ) {
             return std::unexpected( texInfo.error() );
@@ -409,7 +371,7 @@ private:
 
         _texInfo = std::move( texInfo.value() );
 
-        const auto faces = readLump<DsFace>( _bspHeader._faces );
+        const auto faces = readLump<DsFace>( _bspData, _bspHeader._faces );
 
         if ( !faces.has_value() ) {
             return std::unexpected( faces.error() );
@@ -417,7 +379,7 @@ private:
 
         _faces = std::move( faces.value() );
 
-        const auto edges = readLump<DsEdge>( _bspHeader._edges );
+        const auto edges = readLump<DsEdge>( _bspData, _bspHeader._edges );
 
         if ( !edges.has_value() ) {
             return std::unexpected( edges.error() );
@@ -425,7 +387,7 @@ private:
 
         _edges = std::move( edges.value() );
 
-        const auto surfEdges = readLump<int32_t>( _bspHeader._ledges );
+        const auto surfEdges = readLump<int32_t>( _bspData, _bspHeader._ledges );
 
         if ( !surfEdges.has_value() ) {
             return std::unexpected( surfEdges.error() );
@@ -433,7 +395,7 @@ private:
 
         _surfEdges = std::move( surfEdges.value() );
 
-        const auto lightData = readLump<std::byte>( _bspHeader._lightmaps );
+        const auto lightData = readLump<std::byte>( _bspData, _bspHeader._lightmaps );
 
         if ( !lightData.has_value() ) {
             return std::unexpected( lightData.error() );
@@ -454,30 +416,6 @@ private:
         }
 
         return {};
-    }
-
-private:
-    static auto getErrorMessage( BspParseError error, int32_t version ) -> std::string {
-        switch ( error ) {
-            case BspParseError::DataTooSmall: {
-                return std::format( "bsp: data too small: header requires {} bytes", sizeof( DHeader ) );
-            }
-            case BspParseError::BadVersion: {
-                return std::format( "bsp: unsupported version: {}, expected {}", version, d_bspVersion );
-            }
-            case BspParseError::TruncatedData: {
-                return "bsp: truncated data, lump or texture data exceeds file bounds";
-            }
-            case BspParseError::BadLumpSize: {
-                return "bsp: lump size is not a multiple of the element size";
-            }
-            case BspParseError::BadReference: {
-                return "bsp: index reference out of range";
-            }
-            default: {
-                return "bsp: unknown parsing error";
-            }
-        }
     }
 
 private:

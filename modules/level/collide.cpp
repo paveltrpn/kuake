@@ -5,28 +5,17 @@ module;
 #include <cstdint>
 #include <cstring>
 #include <expected>
-#include <format>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
-export module collide : data;
+export module level : collide;
 
-import bspfile;
+import : bspfile;
 import : entities;
 
 namespace tire {
-
-export enum class CollideParseError {
-    //
-    Success = 0,
-    DataTooSmall,
-    BadVersion,
-    TruncatedData,
-    BadLumpSize,
-    BadReference,
-};
 
 // ============================================================================
 // ============== HullSct =====================================================
@@ -60,7 +49,7 @@ public:
         const auto parsed = parse();
 
         if ( !parsed.has_value() ) {
-            throw std::runtime_error( getErrorMessage( parsed.error(), _bspHeader._version ) );
+            throw std::runtime_error( bspParseErrorMessage( parsed.error(), _bspHeader._version ) );
         }
     }
 
@@ -98,48 +87,21 @@ public:
     }
 
 private:
-    template <typename T>
-    auto readLump( const DEntry& entry ) -> std::expected<std::vector<T>, CollideParseError> {
-        if ( ( entry._offset < 0 ) || ( entry._size < 0 ) ) {
-            return std::unexpected( CollideParseError::TruncatedData );
-        }
-
-        const auto offset = static_cast<size_t>( entry._offset );
-        const auto size = static_cast<size_t>( entry._size );
-
-        if ( ( offset > _bspData.size() ) || ( size > _bspData.size() - offset ) ) {
-            return std::unexpected( CollideParseError::TruncatedData );
-        }
-
-        if ( ( size % sizeof( T ) ) != 0 ) {
-            return std::unexpected( CollideParseError::BadLumpSize );
-        }
-
-        auto elements = std::vector<T>{};
-        elements.resize( size / sizeof( T ) );
-
-        if ( size > 0 ) {
-            std::memcpy( elements.data(), _bspData.data() + offset, size );
-        }
-
-        return elements;
-    }
-
     // Parses header, entity text, planes, clipnodes and models lumps with
     // bounds and reference checks, one bad index fails the whole parse.
-    auto parse() -> std::expected<void, CollideParseError> {
+    auto parse() -> std::expected<void, BspParseError> {
         if ( _bspData.size() < sizeof( DHeader ) ) {
-            return std::unexpected( CollideParseError::DataTooSmall );
+            return std::unexpected( BspParseError::DataTooSmall );
         }
 
         // Little-endian host assumption.
         std::memcpy( &_bspHeader, _bspData.data(), sizeof( _bspHeader ) );
 
         if ( _bspHeader._version != d_bspVersion ) {
-            return std::unexpected( CollideParseError::BadVersion );
+            return std::unexpected( BspParseError::BadVersion );
         }
 
-        const auto entitiesLump = readLump<std::byte>( _bspHeader._entities );
+        const auto entitiesLump = readLump<std::byte>( _bspData, _bspHeader._entities );
 
         if ( !entitiesLump.has_value() ) {
             return std::unexpected( entitiesLump.error() );
@@ -154,7 +116,7 @@ private:
 
         _entityText = std::move( entityText );
 
-        const auto planes = readLump<DPlane>( _bspHeader._planes );
+        const auto planes = readLump<DPlane>( _bspData, _bspHeader._planes );
 
         if ( !planes.has_value() ) {
             return std::unexpected( planes.error() );
@@ -162,7 +124,7 @@ private:
 
         _planes = std::move( planes.value() );
 
-        const auto clipNodes = readLump<DsClipNode>( _bspHeader._clipnodes );
+        const auto clipNodes = readLump<DsClipNode>( _bspData, _bspHeader._clipnodes );
 
         if ( !clipNodes.has_value() ) {
             return std::unexpected( clipNodes.error() );
@@ -170,7 +132,7 @@ private:
 
         _clipNodes = std::move( clipNodes.value() );
 
-        const auto models = readLump<DModel>( _bspHeader._models );
+        const auto models = readLump<DModel>( _bspData, _bspHeader._models );
 
         if ( !models.has_value() ) {
             return std::unexpected( models.error() );
@@ -179,7 +141,7 @@ private:
         _models = std::move( models.value() );
 
         if ( _models.empty() ) {
-            return std::unexpected( CollideParseError::BadReference );
+            return std::unexpected( BspParseError::BadReference );
         }
 
         // Every clipnode plane reference must land inside the planes lump,
@@ -187,7 +149,7 @@ private:
         for ( const auto& clipNode : _clipNodes ) {
             if ( ( clipNode._planeNum < 0 ) ||
                  ( static_cast<size_t>( clipNode._planeNum ) >= _planes.size() ) ) {
-                return std::unexpected( CollideParseError::BadReference );
+                return std::unexpected( BspParseError::BadReference );
             }
         }
 
@@ -195,33 +157,10 @@ private:
         const auto worldRoot = _models.front()._headnode[1];
 
         if ( ( worldRoot >= 0 ) && ( static_cast<size_t>( worldRoot ) >= _clipNodes.size() ) ) {
-            return std::unexpected( CollideParseError::BadReference );
+            return std::unexpected( BspParseError::BadReference );
         }
 
         return {};
-    }
-
-    static auto getErrorMessage( CollideParseError error, int32_t version ) -> std::string {
-        switch ( error ) {
-            case CollideParseError::DataTooSmall: {
-                return std::format( "collide: data too small: header requires {} bytes", sizeof( DHeader ) );
-            }
-            case CollideParseError::BadVersion: {
-                return std::format( "collide: unsupported version: {}, expected {}", version, d_bspVersion );
-            }
-            case CollideParseError::TruncatedData: {
-                return "collide: truncated data, lump exceeds file bounds.";
-            }
-            case CollideParseError::BadLumpSize: {
-                return "collide: lump size is not a multiple of the element size.";
-            }
-            case CollideParseError::BadReference: {
-                return "collide: index reference out of range.";
-            }
-            default: {
-                return "collide: unknown parsing error.";
-            }
-        }
     }
 
 private:

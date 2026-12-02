@@ -1,9 +1,16 @@
 module;
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <expected>
+#include <format>
+#include <span>
+#include <string>
+#include <vector>
 
-export module bspfile;
+export module level : bspfile;
 
 namespace tire {
 
@@ -319,5 +326,71 @@ export struct Dl2Leaf {
 
     std::array<uint8_t, d_numAmbients> _ambientLevel{};
 };
+
+// Parse failure reasons shared by the Bsp and CollideWorld loaders.
+export enum class BspParseError {
+    //
+    Success = 0,
+    DataTooSmall,
+    BadVersion,
+    TruncatedData,
+    BadLumpSize,
+    BadReference,
+};
+
+// Reads one lump of T elements out of the raw BSP data blob: bounds are
+// checked against the data size, the lump size must be a multiple of the
+// element size and the bytes are copied into a fresh vector.
+export template <typename T>
+auto readLump( std::span<const std::byte> data, const DEntry& entry ) -> std::expected<std::vector<T>, BspParseError> {
+    if ( ( entry._offset < 0 ) || ( entry._size < 0 ) ) {
+        return std::unexpected( BspParseError::TruncatedData );
+    }
+
+    const auto offset = static_cast<size_t>( entry._offset );
+    const auto size = static_cast<size_t>( entry._size );
+
+    if ( ( offset > data.size() ) || ( size > data.size() - offset ) ) {
+        return std::unexpected( BspParseError::TruncatedData );
+    }
+
+    if ( ( size % sizeof( T ) ) != 0 ) {
+        return std::unexpected( BspParseError::BadLumpSize );
+    }
+
+    auto elements = std::vector<T>{};
+    elements.resize( size / sizeof( T ) );
+
+    if ( size > 0 ) {
+        std::memcpy( elements.data(), data.data() + offset, size );
+    }
+
+    return elements;
+}
+
+// Human readable parse failure description: canonical "bsp:" wording with
+// the parsed header version for the version mismatch case.
+export auto bspParseErrorMessage( BspParseError error, int32_t version ) -> std::string {
+    switch ( error ) {
+        case BspParseError::DataTooSmall: {
+            return std::format( "bsp: data too small: header requires {} bytes", sizeof( DHeader ) );
+        }
+        case BspParseError::BadVersion: {
+            return std::format( "bsp: unsupported version: {}, expected {}", version, d_bspVersion );
+        }
+        case BspParseError::TruncatedData: {
+            return "bsp: truncated data, lump or texture data exceeds file bounds";
+        }
+        case BspParseError::BadLumpSize: {
+            return "bsp: lump size is not a multiple of the element size";
+        }
+        case BspParseError::BadReference: {
+            return "bsp: index reference out of range";
+        }
+        default: {
+            return "bsp: unknown parsing error";
+        }
+    }
+}
 
 }  // namespace tire

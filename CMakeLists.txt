@@ -145,8 +145,6 @@ kuake_module(mdl          BASE_DIR modules
                           vkresources
 )
 
-kuake_module(bspfile BASE_DIR modules)
-
 kuake_module(level BASE_DIR modules
                           DEPS log
                           pak
@@ -157,12 +155,6 @@ kuake_module(level BASE_DIR modules
                           image
                           vkresources
                           pipeline
-                          bspfile
-)
-
-kuake_module(collide BASE_DIR modules
-                         DEPS bspfile
-                         log
 )
 
 kuake_module(transport BASE_DIR modules
@@ -222,7 +214,7 @@ kuake_module(server         BASE_DIR kuake/ks
                             io
                             transport
                             protocol
-                            collide
+                            level
                             pak
 )
 

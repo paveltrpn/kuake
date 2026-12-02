@@ -20,7 +20,7 @@ import common;
 import log;
 import time;
 import protocol;
-import collide;
+import level;
 import pak;
 
 import : phys;

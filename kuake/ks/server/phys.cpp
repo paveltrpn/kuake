@@ -9,7 +9,7 @@ module;
 export module server : phys;
 
 import protocol;
-import collide;
+import level;
 import log;
 
 namespace tire {
