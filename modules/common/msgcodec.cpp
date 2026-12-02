@@ -43,10 +43,12 @@ export auto readUint32( std::span<const std::byte> in, size_t offset ) -> std::e
     if ( ( offset + 4 ) > in.size() ) {
         return std::unexpected( ParseError::InsufficientData );
     }
+
     const auto value = static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset] ) ) |
                        ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 1] ) ) << 8U ) |
                        ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 2] ) ) << 16U ) |
                        ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 3] ) ) << 24U );
+
     return value;
 }
 
@@ -55,6 +57,7 @@ export auto readFloat( std::span<const std::byte> in, size_t offset ) -> std::ex
     if ( !raw ) {
         return std::unexpected( raw.error() );
     }
+
     return std::bit_cast<float>( *raw );
 }
 
@@ -62,6 +65,7 @@ export auto readUint8( std::span<const std::byte> in, size_t offset ) -> std::ex
     if ( ( offset + 1 ) > in.size() ) {
         return std::unexpected( ParseError::InsufficientData );
     }
+
     return std::to_integer<uint8_t>( in[offset] );
 }
 

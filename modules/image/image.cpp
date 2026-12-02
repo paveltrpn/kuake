@@ -80,7 +80,14 @@ struct STGAHeader {
 export struct Image : public RGBAImage {
     Image() = default;
 
+    // Init width*height*4 bitfield and fill it with color.
     Image( int32_t width, int32_t height, const Colori& dc );
+
+    // Grab a "pixels" init init a RGBA image by it.
+    // pixels.size() == width*height*4.
+    Image( int32_t width, int32_t height, std::vector<uint8_t> pixels );
+
+    // Load image from file and expand it ot RGBA.
     explicit Image( const std::string& fname );
 
     Image( const Image& other ) = default;
