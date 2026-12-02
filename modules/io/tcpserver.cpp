@@ -44,6 +44,26 @@ auto startAccept( TcpAcceptAwaitable* operation ) -> void;
 auto closeServer( const std::shared_ptr<TcpListenerState>& state ) -> void;
 
 // ======================================================================================
+// ==================== TcpListener =====================================================
+// ======================================================================================
+
+export struct TcpListener final {
+    friend struct Scheduler;
+
+    explicit TcpListener( std::shared_ptr<TcpListenerState> state )
+        : _state{ std::move( state ) } {}
+
+    [[nodiscard]]
+    auto nativeHandle() const -> uv_tcp_t* {
+        //
+        return &_state->_handle;
+    }
+
+private:
+    std::shared_ptr<TcpListenerState> _state{};
+};
+
+// ======================================================================================
 // ==================== TcpListenAwaitable ==============================================
 // ======================================================================================
 
@@ -88,14 +108,6 @@ export struct TcpAcceptAwaitable final : AwaitableState<TcpAcceptResult> {
 
     std::shared_ptr<TcpListenerState> _server{};
 };
-
-TcpListener::TcpListener( std::shared_ptr<TcpListenerState> state )
-    : _state{ std::move( state ) } {
-}
-
-auto TcpListener::nativeHandle() const -> uv_tcp_t* {
-    return &_state->_handle;
-}
 
 TcpListenAwaitable::TcpListenAwaitable( Scheduler* scheduler, std::string host, uint16_t port )
     : _scheduler{ scheduler }

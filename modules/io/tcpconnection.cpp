@@ -19,8 +19,6 @@ import : scheduler;
 
 namespace tire {
 
-export struct TcpListenerState;
-
 export struct TcpReadAwaitable;
 export struct TcpWriteAwaitable;
 
@@ -67,21 +65,6 @@ export struct TcpConnection final {
 
 private:
     std::shared_ptr<TcpConnectionState> _state{};
-};
-
-// ======================================================================================
-// ==================== TcpListener =====================================================
-// ======================================================================================
-
-export struct TcpListener final {
-    friend struct Scheduler;
-
-    explicit TcpListener( std::shared_ptr<TcpListenerState> state );
-
-    [[nodiscard]] auto nativeHandle() const -> uv_tcp_t*;
-
-private:
-    std::shared_ptr<TcpListenerState> _state{};
 };
 
 // ======================================================================================
