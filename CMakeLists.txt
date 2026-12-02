@@ -151,6 +151,10 @@ kuake_module(level BASE_DIR modules
                           mdl
                           graph
                           engcontrol
+                          context
+                          image
+                          vkresources
+                          pipeline
 )
 
 kuake_module(transport BASE_DIR modules

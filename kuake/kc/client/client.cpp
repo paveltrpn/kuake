@@ -170,6 +170,10 @@ private:
     // Scene.
     std::shared_ptr<tire::Scene> _scene{};
 
+    // Level locale of the bsp test scene, drawn by the client-driven BSP
+    // draw pass in updateScreen; empty while no bsp scene is attached.
+    std::shared_ptr<tire::Locale> _levelLocale{};
+
     // Console.
     std::shared_ptr<tire::Console> _console{};
 

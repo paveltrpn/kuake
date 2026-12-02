@@ -14,6 +14,7 @@ import program;
 import time;
 import graph;
 import console;
+import level;
 import protocol;
 
 import : client;
@@ -116,6 +117,17 @@ auto KuakeClient::updateScreen() -> void {
         renderScope.begin();
 
         _scene->walk( renderScope.buffer(), tire::Time::instance().frameTime() );
+
+        // Client-driven BSP draw pass: the scene walk handles mdl drawables
+        // and safely skips the BSP leaves, so the level locale is traversed
+        // here with the BSP visitor after it.
+        if ( _levelLocale ) {
+            auto bspVisitor = tire::BspDrawVisitor{ renderScope.buffer(), _scene->camera()->projectionMatrix(),
+                                                    _scene->camera()->viewMatrix() };
+
+            _levelLocale->accept( bspVisitor );
+        }
+
         _console->drawCmd( renderScope.buffer(), currentFrame );
 
         renderScope.end();

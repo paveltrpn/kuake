@@ -122,6 +122,11 @@ public:
         return _faceGeometry;
     }
 
+    [[nodiscard]] auto lightData() const -> std::vector<std::byte> {
+        //
+        return _lightData;
+    }
+
 private:
     template <typename T>
     auto readLump( const DEntry& entry ) -> std::expected<std::vector<T>, BspParseError> {
@@ -425,6 +430,14 @@ private:
 
         _surfEdges = std::move( surfEdges.value() );
 
+        const auto lightData = readLump<std::byte>( _bspHeader._lightmaps );
+
+        if ( !lightData.has_value() ) {
+            return std::unexpected( lightData.error() );
+        }
+
+        _lightData = std::move( lightData.value() );
+
         const auto textures = readTextures();
 
         if ( !textures.has_value() ) {
@@ -478,6 +491,7 @@ private:
     std::vector<int32_t> _surfEdges{};
     std::vector<BspTexture> _textures{};
     std::vector<BspFace> _faceGeometry{};
+    std::vector<std::byte> _lightData{};
 };
 
 }  // namespace tire

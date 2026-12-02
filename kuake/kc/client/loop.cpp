@@ -28,11 +28,14 @@ auto KuakeClient::loop() -> void {
     // session API.
     _session.startClient( std::string{ d_serverHost }, d_serverPort );
 
-    // Paks are loaded in the constructor, the mdl test scene is built
-    // from them before the render loop starts.
-    auto scene = mdlScene( _paks );
+    // Paks are loaded in the constructor, the bsp test scene is built
+    // from them before the render loop starts. The level locale is kept
+    // around for the client-driven BSP draw pass in updateScreen.
+    const auto bsp = bspScene( _paks );
 
-    attachScene( std::move( scene ) );
+    attachScene( bsp._scene );
+
+    _levelLocale = bsp._levelLocale;
 
     preLoop();
 

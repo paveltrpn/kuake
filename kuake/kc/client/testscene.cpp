@@ -3,6 +3,7 @@ module;
 #include <print>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 #include <cstddef>
@@ -18,8 +19,20 @@ import algebra;
 import graph;
 import pak;
 import mdl;
+import level;
 
 namespace tire {
+
+// ============================================================================
+// ============================== BspScene ====================================
+// ============================================================================
+
+// Result of the bsp test scene build: the render scene plus the level locale
+// holding the BSP map, driven by the client-side BSP draw pass.
+export struct BspScene {
+    std::shared_ptr<Scene> _scene{};
+    std::shared_ptr<Locale> _levelLocale{};
+};
 
 // Builds the mdl test scene: the fixed test entries loaded from the paks
 // laid out in one row along +X with gaps, each normalized to ~unit scale,
@@ -123,6 +136,79 @@ auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared
     scene->attachLocale( locale );
 
     return scene;
+}
+
+// Builds the bsp test scene: maps/start.bsp loaded from the paks, rendered
+// with the PipelineBsp base texture + lightmap atlas shader. The whole map is
+// one BspDrawable leaf under a single transform scaling quake units to scene
+// units. No omni lights are attached, lightmaps light the map. Returns the
+// scene and the level locale so the client can drive the BSP draw pass.
+auto bspScene( const std::shared_ptr<tire::PakCollection>& paks ) -> BspScene {
+    auto scene = std::make_shared<tire::Scene>();
+
+    // Quake palette from the loaded paks.
+    const auto palette = paks->palette();
+
+    auto data = paks->get( "maps/start.bsp" );
+
+    if ( !data.has_value() ) {
+        throw std::runtime_error( std::format( "bsp: entry {} not found in loaded paks", "maps/start.bsp" ) );
+    }
+
+    auto bsp = std::make_shared<tire::Bsp>( std::move( *data ) );
+
+    auto program = tire::Program{ tire::TextProgramSource( "bsp" ) };
+
+    auto pipeline = std::make_unique<tire::PipelineBsp>();
+    pipeline->buildPipeline( program );
+
+    const auto setLayout = pipeline->pipelineSescSetsLayout()[0];
+
+    auto sg = std::make_shared<tire::StateGroup>( std::move( pipeline ) );
+
+    // Single base texture MVP: pick the first miptex with pixel data.
+    const auto textures = bsp->textures();
+
+    auto miptexIndex = size_t{};
+
+    while ( ( miptexIndex < textures.size() ) && textures[miptexIndex]._pixels.empty() ) {
+        ++miptexIndex;
+    }
+
+    if ( miptexIndex >= textures.size() ) {
+        throw std::runtime_error( "bsp: no textured miptex found in maps/start.bsp" );
+    }
+
+    // Texture names on disk are not guaranteed to be NUL terminated, bound
+    // the name to the first NUL or the full 16 bytes for the log line.
+    size_t nameLength{ 0 };
+    while ( ( nameLength < textures[miptexIndex]._name.size() ) &&
+            ( textures[miptexIndex]._name[nameLength] != '\0' ) ) {
+        ++nameLength;
+    }
+
+    const auto textureName = std::string_view{ textures[miptexIndex]._name.data(), nameLength };
+
+    tire::log::info( "bsp: base texture index {} \"{}\"", miptexIndex, textureName );
+
+    // Quake units to scene units scale, mirrors updatescreen.cpp.
+    constexpr auto d_worldScale = float{ 1.0f / 64.0f };
+
+    auto drawable = std::make_shared<tire::BspDrawable>( bsp, miptexIndex, palette, setLayout );
+
+    auto tg = std::make_shared<tire::TransformGroup>();
+    tg->attach( drawable );
+    tg->setMatrix( tire::algebra::translate( 0.0f, 0.0f, 0.0f ) *
+                   tire::algebra::scale( d_worldScale, d_worldScale, d_worldScale ) );
+
+    sg->attach( tg );
+
+    auto locale = std::make_shared<tire::Locale>();
+    locale->attachStateGroup( sg );
+
+    scene->attachLocale( locale );
+
+    return BspScene{ scene, locale };
 }
 
 }  // namespace tire
