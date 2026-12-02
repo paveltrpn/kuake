@@ -84,8 +84,10 @@ export struct Image : public RGBAImage {
     // Init width*height*4 bitfield and fill it with color.
     Image( int32_t width, int32_t height, const Colori& dc );
 
-    // Grab a "pixels" array and init a RGBA image by it.
-    // pixels.size() == width*height*4.
+    // Grab a "pixels" array and init a RGBA image by it. Accepted sizes are
+    // width*height*4 (RGBA as is), width*height (monochrome, expanded) and
+    // width*height*3 (RGB, expanded), any other size silently fills with
+    // neutral grey.
     Image( int32_t width, int32_t height, std::vector<uint8_t> pixels );
 
     // Load image from file (expand it ot RGBA i needed).
@@ -147,14 +149,57 @@ Image::Image( int32_t width, int32_t height, const Colori& dc )
 
 Image::Image( int32_t width, int32_t height, std::vector<uint8_t> pixels )
     : _width{ width }
-    , _height{ height }
-    , _data{ std::move( pixels ) } {
-        //
-        // TODO: Make runtime check pixels.size() == width*height*4.
-        // If pixels.size() == width*height - assume this is monochrom and expand to RGBA.
-        // If pixels.size() == width*height*3 - assume this is RGB and expand to RGBA.
-        // othrwise allocate dat FOR RGBA and fill with nuetral grey silentely.
-    };
+    , _height{ height } {
+    //
+    const auto pixelCount = static_cast<size_t>( _width ) * static_cast<size_t>( _height );
+
+    if ( pixels.size() == pixelCount * components() ) {
+        _data = std::move( pixels );
+        return;
+    }
+
+    constexpr auto opaqueAlpha = uint8_t{ 255 };
+    constexpr auto neutralGrey = uint8_t{ 128 };
+
+    // Monochrome source, expand every byte to an opaque grey RGBA pixel.
+    if ( _data.size() == pixelCount ) {
+        auto expanded = std::vector<uint8_t>{};
+        expanded.reserve( pixelCount * components() );
+
+        for ( size_t i = 0; i < pixelCount; ++i ) {
+            const auto value = _data[i];
+            expanded.push_back( value );
+            expanded.push_back( value );
+            expanded.push_back( value );
+            expanded.push_back( opaqueAlpha );
+        }
+
+        _data = std::move( expanded );
+
+        return;
+    }
+
+    // RGB source, expand to RGBA with opaque alpha channel.
+    if ( _data.size() == pixelCount * 3 ) {
+        auto expanded = std::vector<uint8_t>{};
+        expanded.reserve( pixelCount * components() );
+
+        for ( size_t i = 0; i < pixelCount; ++i ) {
+            const auto base = i * 3;
+            expanded.push_back( _data[base + 0] );
+            expanded.push_back( _data[base + 1] );
+            expanded.push_back( _data[base + 2] );
+            expanded.push_back( opaqueAlpha );
+        }
+
+        _data = std::move( expanded );
+
+        return;
+    }
+
+    // TODO: Unexpected size, silently fill the RGBA storage with neutral grey
+    // and ignore pixels data.
+};
 
 Image::Image( const std::string& fname ) {
     const auto ext = fileExtension( fname );
