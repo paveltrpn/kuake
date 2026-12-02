@@ -54,9 +54,16 @@ auto startWrite( TcpWriteAwaitable* operation ) -> void;
 export struct TcpConnection final {
     friend struct Scheduler;
 
-    explicit TcpConnection( std::shared_ptr<TcpConnectionState> state );
+    explicit TcpConnection( std::shared_ptr<TcpConnectionState> state )
+        : _state{ std::move( state ) } {
+        //
+    }
 
-    [[nodiscard]] auto nativeHandle() const -> uv_tcp_t*;
+    [[nodiscard]]
+    auto nativeHandle() const -> uv_tcp_t* {
+        //
+        return &_state->_handle;
+    }
 
 private:
     std::shared_ptr<TcpConnectionState> _state{};
@@ -82,7 +89,10 @@ private:
 // ======================================================================================
 
 export struct TcpReadAwaitable final : AwaitableState<TcpReadResult> {
-    explicit TcpReadAwaitable( std::shared_ptr<TcpConnectionState> state );
+    explicit TcpReadAwaitable( std::shared_ptr<TcpConnectionState> state )
+        : _state{ std::move( state ) } {
+        //
+    }
 
     TcpReadAwaitable( const TcpReadAwaitable& other ) = delete;
     TcpReadAwaitable( TcpReadAwaitable&& other ) = delete;
@@ -90,9 +100,24 @@ export struct TcpReadAwaitable final : AwaitableState<TcpReadResult> {
     auto operator=( const TcpReadAwaitable& other ) -> TcpReadAwaitable& = delete;
     auto operator=( TcpReadAwaitable&& other ) -> TcpReadAwaitable& = delete;
 
-    auto await_ready() noexcept -> bool;
-    auto await_suspend( std::coroutine_handle<> coroutine ) -> void;
-    auto await_resume() noexcept -> TcpReadResult;
+    auto await_ready() noexcept -> bool {
+        //
+        return false;
+    }
+
+    auto await_suspend( std::coroutine_handle<> coroutine ) -> void {
+        _coroutine = coroutine;
+
+        _state->_scheduler->schedule( [this]( uv_loop_t* ) -> void {
+            //
+            startRead( this );
+        } );
+    }
+
+    auto await_resume() noexcept -> TcpReadResult {
+        //
+        return std::move( _result );
+    }
 
     std::shared_ptr<TcpConnectionState> _state{};
     void* _allocation{ nullptr };
@@ -103,7 +128,11 @@ export struct TcpReadAwaitable final : AwaitableState<TcpReadResult> {
 // ======================================================================================
 
 export struct TcpWriteAwaitable final : AwaitableState<TcpWriteResult> {
-    TcpWriteAwaitable( std::shared_ptr<TcpConnectionState> state, std::vector<std::byte> bytes );
+    TcpWriteAwaitable( std::shared_ptr<TcpConnectionState> state, std::vector<std::byte> bytes )
+        : _state{ std::move( state ) }
+        , _bytes{ std::move( bytes ) } {
+        //
+    }
 
     TcpWriteAwaitable( const TcpWriteAwaitable& other ) = delete;
     TcpWriteAwaitable( TcpWriteAwaitable&& other ) = delete;
@@ -111,27 +140,31 @@ export struct TcpWriteAwaitable final : AwaitableState<TcpWriteResult> {
     auto operator=( const TcpWriteAwaitable& other ) -> TcpWriteAwaitable& = delete;
     auto operator=( TcpWriteAwaitable&& other ) -> TcpWriteAwaitable& = delete;
 
-    auto await_ready() noexcept -> bool;
-    auto await_suspend( std::coroutine_handle<> coroutine ) -> void;
-    auto await_resume() noexcept -> TcpWriteResult;
+    auto await_ready() noexcept -> bool {
+        //
+        return false;
+    }
+
+    auto await_suspend( std::coroutine_handle<> coroutine ) -> void {
+        _coroutine = coroutine;
+
+        _state->_scheduler->schedule( [this]( uv_loop_t* ) -> void {
+            //
+            startWrite( this );
+        } );
+    }
+
+    auto await_resume() noexcept -> TcpWriteResult {
+        //
+        return _result;
+    }
 
     std::shared_ptr<TcpConnectionState> _state{};
     std::vector<std::byte> _bytes{};
     uv_write_t _request{};
 };
 
-TcpConnection::TcpConnection( std::shared_ptr<TcpConnectionState> state )
-    : _state{ std::move( state ) } {
-}
-
-TcpReadAwaitable::TcpReadAwaitable( std::shared_ptr<TcpConnectionState> state )
-    : _state{ std::move( state ) } {
-}
-
-TcpWriteAwaitable::TcpWriteAwaitable( std::shared_ptr<TcpConnectionState> state, std::vector<std::byte> bytes )
-    : _state{ std::move( state ) }
-    , _bytes{ std::move( bytes ) } {
-}
+// Sheduler methods definitions.
 
 auto Scheduler::initTcp( int& status ) -> std::shared_ptr<TcpConnection> {
     auto state = std::make_shared<TcpConnectionState>();
@@ -147,40 +180,6 @@ auto Scheduler::initTcp( int& status ) -> std::shared_ptr<TcpConnection> {
     state->_handle.data = state->_lifetime;
 
     return std::make_shared<TcpConnection>( std::move( state ) );
-}
-
-auto TcpReadAwaitable::await_ready() noexcept -> bool {
-    return false;
-}
-
-auto TcpReadAwaitable::await_suspend( std::coroutine_handle<> coroutine ) -> void {
-    _coroutine = coroutine;
-
-    _state->_scheduler->schedule( [this]( uv_loop_t* ) -> void {
-        //
-        startRead( this );
-    } );
-}
-
-auto TcpReadAwaitable::await_resume() noexcept -> TcpReadResult {
-    return std::move( _result );
-}
-
-auto TcpWriteAwaitable::await_ready() noexcept -> bool {
-    return false;
-}
-
-auto TcpWriteAwaitable::await_suspend( std::coroutine_handle<> coroutine ) -> void {
-    _coroutine = coroutine;
-
-    _state->_scheduler->schedule( [this]( uv_loop_t* ) -> void {
-        //
-        startWrite( this );
-    } );
-}
-
-auto TcpWriteAwaitable::await_resume() noexcept -> TcpWriteResult {
-    return _result;
 }
 
 auto Scheduler::read( const std::shared_ptr<TcpConnection>& connection ) -> TcpReadAwaitable {
@@ -201,11 +200,7 @@ auto Scheduler::close( const std::shared_ptr<TcpConnection>& connection ) -> voi
     } );
 }
 
-auto TcpConnection::nativeHandle() const -> uv_tcp_t* {
-    return &_state->_handle;
-}
-
-// Free functions.
+// Callbacks.
 
 auto completeRead( TcpReadAwaitable* operation, int status ) -> void {
     if ( operation == nullptr ) {
