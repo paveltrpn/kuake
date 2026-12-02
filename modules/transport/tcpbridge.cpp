@@ -57,10 +57,12 @@ export struct TcpBridge final {
     auto operator=( const TcpBridge& ) -> TcpBridge& = delete;
     auto operator=( TcpBridge&& ) -> TcpBridge& = delete;
 
-    // Listen on the endpoint and accept one incoming TCP connection.
+    // Bind the endpoint, start listening, and accept the first incoming TCP
+    // connection. Call once at session startup.
     auto listen( std::string host, uint16_t port ) -> Task<int>;
 
-    // Accept the next incoming TCP connection on the stored listener.
+    // Accept the next incoming TCP connection on the listener created by listen,
+    // replacing the previous client; requires a prior listen call.
     auto accept() -> Task<int>;
 
     // Connect to a TCP endpoint, retrying with the fixed {16 attempts, 100 ms} options.

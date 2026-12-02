@@ -104,9 +104,6 @@ public:
         shutdown();
     }
 
-    // Unref the loop, drain the loop thread and free it, idempotent.
-    auto shutdown() -> void;
-
     // Fire once by timeout.
     auto timeout( uint64_t timeout ) -> TimeoutAwaitable;
 
@@ -115,9 +112,6 @@ public:
 
     //
     auto watchFile( const std::string& path ) -> FileWatchAwaitable;
-
-    // Create a connection handle.
-    auto initTcp( int& status ) -> std::shared_ptr<TcpConnection>;
 
     // Connect to a TCP endpoint.
     auto connect( std::string host, uint16_t port ) -> TcpConnectAwaitable;
@@ -143,11 +137,18 @@ public:
     // Submit callback to event loop.
     auto schedule( std::function<void( uv_loop_t* )> task ) -> void;
 
+    // Unref the loop, drain the loop thread and free it, idempotent.
+    auto shutdown() -> void;
+
     [[nodiscard]]
     auto loop() const -> uv_loop_t* {
         //
         return _loop;
     }
+
+    // Create a connection handle.
+    // TODO: Make it free function or TcpConnection part.
+    auto initTcp( int& status ) -> std::shared_ptr<TcpConnection>;
 
 private:
     auto dequeue() -> std::optional<std::function<void( uv_loop_t* )>>;
