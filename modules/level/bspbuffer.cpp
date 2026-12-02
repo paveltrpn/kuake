@@ -246,9 +246,11 @@ export struct BspBuffer final {
 
             auto widthDivisor{ 1.0f };
             auto heightDivisor{ 1.0f };
+
             if ( texture._width != 0 ) {
                 widthDivisor = static_cast<float>( texture._width );
             }
+
             if ( texture._height != 0 ) {
                 heightDivisor = static_cast<float>( texture._height );
             }

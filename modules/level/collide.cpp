@@ -64,14 +64,13 @@ public:
     // Player collision hull: hull 1 of the world model, pre-expanded by the
     // standing player box (clip_mins / clip_maxs parity).
     [[nodiscard]] auto worldHull() const -> HullSct {
-        auto hull = HullSct{};
-        hull._firstClipNode = _models.front()._headnode[1];
-        hull._clipNodes = std::span<const DsClipNode>{ _clipNodes.data(), _clipNodes.size() };
-        hull._planes = std::span<const DPlane>{ _planes.data(), _planes.size() };
-        hull._clipMins = { -16.0f, -16.0f, -24.0f };
-        hull._clipMaxs = { 16.0f, 16.0f, 32.0f };
-
-        return hull;
+        return HullSct{
+            ._firstClipNode = _models.front()._headnode[1],
+            ._clipNodes = std::span<const DsClipNode>{ _clipNodes.data(), _clipNodes.size() },
+            ._planes = std::span<const DPlane>{ _planes.data(), _planes.size() },
+            ._clipMins = { -16.0f, -16.0f, -24.0f },
+            ._clipMaxs = { 16.0f, 16.0f, 32.0f },
+        };
     }
 
     // Raw entity lump text, NUL padded, safe to parse as whitespace.
@@ -147,8 +146,7 @@ private:
         // Every clipnode plane reference must land inside the planes lump,
         // negative children are leaf contents and stay unchecked.
         for ( const auto& clipNode : _clipNodes ) {
-            if ( ( clipNode._planeNum < 0 ) ||
-                 ( static_cast<size_t>( clipNode._planeNum ) >= _planes.size() ) ) {
+            if ( ( clipNode._planeNum < 0 ) || ( static_cast<size_t>( clipNode._planeNum ) >= _planes.size() ) ) {
                 return std::unexpected( BspParseError::BadReference );
             }
         }
