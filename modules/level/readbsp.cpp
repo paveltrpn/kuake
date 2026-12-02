@@ -14,7 +14,7 @@ module;
 
 export module level : readbsp;
 
-import : bspfile;
+import bspfile;
 
 namespace tire {
 

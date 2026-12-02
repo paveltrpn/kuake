@@ -6,6 +6,7 @@ module;
 #include <algorithm>
 #include <expected>
 #include <optional>
+#include <string_view>
 #include <vector>
 #include <span>
 
@@ -30,12 +31,21 @@ export constexpr auto d_sideSpeed = float{ 350.0f };
 export constexpr auto d_speedKeyFactor = float{ 0.5f };
 export constexpr auto d_maxSpeed = float{ 320.0f };
 
+// Usercmd buttons byte bits (Quake button parity): bit0 attack, bit1 jump.
+export constexpr auto d_buttonAttack = uint8_t{ 1 };
+export constexpr auto d_buttonJump = uint8_t{ 2 };
+
+// Default map entry loaded from the paks by the server and the client
+// test scene.
+export constexpr auto d_defaultMap = std::string_view{ "maps/start.bsp" };
+
 export struct MoveIntentSct {
     bool _forward{ false };
     bool _back{ false };
     bool _moveLeft{ false };
     bool _moveRight{ false };
     bool _speedKey{ false };
+    bool _jump{ false };
     std::array<float, 3> _viewAngles{};
 };
 
@@ -65,6 +75,10 @@ export struct UserCmdSct {
     float _forwardMove{};
     float _sideMove{};
     float _upMove{};
+
+    // Held-level button bits (Quake button parity), bit1 = jump; the
+    // server owns the jump edge via its jump-released flag.
+    uint8_t _buttons{};
 
     // Monotonic per-session command index, echoed by the snapshot.
     uint32_t _sequence{};
@@ -107,6 +121,10 @@ export auto buildUserCmd( const MoveIntentSct& intent, uint32_t sequence ) -> Us
         cmd._sideMove *= d_speedKeyFactor;
     }
 
+    if ( intent._jump ) {
+        cmd._buttons |= d_buttonJump;
+    }
+
     // Courtesy clamp (server is authoritative and will clamp again).
     cmd._forwardMove = std::clamp( cmd._forwardMove, -d_maxSpeed, d_maxSpeed );
     cmd._sideMove = std::clamp( cmd._sideMove, -d_maxSpeed, d_maxSpeed );
@@ -115,10 +133,10 @@ export auto buildUserCmd( const MoveIntentSct& intent, uint32_t sequence ) -> Us
 }
 
 // Build MOVE: [MOVE][uint32 sequence][float clientTime][pitch][yaw][roll]
-//             [forwardMove][sideMove][upMove]  — 33 bytes total.
+//             [forwardMove][sideMove][upMove][buttons]  — 34 bytes total.
 export auto encodeUserCmd( const UserCmdSct& cmd, float clientTime ) -> std::vector<std::byte> {
     auto payload = std::vector<std::byte>{};
-    payload.reserve( 33 );
+    payload.reserve( 34 );
 
     msgcodec::writeByte( payload, static_cast<uint8_t>( sproto::GameMsgType::MOVE ) );
     msgcodec::writeUint32( payload, cmd._sequence );
@@ -129,12 +147,13 @@ export auto encodeUserCmd( const UserCmdSct& cmd, float clientTime ) -> std::vec
     msgcodec::writeFloat( payload, cmd._forwardMove );
     msgcodec::writeFloat( payload, cmd._sideMove );
     msgcodec::writeFloat( payload, cmd._upMove );
+    msgcodec::writeByte( payload, cmd._buttons );
 
     return payload;
 }
 
 export auto decodeUserCmd( std::span<const std::byte> payload ) -> std::expected<UserCmdSct, ParseError> {
-    if ( payload.size() < 33 ) {
+    if ( payload.size() < 34 ) {
         return std::unexpected( ParseError::InsufficientData );
     }
 
@@ -164,8 +183,9 @@ export auto decodeUserCmd( std::span<const std::byte> payload ) -> std::expected
     const auto forward = msgcodec::readFloat( payload, 21 );
     const auto side = msgcodec::readFloat( payload, 25 );
     const auto up = msgcodec::readFloat( payload, 29 );
+    const auto buttons = msgcodec::readUint8( payload, 33 );
 
-    if ( !pitch || !yaw || !roll || !forward || !side || !up ) {
+    if ( !pitch || !yaw || !roll || !forward || !side || !up || !buttons ) {
         return std::unexpected( ParseError::MalformedPayload );
     }
 
@@ -173,6 +193,7 @@ export auto decodeUserCmd( std::span<const std::byte> payload ) -> std::expected
     cmd._forwardMove = *forward;
     cmd._sideMove = *side;
     cmd._upMove = *up;
+    cmd._buttons = *buttons;
 
     return cmd;
 }
@@ -277,6 +298,11 @@ export struct ClientState final {
 
     // Guards the one-shot terminal session failure log.
     bool _failureLogged{ false };
+
+    // Guards the one-shot spawn angle latch: the first SNAPSHOT after the
+    // signon carries the map spawn angles, the local input latches them
+    // once (fixangle parity) so the spawn yaw sticks.
+    bool _anglesLatched{ false };
 
     // Per-session monotonic usercmd index: bumped only when a command
     // queues successfully, so a failed send retries with the same

@@ -41,7 +41,9 @@ export struct Process final {
     }
 
     // Spawn the executable with whitespace tokenized arguments as a child process on
-    // the scheduler libuv loop thread. Spawn errors are logged, never thrown.
+    // the scheduler libuv loop thread. Double-quoted tokens keep spaces inside one
+    // argument (COM_Parse parity), the quotes are stripped. Spawn errors are logged,
+    // never thrown.
     auto start( std::string executable, std::string args ) -> void {
         auto tokens = std::vector<std::string>{};
         tokens.push_back( std::move( executable ) );
@@ -56,6 +58,25 @@ export struct Process final {
             }
 
             view.remove_prefix( start );
+
+            // Quoted token: everything up to the closing quote is one
+            // argument, an unterminated quote takes the rest of the input.
+            if ( view.front() == '"' ) {
+                view.remove_prefix( 1 );
+
+                const auto end = view.find( '"' );
+
+                if ( end == std::string_view::npos ) {
+                    tokens.emplace_back( view );
+
+                    break;
+                }
+
+                tokens.emplace_back( view.substr( 0, end ) );
+                view.remove_prefix( end + 1 );
+
+                continue;
+            }
 
             const auto end = view.find_first_of( " \t\n\r\f\v" );
 

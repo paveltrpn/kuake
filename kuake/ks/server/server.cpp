@@ -3,6 +3,9 @@ module;
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <format>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -17,6 +20,8 @@ import common;
 import log;
 import time;
 import protocol;
+import collide;
+import pak;
 
 import : phys;
 
@@ -36,7 +41,26 @@ export struct KuakeServer final {
     auto operator=( const KuakeServer& other ) -> KuakeServer& = delete;
     auto operator=( KuakeServer&& other ) -> KuakeServer& = delete;
 
-    KuakeServer() = default;
+    KuakeServer() = delete;
+
+    // Builds the collision world from the default map found in the id
+    // directory paks and spawns the player at its info_player_start. Any
+    // map or spawn failure throws, the exception is terminal for ks.
+    explicit KuakeServer( const std::filesystem::path& idDir )
+        : _world{ buildWorld( idDir ) } {
+        const auto spot = findSpawnPoint( _world.entities() );
+
+        if ( !spot.has_value() ) {
+            throw std::runtime_error( std::format( "ks: no info_player_start found in {}", sproto::d_defaultMap ) );
+        }
+
+        // One spawn per server process: the session swap on re-accept keeps
+        // the same world and player state for now.
+        _playerState = playerSpawn( spot.value() );
+
+        log::info( "ks: spawned player at ({:.1f}, {:.1f}, {:.1f}), yaw {:.1f}", _playerState._origin[0],
+                   _playerState._origin[1], _playerState._origin[2], _playerState._viewAngles[1] );
+    }
 
     ~KuakeServer() = default;
 
@@ -46,8 +70,6 @@ export struct KuakeServer final {
     // failure, for example a listen failure.
     auto run() -> int {
         _session.startServer( std::string{ d_serverHost }, d_serverPort );
-
-        _playerState = playerSpawn();
 
         _lastTickTime = Time::sysDoubleTime();
 
@@ -101,6 +123,21 @@ export struct KuakeServer final {
     }
 
 private:
+    // Loads the default map from the id directory paks and builds the
+    // collision world, any failure is terminal (Quake Sys_Error parity).
+    static auto buildWorld( const std::filesystem::path& idDir ) -> CollideWorld {
+        const auto paks = PakCollection{ idDir };
+
+        const auto mapData = paks.get( sproto::d_defaultMap );
+
+        if ( !mapData.has_value() ) {
+            throw std::runtime_error(
+                std::format( "ks: map entry {} not found in paks at {}", sproto::d_defaultMap, idDir.string() ) );
+        }
+
+        return CollideWorld{ std::span<const std::byte>{ mapData->data(), mapData->size() } };
+    }
+
     // Dispatches one drained message. Message driven, not status polled: a
     // fresh signon request is handled regardless of the state, because a
     // status poll can miss a fast disconnect and re-accept swap between
@@ -243,7 +280,7 @@ private:
 
                 // One physics step per received MOVE with the measured
                 // tick dt, never the inter-MOVE interval.
-                playerApplyUserCmd( _playerState, *cmd, tickDt );
+                playerApplyUserCmd( _playerState, *cmd, tickDt, _world.worldHull() );
 
                 const auto snapshot = sproto::SnapshotSct{ ._origin = _playerState._origin,
                                                            ._velocity = _playerState._velocity,
@@ -280,6 +317,10 @@ private:
     float _lastKeepaliveTime{};
 
     size_t _keepaliveCount{ 0 };
+
+    // Collision world of the loaded map: planes, clipnodes, models and the
+    // entity text, owned here so the hull spans stay valid.
+    CollideWorld _world;
 
     // Authoritative player state for the single accepted client, advanced
     // by one physics step per received MOVE.

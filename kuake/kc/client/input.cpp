@@ -80,6 +80,15 @@ export struct Input {
         }
     }
 
+    // Latches the local view angles from a server snapshot (fixangle
+    // parity): the first post-spawn snapshot carries the map spawn yaw,
+    // latching it keeps the spawn angle before the first command overwrites
+    // the server angles.
+    auto setViewAngles( const std::array<float, 3>& angles ) -> void {
+        _pitch = angles[0];
+        _yaw = angles[1];
+    }
+
     auto collect() -> sproto::MoveIntentSct {
         const auto events = _events.tryPopBatch( d_inputEventCapacity );
 
@@ -111,6 +120,11 @@ export struct Input {
                         break;
                     }
 
+                    case KeyCode::SPACE: {
+                        _jump = event._down;
+                        break;
+                    }
+
                     default: {
                         break;
                     }
@@ -138,6 +152,7 @@ export struct Input {
                                                    ._moveLeft = _moveLeft,
                                                    ._moveRight = _moveRight,
                                                    ._speedKey = _speedKey,
+                                                   ._jump = _jump,
                                                    ._viewAngles = { _pitch, _yaw, 0.0f } };
         return intent;
     }
@@ -153,6 +168,7 @@ private:
     bool _moveLeft{ false };
     bool _moveRight{ false };
     bool _speedKey{ false };
+    bool _jump{ false };
     float _pitch{ 0.0f };
     float _yaw{ 0.0f };
 };

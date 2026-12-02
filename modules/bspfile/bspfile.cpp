@@ -3,7 +3,7 @@ module;
 #include <array>
 #include <cstdint>
 
-export module level : bspfile;
+export module bspfile;
 
 namespace tire {
 

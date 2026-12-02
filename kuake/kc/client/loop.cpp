@@ -193,6 +193,15 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
 
                 _clientState._lastSnapshot = *snapshot;
 
+                // Latch the local input angles from the first post-spawn
+                // snapshot (fixangle parity), the map spawn yaw sticks
+                // before the first command overwrites the server angles.
+                if ( !_clientState._anglesLatched ) {
+                    _clientState._anglesLatched = true;
+
+                    setViewAngles( snapshot->_viewAngles );
+                }
+
                 break;
             }
 

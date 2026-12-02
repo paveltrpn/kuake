@@ -116,8 +116,9 @@ auto main( int argc, char** argv ) -> int {
         try {
             serverProcess = std::make_shared<tire::Process>( tire::Scheduler::ptr() );
 
-            // TODO: Pass paks directory path, if we reach this point then pak file exists.
-            serverProcess->start( path.string(), "" );
+            // The paks directory is passed quoted, a path with spaces must
+            // survive the whitespace tokenizer on the server side.
+            serverProcess->start( path.string(), "--id_dir \"" + idPath.string() + "\"" );
         } catch ( const std::exception& e ) {
             std::println( "Server process start exception:\n{}!", e.what() );
             finalize();

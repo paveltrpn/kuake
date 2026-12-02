@@ -20,6 +20,7 @@ import graph;
 import pak;
 import mdl;
 import level;
+import protocol;
 
 namespace tire {
 
@@ -149,10 +150,10 @@ auto bspScene( const std::shared_ptr<tire::PakCollection>& paks ) -> BspScene {
     // Quake palette from the loaded paks.
     const auto palette = paks->palette();
 
-    auto data = paks->get( "maps/start.bsp" );
+    auto data = paks->get( sproto::d_defaultMap );
 
     if ( !data.has_value() ) {
-        throw std::runtime_error( std::format( "bsp: entry {} not found in loaded paks", "maps/start.bsp" ) );
+        throw std::runtime_error( std::format( "bsp: entry {} not found in loaded paks", sproto::d_defaultMap ) );
     }
 
     auto bsp = std::make_shared<tire::Bsp>( std::move( *data ) );
@@ -176,7 +177,7 @@ auto bspScene( const std::shared_ptr<tire::PakCollection>& paks ) -> BspScene {
     }
 
     if ( miptexIndex >= textures.size() ) {
-        throw std::runtime_error( "bsp: no textured miptex found in maps/start.bsp" );
+        throw std::runtime_error( std::format( "bsp: no textured miptex found in {}", sproto::d_defaultMap ) );
     }
 
     // Texture names on disk are not guaranteed to be NUL terminated, bound
