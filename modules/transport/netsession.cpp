@@ -169,6 +169,7 @@ private:
     std::atomic<bool> _writerDone{ false };
 
     TcpBridge _bridge{};
+
     std::string _host{};
     uint16_t _port{};
 };
