@@ -117,8 +117,6 @@ auto TcpBridge::listen( std::string host, uint16_t port ) -> Task<int> {
 
         if ( _closing ) {
             status = UV_ECANCELED;
-        } else {
-            _listener = listenAwaitable.listener();
         }
     }
 
@@ -132,17 +130,20 @@ auto TcpBridge::listen( std::string host, uint16_t port ) -> Task<int> {
         co_return listenResult._status;
     }
 
-    auto listener = std::shared_ptr<TcpListener>{};
+    auto listener = listenAwaitable.listener();
     {
         std::scoped_lock lock{ _sessionMutex };
 
-        if ( !_closing ) {
-            listener = _listener;
+        if ( _closing ) {
+            status = UV_ECANCELED;
+        } else {
+            _listener = listener;
         }
     }
 
-    if ( listener == nullptr ) {
-        co_return UV_ECANCELED;
+    if ( status != 0 ) {
+        _scheduler->close( listener );
+        co_return status;
     }
 
     const auto acceptResult = co_await _scheduler->accept( listener );

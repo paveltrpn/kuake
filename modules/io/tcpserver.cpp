@@ -51,6 +51,23 @@ export struct TcpListener final {
         return const_cast<uv_tcp_t*>( &_handle );
     }
 
+    // Create a listener with an eagerly initialized uv handle.
+    static auto create( Scheduler* scheduler ) -> std::expected<std::shared_ptr<TcpListener>, int> {
+        auto listener = std::make_shared<TcpListener>();
+        listener->_scheduler = scheduler;
+
+        const auto status = uv_tcp_init( scheduler->loop(), &listener->_handle );
+        if ( status != 0 ) {
+            return std::unexpected{ status };
+        }
+
+        listener->_initialized = true;
+        listener->_lifetime = new std::shared_ptr<TcpListener>{ listener };
+        listener->_handle.data = listener->_lifetime;
+
+        return listener;
+    }
+
     Scheduler* _scheduler{ nullptr };
     uv_tcp_t _handle{};
     std::shared_ptr<TcpListener>* _lifetime{ nullptr };
@@ -60,7 +77,7 @@ export struct TcpListener final {
     bool _closed{ false };
 };
 
-auto startListen( TcpListenAwaitable* operation, uv_loop_t* loop ) -> void;
+auto startListen( TcpListenAwaitable* operation ) -> void;
 auto startAccept( TcpAcceptAwaitable* operation ) -> void;
 auto closeServer( const std::shared_ptr<TcpListener>& listener ) -> void;
 
@@ -71,11 +88,9 @@ auto closeServer( const std::shared_ptr<TcpListener>& listener ) -> void;
 export struct TcpListenAwaitable final : AwaitableState<TcpListenResult> {
     TcpListenAwaitable( Scheduler* scheduler, std::string host, uint16_t port )
         : _scheduler{ scheduler }
-        , _listener{ std::make_shared<TcpListener>() }
         , _host{ std::move( host ) }
         , _port{ port } {
         //
-        _listener->_scheduler = scheduler;
     }
 
     TcpListenAwaitable( const TcpListenAwaitable& other ) = delete;
@@ -94,9 +109,9 @@ export struct TcpListenAwaitable final : AwaitableState<TcpListenResult> {
     auto await_suspend( std::coroutine_handle<> coroutine ) -> void {
         _coroutine = coroutine;
 
-        _scheduler->schedule( [this]( uv_loop_t* loop ) -> void {
+        _scheduler->schedule( [this]( uv_loop_t* ) -> void {
             //
-            startListen( this, loop );
+            startListen( this );
         } );
     }
 
@@ -183,7 +198,7 @@ auto completeListen( TcpListenAwaitable* operation, int status ) -> void {
         return;
     }
 
-    if ( operation->_listener->_listenOperation == operation ) {
+    if ( operation->_listener != nullptr && operation->_listener->_listenOperation == operation ) {
         operation->_listener->_listenOperation = nullptr;
     }
 
@@ -263,7 +278,7 @@ auto connectionCallback( uv_stream_t* stream, int status ) -> void {
         return;
     }
 
-    const auto created = TcpConnection::create( listener->_scheduler );
+    auto created = TcpConnection::create( listener->_scheduler );
     if ( !created ) {
         if ( operation != nullptr ) {
             completeAccept( operation, created.error() );
@@ -271,7 +286,7 @@ auto connectionCallback( uv_stream_t* stream, int status ) -> void {
         return;
     }
 
-    auto connection = created.value();
+    auto connection = std::move( created.value() );
 
     const auto acceptStatus = uv_accept( stream, reinterpret_cast<uv_stream_t*>( connection->nativeHandle() ) );
     if ( operation == nullptr || operation->_completed || acceptStatus != 0 ) {
@@ -291,31 +306,19 @@ auto connectionCallback( uv_stream_t* stream, int status ) -> void {
     completeAccept( operation, 0 );
 }
 
-auto startListen( TcpListenAwaitable* operation, uv_loop_t* loop ) -> void {
-    auto listener = operation->_listener;
-
-    if ( listener->_closed ) {
-        completeListen( operation, UV_ECANCELED );
+auto startListen( TcpListenAwaitable* operation ) -> void {
+    auto created = TcpListener::create( operation->_scheduler );
+    if ( !created ) {
+        completeListen( operation, created.error() );
         return;
     }
 
-    if ( listener->_initialized || listener->_listenOperation != nullptr ) {
-        completeListen( operation, UV_EALREADY );
-        return;
-    }
+    auto listener = std::move( created.value() );
 
+    operation->_listener = listener;
     listener->_listenOperation = operation;
-    auto status = uv_tcp_init( loop, &listener->_handle );
 
-    if ( status != 0 ) {
-        completeListen( operation, status );
-        return;
-    }
-
-    listener->_initialized = true;
-    listener->_lifetime = new std::shared_ptr<TcpListener>{ listener };
-    listener->_handle.data = listener->_lifetime;
-
+    auto status = 0;
     sockaddr_in address{};
     status = uv_ip4_addr( operation->_host.c_str(), static_cast<int>( operation->_port ), &address );
 
