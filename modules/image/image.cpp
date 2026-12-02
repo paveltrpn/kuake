@@ -13,7 +13,6 @@ module;
 #include <sstream>
 #include <stdexcept>
 #include <string>
-#include <utility>
 #include <vector>
 
 #define TGA_HEADER_SIZE 18
@@ -150,7 +149,6 @@ Image::Image( int32_t width, int32_t height, const Colori& dc )
 Image::Image( int32_t width, int32_t height, std::vector<uint8_t> pixels )
     : _width{ width }
     , _height{ height } {
-    //
     const auto pixelCount = static_cast<size_t>( _width ) * static_cast<size_t>( _height );
 
     if ( pixels.size() == pixelCount * components() ) {
@@ -162,12 +160,12 @@ Image::Image( int32_t width, int32_t height, std::vector<uint8_t> pixels )
     constexpr auto neutralGrey = uint8_t{ 128 };
 
     // Monochrome source, expand every byte to an opaque grey RGBA pixel.
-    if ( _data.size() == pixelCount ) {
+    if ( pixels.size() == pixelCount ) {
         auto expanded = std::vector<uint8_t>{};
         expanded.reserve( pixelCount * components() );
 
         for ( size_t i = 0; i < pixelCount; ++i ) {
-            const auto value = _data[i];
+            const auto value = pixels[i];
             expanded.push_back( value );
             expanded.push_back( value );
             expanded.push_back( value );
@@ -180,15 +178,15 @@ Image::Image( int32_t width, int32_t height, std::vector<uint8_t> pixels )
     }
 
     // RGB source, expand to RGBA with opaque alpha channel.
-    if ( _data.size() == pixelCount * 3 ) {
+    if ( pixels.size() == pixelCount * 3 ) {
         auto expanded = std::vector<uint8_t>{};
         expanded.reserve( pixelCount * components() );
 
         for ( size_t i = 0; i < pixelCount; ++i ) {
             const auto base = i * 3;
-            expanded.push_back( _data[base + 0] );
-            expanded.push_back( _data[base + 1] );
-            expanded.push_back( _data[base + 2] );
+            expanded.push_back( pixels[base + 0] );
+            expanded.push_back( pixels[base + 1] );
+            expanded.push_back( pixels[base + 2] );
             expanded.push_back( opaqueAlpha );
         }
 
@@ -197,8 +195,17 @@ Image::Image( int32_t width, int32_t height, std::vector<uint8_t> pixels )
         return;
     }
 
-    // TODO: Unexpected size, silently fill the RGBA storage with neutral grey
+    // Unexpected pixels size, silently fill the RGBA storage with neutral grey
     // and ignore pixels data.
+    _data.resize( pixelCount * components() );
+
+    for ( size_t i = 0; i < pixelCount; ++i ) {
+        const auto base = i * components();
+        _data[base + 0] = neutralGrey;
+        _data[base + 1] = neutralGrey;
+        _data[base + 2] = neutralGrey;
+        _data[base + 3] = opaqueAlpha;
+    }
 };
 
 Image::Image( const std::string& fname ) {
