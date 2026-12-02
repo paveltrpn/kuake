@@ -68,7 +68,15 @@ private:
 // ======================================================================================
 
 export struct TcpListenAwaitable final : AwaitableState<TcpListenResult> {
-    TcpListenAwaitable( Scheduler* scheduler, std::string host, uint16_t port );
+    TcpListenAwaitable( Scheduler* scheduler, std::string host, uint16_t port )
+        : _scheduler{ scheduler }
+        , _server{ std::make_shared<TcpListenerState>() }
+        , _host{ std::move( host ) }
+        , _port{ port } {
+        //
+        _server->_scheduler = scheduler;
+        _listener = std::make_shared<TcpListener>( _server );
+    }
 
     TcpListenAwaitable( const TcpListenAwaitable& other ) = delete;
     TcpListenAwaitable( TcpListenAwaitable&& other ) = delete;
@@ -76,11 +84,30 @@ export struct TcpListenAwaitable final : AwaitableState<TcpListenResult> {
     auto operator=( const TcpListenAwaitable& other ) -> TcpListenAwaitable& = delete;
     auto operator=( TcpListenAwaitable&& other ) -> TcpListenAwaitable& = delete;
 
-    auto await_ready() noexcept -> bool;
-    auto await_suspend( std::coroutine_handle<> coroutine ) -> void;
-    auto await_resume() noexcept -> TcpListenResult;
+    auto await_ready() noexcept -> bool {
+        //
+        return false;
+    }
 
-    [[nodiscard]] auto listener() const -> std::shared_ptr<TcpListener>;
+    auto await_suspend( std::coroutine_handle<> coroutine ) -> void {
+        _coroutine = coroutine;
+
+        _scheduler->schedule( [this]( uv_loop_t* loop ) -> void {
+            //
+            startListen( this, loop );
+        } );
+    }
+
+    auto await_resume() noexcept -> TcpListenResult {
+        //
+        return _result;
+    }
+
+    [[nodiscard]]
+    auto listener() const -> std::shared_ptr<TcpListener> {
+        //
+        return _listener;
+    }
 
     Scheduler* _scheduler{ nullptr };
     std::shared_ptr<TcpListenerState> _server{};
@@ -94,7 +121,10 @@ export struct TcpListenAwaitable final : AwaitableState<TcpListenResult> {
 // ======================================================================================
 
 export struct TcpAcceptAwaitable final : AwaitableState<TcpAcceptResult> {
-    explicit TcpAcceptAwaitable( const std::shared_ptr<TcpListenerState>& state );
+    explicit TcpAcceptAwaitable( const std::shared_ptr<TcpListenerState>& state )
+        : _server{ state } {
+        //
+    }
 
     TcpAcceptAwaitable( const TcpAcceptAwaitable& other ) = delete;
     TcpAcceptAwaitable( TcpAcceptAwaitable&& other ) = delete;
@@ -102,63 +132,29 @@ export struct TcpAcceptAwaitable final : AwaitableState<TcpAcceptResult> {
     auto operator=( const TcpAcceptAwaitable& other ) -> TcpAcceptAwaitable& = delete;
     auto operator=( TcpAcceptAwaitable&& other ) -> TcpAcceptAwaitable& = delete;
 
-    auto await_ready() noexcept -> bool;
-    auto await_suspend( std::coroutine_handle<> coroutine ) -> void;
-    auto await_resume() noexcept -> TcpAcceptResult;
+    auto await_ready() noexcept -> bool {
+        //
+        return false;
+    }
+
+    auto await_suspend( std::coroutine_handle<> coroutine ) -> void {
+        _coroutine = coroutine;
+
+        _server->_scheduler->schedule( [this]( uv_loop_t* ) -> void {
+            //
+            startAccept( this );
+        } );
+    }
+
+    auto await_resume() noexcept -> TcpAcceptResult {
+        //
+        return std::move( _result );
+    }
 
     std::shared_ptr<TcpListenerState> _server{};
 };
 
-TcpListenAwaitable::TcpListenAwaitable( Scheduler* scheduler, std::string host, uint16_t port )
-    : _scheduler{ scheduler }
-    , _server{ std::make_shared<TcpListenerState>() }
-    , _host{ std::move( host ) }
-    , _port{ port } {
-    _server->_scheduler = scheduler;
-    _listener = std::make_shared<TcpListener>( _server );
-}
-
-auto TcpListenAwaitable::await_ready() noexcept -> bool {
-    return false;
-}
-
-auto TcpListenAwaitable::await_suspend( std::coroutine_handle<> coroutine ) -> void {
-    _coroutine = coroutine;
-
-    _scheduler->schedule( [this]( uv_loop_t* loop ) -> void {
-        //
-        startListen( this, loop );
-    } );
-}
-
-auto TcpListenAwaitable::await_resume() noexcept -> TcpListenResult {
-    return _result;
-}
-
-auto TcpListenAwaitable::listener() const -> std::shared_ptr<TcpListener> {
-    return _listener;
-}
-
-TcpAcceptAwaitable::TcpAcceptAwaitable( const std::shared_ptr<TcpListenerState>& state )
-    : _server{ state } {
-}
-
-auto TcpAcceptAwaitable::await_ready() noexcept -> bool {
-    return false;
-}
-
-auto TcpAcceptAwaitable::await_suspend( std::coroutine_handle<> coroutine ) -> void {
-    _coroutine = coroutine;
-
-    _server->_scheduler->schedule( [this]( uv_loop_t* ) -> void {
-        //
-        startAccept( this );
-    } );
-}
-
-auto TcpAcceptAwaitable::await_resume() noexcept -> TcpAcceptResult {
-    return std::move( _result );
-}
+// Sheduler methods definitions.
 
 auto Scheduler::listen( std::string host, uint16_t port ) -> TcpListenAwaitable {
     //
@@ -177,7 +173,7 @@ auto Scheduler::close( const std::shared_ptr<TcpListener>& listener ) -> void {
     } );
 }
 
-// Free functions.
+// Callbacks.
 
 auto completeListen( TcpListenAwaitable* operation, int status ) -> void {
     if ( operation == nullptr ) {
