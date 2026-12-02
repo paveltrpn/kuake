@@ -236,10 +236,13 @@ private:
         return {};
     }
 
-    // Expands every DsFace into render ready vertices, positions are
-    // transformed from quake to GL orientation and normals come from the face
-    // plane, the _side field is ignored. Reference validation is all or
-    // nothing, one out of range index fails the whole parse.
+    // Expands every DsFace into render ready vertices. Positions are kept in
+    // raw quake orientation: the engine world convention is Z-up (fly camera
+    // zenith, server snapshot origins and mdl geometry all use it), so a GL
+    // orientation flip here would lay the map on its side. Normals come from
+    // the face plane in the same quake orientation, the _side field is
+    // ignored. Reference validation is all or nothing, one out of range
+    // index fails the whole parse.
     auto buildFaceGeometry() -> std::expected<void, BspParseError> {
         auto geometry = std::vector<BspFace>{};
         geometry.reserve( _faces.size() );
@@ -343,11 +346,11 @@ private:
 
                 auto vertex = BspVertex{};
 
-                // Negate y and flip y and z so the geometry is oriented
-                // properly for GL.
+                // Positions stay in quake orientation, Z is up in the
+                // engine world convention.
                 vertex._position[0] = position[0];
-                vertex._position[1] = position[2];
-                vertex._position[2] = -position[1];
+                vertex._position[1] = position[1];
+                vertex._position[2] = position[2];
 
                 // Texture coordinates are computed on the raw quake position.
                 vertex._texCoord[0] = ( ( position[0] * texInfo._vecs[0][0] ) + ( position[1] * texInfo._vecs[0][1] ) +
