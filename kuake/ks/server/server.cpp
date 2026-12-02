@@ -45,7 +45,7 @@ export struct KuakeServer final {
     // with its own time reading. Returns 1 only on a terminal session
     // failure, for example a listen failure.
     auto run() -> int {
-        _session.listen( std::string{ d_serverHost }, d_serverPort );
+        _session.startServer( std::string{ d_serverHost }, d_serverPort );
 
         _playerState = playerSpawn();
 

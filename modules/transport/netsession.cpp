@@ -86,14 +86,14 @@ export struct NetSession final {
     // Fire-and-forget connect: starts the client pump. The coroutine
     // prologues run on the calling thread until the first suspension, the
     // rest happens on the uv thread. A NetSession is single shot, a second
-    // connect is ignored.
-    auto connect( std::string host, uint16_t port ) -> void;
+    // startClient is ignored.
+    auto startClient( std::string host, uint16_t port ) -> void;
 
     // Fire-and-forget listen: starts the server pump. The pump accepts
     // clients one after another on the stored listener and serves each one
     // with the same ring mechanics. A NetSession is single shot, a second
-    // listen is ignored.
-    auto listen( std::string host, uint16_t port ) -> void;
+    // startServer is ignored.
+    auto startServer( std::string host, uint16_t port ) -> void;
 
     // Current session status.
     auto status() -> NetSessionStatus;
@@ -173,7 +173,7 @@ private:
     uint16_t _port{};
 };
 
-auto NetSession::connect( std::string host, uint16_t port ) -> void {
+auto NetSession::startClient( std::string host, uint16_t port ) -> void {
     if ( !_pump.empty() ) {
         return;
     }
@@ -186,7 +186,7 @@ auto NetSession::connect( std::string host, uint16_t port ) -> void {
     _writer = writer();
 }
 
-auto NetSession::listen( std::string host, uint16_t port ) -> void {
+auto NetSession::startServer( std::string host, uint16_t port ) -> void {
     if ( !_pump.empty() ) {
         return;
     }

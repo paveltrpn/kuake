@@ -26,7 +26,7 @@ auto KuakeClient::loop() -> void {
     // Server connection session: its coroutines run on the libuv thread,
     // the render loop below only talks to them via the non-blocking
     // session API.
-    _session.connect( std::string{ d_serverHost }, d_serverPort );
+    _session.startClient( std::string{ d_serverHost }, d_serverPort );
 
     // Paks are loaded in the constructor, the mdl test scene is built
     // from them before the render loop starts.
