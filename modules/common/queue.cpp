@@ -332,4 +332,169 @@ private:
     std::atomic<bool> _isStopped{ false };
 };
 
+// ============================================================================
+// ============= MPSCRingBuffer ===============================================
+// ============================================================================
+
+export template <typename T>
+struct MPSCRingBuffer final {
+    explicit MPSCRingBuffer( size_t capacity )
+        : _mtx{}
+        , _capacity{ capacity }
+        , _buffer{ capacity } {}
+
+    MPSCRingBuffer( const MPSCRingBuffer& ) = delete;
+    MPSCRingBuffer( MPSCRingBuffer&& ) = delete;
+    auto operator=( const MPSCRingBuffer& ) -> MPSCRingBuffer& = delete;
+    auto operator=( MPSCRingBuffer&& ) -> MPSCRingBuffer& = delete;
+    ~MPSCRingBuffer() = default;
+
+    // ============ Any producer thread ============
+
+    // Push with the "Drop Oldest" eviction policy.
+    auto push( T item ) -> void {
+        {
+            const auto lock = std::unique_lock{ _mtx };
+
+            // Only producers write _tail, the mutex serializes them.
+            const auto tail = _tail.load();
+            // See consumer's slot reads.
+            auto head = _head.load();
+
+            while ( tail - head >= _capacity ) {
+                // Full: drop oldest. The consumer may advance _head concurrently,
+                // so this must be a CAS; on failure it reloads head and we recheck.
+                if ( _head.compare_exchange_weak( head, head + 1 ) ) {
+                    // The oldest slot is evicted and free for reuse.
+                    ++head;
+                }
+            }
+
+            _buffer[tail % _capacity] = std::move( item );
+            _tail.store( tail + 1 );
+        }
+
+        // Wake a parked consumer, if any. Safe outside the mutex scope since
+        // the consumer never takes it.
+        _tail.notify_one();
+    }
+
+    // ============ Consumer thread only ============
+
+    auto tryPopBatch( size_t maxBatchSize ) -> std::vector<T> {
+        auto batch = std::vector<T>{};
+
+        while ( true ) {
+            auto head = _head.load();
+            const auto tail = _tail.load();
+
+            const auto taken = std::min( tail - head, maxBatchSize );
+            if ( taken == 0 ) {
+                return batch;
+            }
+
+            batch.reserve( taken );
+            for ( size_t i = 0; i < taken; ++i ) {
+                batch.push_back( std::move( _buffer[( head + i ) % _capacity] ) );
+            }
+
+            // The commit must be a CAS: the producer evictors advance _head too.
+            if ( _head.compare_exchange_weak( head, head + taken ) ) {
+                return batch;
+            }
+
+            // An eviction raced the pop, the batch items are simply lost.
+            batch.clear();
+        }
+    }
+
+    template <typename Rep, typename Period>
+    auto popBatch( size_t maxBatchSize, std::chrono::duration<Rep, Period> timeout ) -> std::vector<T> {
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        auto head = _head.load();
+        auto tail = _tail.load();
+
+        while ( tail == head ) {
+            if ( std::chrono::steady_clock::now() >= deadline || _isStopped.load() ) {
+                // Worker drains the rest via tryPopBatch.
+                return {};
+            }
+
+            // Parks in userspace.
+            _tail.wait( tail );
+
+            tail = _tail.load();
+        }
+
+        // Re-reads indices, grabs everything available.
+        return tryPopBatch( maxBatchSize );
+    }
+
+    // Pops exactly one element if available.
+    auto tryPop() -> std::optional<T> {
+        while ( true ) {
+            auto head = _head.load();
+            const auto tail = _tail.load();
+
+            if ( tail == head ) {
+                return std::nullopt;
+            }
+
+            auto item = std::optional<T>{ std::in_place };
+            *item = std::move( _buffer[head % _capacity] );
+
+            // The commit must be a CAS: the producer evictors advance _head too.
+            if ( _head.compare_exchange_weak( head, head + 1 ) ) {
+                return item;
+            }
+        }
+    }
+
+    // Parks in userspace until an element appears or shutdown() is called.
+    auto pop() -> std::optional<T> {
+        auto head = _head.load();
+        auto tail = _tail.load();
+
+        while ( tail == head ) {
+            if ( _isStopped.load() ) {
+                return std::nullopt;
+            }
+            _tail.wait( tail );
+            tail = _tail.load();
+        }
+
+        return tryPop();
+    }
+
+    auto shutdown() -> void {
+        _isStopped.store( true );
+        _tail.notify_all();
+    }
+
+    [[nodiscard]]
+    auto isStopped() const -> bool {
+        return _isStopped.load();
+    }
+
+    // Returns the count of elements currently stored in the buffer.
+    // Callable from any thread, the value is a transient snapshot of the counters.
+    [[nodiscard]]
+    auto occupancyRate() const -> size_t {
+        const auto tail = _tail.load();
+        const auto head = _head.load();
+        return tail - head;
+    }
+
+private:
+    // Serializes the producers, the consumer never takes it.
+    std::mutex _mtx;
+    size_t _capacity;
+    std::vector<T> _buffer;
+
+    // Monotonic counters — never wrap, so `tail - head` is always exact.
+    std::atomic<size_t> _head{ 0 };
+    std::atomic<size_t> _tail{ 0 };
+    std::atomic<bool> _isStopped{ false };
+};
+
 }  // namespace tire::common

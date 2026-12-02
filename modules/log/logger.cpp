@@ -156,7 +156,7 @@ private:
     inline static bool _initSuccess{ false };
 
 private:
-    common::MPMCRingBuffer<LogMessage> _queue{ d_queueCapacity };
+    common::MPSCRingBuffer<LogMessage> _queue{ d_queueCapacity };
     std::jthread _worker;
     std::ofstream _file;
 };
