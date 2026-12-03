@@ -7,7 +7,6 @@ export module algebra : spline;
 
 import : concepts;
 import : vector;
-import : matrix;
 
 namespace tire::algebra {
 
@@ -87,33 +86,6 @@ export template <int O, int D, Numerical T, int N>
 requires Positive<O>&& Positive<D>&& Positive<N> auto bezierDerivative( const vector<T, N> ( &p )[D], T t )
     -> vector<T, N> {
     return detail::bezierDerivativeImpl<O>( p, t );
-}
-
-/**
- * Evaluates the Oth order Jacobian matrix of a bezier surface at point t.
- * In the case of O=1 the two column vectors are tangential to the surface at t
- * and in the case of N=3 the cross product of the columns is perpendicular to
- * the surface.
- * @tparam O The order of the Jacobian matrix. 1 = first order.
- * @tparam D0 The number of control points along the t[0] direction.
- * @tparam D1 The number of control points along the t[1] direction.
- * @param p Control points.
- * @param t Interpolation value [0-1].
- */
-export template <int O, int D0, int D1, Numerical T, int N>
-requires Positive<O>&& Positive<D0>&& Positive<D1>&& Positive<N> auto bezier2Jacobian(
-    const vector<T, N> ( &p )[D1][D0], const vector<T, 2>& t ) -> matrix<T, 2, N> {
-    vector<T, N> temp0[D0];
-    for ( int i = 0; i < D0; ++i ) {
-        temp0[i] = detail::bezierImpl( &p[0][i], D1, static_cast<T>( 1 ) - t[1], t[1], D0 );
-    }
-
-    vector<T, N> temp1[D1];
-    for ( int i = 0; i < D1; ++i ) {
-        temp1[i] = bezier( p[i], t[0] );
-    }
-
-    return matrix<T, 2, N>{ bezierDerivative<O>( temp0, t[0] ), bezierDerivative<O>( temp1, t[1] ) };
 }
 
 }  // namespace tire::algebra

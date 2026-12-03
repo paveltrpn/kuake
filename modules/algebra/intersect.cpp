@@ -11,49 +11,8 @@ export module algebra : intersect;
 
 import : concepts;
 import : vector;
-import : matrix;
 
 namespace tire::algebra {
-
-/**
- * Compute a pickray for mouse coordinates.
- * @param mpos The mouse coordinates relative to the BOTTOM left corner of the screen.
- * @param view The view matrix
- * @param proj The projection matrix
- * @param viewportOrigin Bottom left corner of the viewport
- * @param viewportSize Size of the viewport
- * @return Ray origin and unit length ray direction vector.
- */
-export template <Numerical T, Numerical TI, Numerical TS>
-auto pickRay( const vector<TI, 2>& mpos, const matrix<T, 4, 4>& view, const matrix<T, 4, 4>& proj,
-              const vector<TI, 2>& viewportOrigin, const vector<TS, 2>& viewportSize )
-    -> std::tuple<vector<T, 3>, vector<T, 3>> {
-    return pickRay( mpos, inverse( proj * view ), viewportOrigin, viewportSize );
-}
-
-/**
- * Compute a pickray for mouse coordinates.
- * @param mpos The mouse coordinates relative to the BOTTOM left corner of the screen.
- * @param invProjView Inverse view projection matrix: (proj*view)^-1
- * @param viewportOrigin Bottom left corner of the viewport
- * @param viewportSize Size of the viewport
- * @return Ray origin and unit length ray direction vector.
- */
-export template <Numerical T, Numerical TI, Numerical TS>
-auto pickRay( const vector<TI, 2>& mpos, const matrix<T, 4, 4>& invProjView, const vector<TI, 2>& viewportOrigin,
-              const vector<TS, 2>& viewportSize ) -> std::tuple<vector<T, 3>, vector<T, 3>> {
-    const T zero = static_cast<T>( 0 );
-    const T one = static_cast<T>( 1 );
-    const T half = static_cast<T>( 0.5 );
-
-    const vector<T, 2> fmpos{ static_cast<T>( mpos[0] ) + half, static_cast<T>( mpos[1] ) + half };
-
-    const vector<T, 3> frontPos = unproject( vector<T, 3>{ fmpos, zero }, invProjView, viewportOrigin, viewportSize );
-
-    const vector<T, 3> backPos = unproject( vector<T, 3>{ fmpos, one }, invProjView, viewportOrigin, viewportSize );
-
-    return std::make_tuple( frontPos, normalize( backPos - frontPos ) );
-}
 
 /**
  * Computes the intersection of a ray and a N-plane.

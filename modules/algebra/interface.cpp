@@ -10,7 +10,6 @@ export import :common;
 export import :util;
 export import :vector;
 export import :quaternion;
-export import :matrix;
 export import :spline;
 export import :texture;
 export import :intersect;

@@ -79,7 +79,7 @@ auto KuakeClient::loop() -> void {
 }
 
 auto KuakeClient::postLoop() -> void {
-    tire::log::info( "wait device idle..." );
+    tire::log::info( "Post loop, wait device idle..." );
 
     // We should wait for the logical device to finish operations
     // before exiting mainLoop and destroying the window.

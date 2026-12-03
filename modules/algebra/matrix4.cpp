@@ -1,18 +1,17 @@
-
 module;
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <initializer_list>
 #include <limits>
 #include <type_traits>
+#include <span>
 
 export module algebra : matrix4;
 
 import : concepts;
 import : common;
-import : matrix;
-import : vector;
 import : vector3;
 import : vector4;
 
@@ -34,96 +33,113 @@ struct matrix4 final {
     using pointer = value_type*;
     using const_pointer = const value_type*;
 
+    explicit matrix4( std::span<value_type, 16> data )
+        : _data{ data } {
+        //
+    }
+
     matrix4() {
         //
         idtt();
     }
 
     matrix4( std::initializer_list<value_type> list ) {
-        for ( auto i = 0; const auto e : list ) {
-            _data[i / 4][i % 4] = e;
+        size_t i = 0;
+        for ( const auto e : list ) {
+            _data[i] = e;
             ++i;
         }
     }
 
+    matrix4( const self& ) = default;
+    matrix4( self&& ) = default;
+
+    auto operator=( const self& ) -> self& = default;
+    auto operator=( self&& ) -> self& = default;
+
+    ~matrix4() = default;
+
     [[nodiscard]] auto operator[]( size_t index ) -> reference {
         //
-        return _data[static_cast<int>( index / 4 )][static_cast<int>( index % 4 )];
+        return _data[index];
     }
 
     [[nodiscard]] auto operator[]( size_t index ) const -> const_reference {
         //
-        return _data[static_cast<int>( index / 4 )][static_cast<int>( index % 4 )];
+        return _data[index];
     }
 
-    [[nodiscard]] auto size() const -> size_t { return 16; }
+    [[nodiscard]] auto sizeInBytes() const -> size_t {
+        //
+        return 16 * sizeof( value_type );
+    }
 
-    [[nodiscard]] auto data() -> pointer { return &_data[0][0]; }
+    [[nodiscard]] auto order() const -> size_t {
+        //
+        return 16;
+    }
 
-    [[nodiscard]] auto data() const -> const_pointer { return &_data[0][0]; }
+    [[nodiscard]] auto data() -> pointer {
+        //
+        return _data.data();
+    }
 
-    auto zero() -> void { _data = matrix<value_type, 4, 4>{}; }
+    [[nodiscard]] auto data() const -> const_pointer {
+        //
+        return _data.data();
+    }
 
-    auto idtt() -> void { _data = matrix<value_type, 4, 4>{ value_type{ 1 } }; }
+    auto zero() -> void {
+        //
+        _data.fill( value_type{ 0 } );
+    }
 
-    [[nodiscard]] auto transpose() const -> self { return self{ algebra::transpose( _data ) }; }
+    auto idtt() -> void {
+        _data.fill( value_type{ 0 } );
+        _data[0] = value_type{ 1 };
+        _data[5] = value_type{ 1 };
+        _data[10] = value_type{ 1 };
+        _data[15] = value_type{ 1 };
+    }
 
-    auto transpose_self() -> void { _data = algebra::transpose( _data ); }
+    [[nodiscard]]
+    auto transpose() const -> self {
+        std::array<value_type, 16> tmp{};
 
+        for ( size_t c = 0; c < 4; ++c ) {
+            for ( size_t r = 0; r < 4; ++r ) {
+                tmp[r * 4 + c] = _data[c * 4 + r];
+            }
+        }
+
+        return self{ tmp };
+    }
+
+    auto transpose_self() -> void {
+        const auto tmp = _data;
+
+        for ( size_t c = 0; c < 4; ++c ) {
+            for ( size_t r = 0; r < 4; ++r ) {
+                _data[r * 4 + c] = tmp[c * 4 + r];
+            }
+        }
+    }
+
+    // Multiplies by rhs from the right: self = self * rhs.
     auto multiply( const self& rhs ) -> void {
-        /*
-        auto this00 = ( *this )[0, 0];
-        auto this01 = ( *this )[0, 1];
-        auto this02 = ( *this )[0, 2];
+        const auto lhs = _data;
 
-        ( *this )[0, 0] = this00 * rhs[0, 0] + this01 * rhs[1, 0] +
-                          this02 * rhs[2, 0] + ( *this )[0, 3] * rhs[3, 0];
-        ( *this )[0, 1] = this00 * rhs[0, 1] + this01 * rhs[1, 1] +
-                          this02 * rhs[2, 1] + ( *this )[0, 3] * rhs[3, 1];
-        ( *this )[0, 2] = this00 * rhs[0, 2] + this01 * rhs[1, 2] +
-                          this02 * rhs[2, 2] + ( *this )[0, 3] * rhs[3, 2];
-        ( *this )[0, 3] = this00 * rhs[0, 3] + this01 * rhs[1, 3] +
-                          this02 * rhs[2, 3] + ( *this )[0, 3] * rhs[3, 3];
+        for ( size_t c = 0; c < 4; ++c ) {
+            for ( size_t r = 0; r < 4; ++r ) {
+                value_type sum{};
 
-        auto this10 = ( *this )[1, 0];
-        auto this11 = ( *this )[1, 1];
-        auto this12 = ( *this )[1, 2];
+                for ( size_t k = 0; k < 4; ++k ) {
+                    sum += lhs[k * 4 + r] * rhs._data[c * 4 + k];
+                }
 
-        ( *this )[1, 0] = this10 * rhs[0, 0] + this11 * rhs[1, 0] +
-                          this12 * rhs[2, 0] + ( *this )[1, 3] * rhs[3, 0];
-        ( *this )[1, 1] = this10 * rhs[0, 1] + this11 * rhs[1, 1] +
-                          this12 * rhs[2, 1] + ( *this )[1, 3] * rhs[3, 1];
-        ( *this )[1, 2] = this10 * rhs[0, 2] + this11 * rhs[1, 2] +
-                          this12 * rhs[2, 2] + ( *this )[1, 3] * rhs[3, 2];
-        ( *this )[1, 3] = this10 * rhs[0, 3] + this11 * rhs[1, 3] +
-                          this12 * rhs[2, 3] + ( *this )[1, 3] * rhs[3, 3];
-
-        auto this20 = ( *this )[2, 0];
-        auto this21 = ( *this )[2, 1];
-        auto this22 = ( *this )[2, 2];
-
-        ( *this )[2, 0] = this20 * rhs[0, 0] + this21 * rhs[1, 0] +
-                          this22 * rhs[2, 0] + ( *this )[2, 3] * rhs[3, 0];
-        ( *this )[2, 1] = this20 * rhs[0, 1] + this21 * rhs[1, 1] +
-                          this22 * rhs[2, 1] + ( *this )[2, 3] * rhs[3, 1];
-        ( *this )[2, 2] = this20 * rhs[0, 2] + this21 * rhs[1, 2] +
-                          this22 * rhs[2, 2] + ( *this )[2, 3] * rhs[3, 2];
-        ( *this )[2, 3] = this20 * rhs[0, 3] + this21 * rhs[1, 3] +
-                          this22 * rhs[2, 3] + ( *this )[2, 3] * rhs[3, 3];
-
-        auto this30 = ( *this )[3, 0];
-        auto this31 = ( *this )[3, 1];
-        auto this32 = ( *this )[3, 2];
-
-        ( *this )[3, 0] = this30 * rhs[0, 0] + this31 * rhs[1, 0] +
-                          this32 * rhs[2, 0] + ( *this )[3, 3] * rhs[3, 0];
-        ( *this )[3, 1] = this30 * rhs[0, 1] + this31 * rhs[1, 1] +
-                          this32 * rhs[2, 1] + ( *this )[3, 3] * rhs[3, 1];
-        ( *this )[3, 2] = this30 * rhs[0, 2] + this31 * rhs[1, 2] +
-                          this32 * rhs[2, 2] + ( *this )[3, 3] * rhs[3, 2];
-        ( *this )[3, 3] = this30 * rhs[0, 3] + this31 * rhs[1, 3] +
-                          this32 * rhs[2, 3] + ( *this )[3, 3] * rhs[3, 3];*/
-        _data = _data * rhs._data;
+                _data[c * 4 + r] = sum;
+            }
+        }
     }
 
     auto operator*( const self& rhs ) const -> self {
@@ -132,7 +148,8 @@ struct matrix4 final {
         return tmp;
     }
 
-    [[nodiscard]] auto mult_vector3( const vector3<value_type>& v ) const -> vector3<value_type> {
+    [[nodiscard]]
+    auto mult_vector3( const vector3<value_type>& v ) const -> vector3<value_type> {
         value_type w{};
 
         auto rx = v.x() * ( *this )[0] + v.y() * ( *this )[4] + v.z() * ( *this )[8] + ( *this )[12];
@@ -142,7 +159,7 @@ struct matrix4 final {
 
         // Normalize if w is different than 1 (convert from homogeneous to Cartesian
         // coordinates).
-        if ( w != 1.0f ) {
+        if ( w != value_type{ 1 } ) {
             rx /= w;
             ry /= w;
             rz /= w;
@@ -151,14 +168,28 @@ struct matrix4 final {
         return { value_type( rx ), value_type( ry ), value_type( rz ) };
     }
 
-    [[nodiscard]] auto mult_vector4( const vector4<value_type>& v ) const -> vector4<value_type> {
-        const auto canonicalVector = vector<value_type, 4>{ v[0], v[1], v[2], v[3] };
-        const auto result = _data * canonicalVector;
-        return { result[0], result[1], result[2], result[3] };
+    [[nodiscard]]
+    auto mult_vector4( const vector4<value_type>& v ) const -> vector4<value_type> {
+        auto result = vector4<value_type>{};
+
+        for ( size_t r = 0; r < 4; ++r ) {
+            value_type sum{};
+
+            for ( size_t c = 0; c < 4; ++c ) {
+                sum += _data[c * 4 + r] * v[c];
+            }
+            result[r] = sum;
+        }
+
+        return result;
     }
 
     // Full 4x4 determinant via cofactor expansion along row 0.
-    [[nodiscard]] auto determinant() const -> value_type { return algebra::determinant( _data ); }
+    [[nodiscard]]
+    auto determinant() const -> value_type {
+        return _data[0] * firstMinor( 0, 0 ) - _data[4] * firstMinor( 1, 0 ) + _data[8] * firstMinor( 2, 0 ) -
+               _data[12] * firstMinor( 3, 0 );
+    }
 
     // Angles in radians. Column-major equivalent of the former row-major
     // Rz(yaw)*Rx(pitch)*Rz(roll) composition; transposing flips application
@@ -173,25 +204,25 @@ struct matrix4 final {
         auto sinr = std::sin( roll );
         auto cosr = std::cos( roll );
 
-        _data[0][0] = cosy * cosr - siny * cosp * sinr;
-        _data[1][0] = -cosy * sinr - siny * cosp * cosr;
-        _data[2][0] = siny * sinp;
-        _data[3][0] = 0.0;
+        _data[0] = cosy * cosr - siny * cosp * sinr;
+        _data[4] = -cosy * sinr - siny * cosp * cosr;
+        _data[8] = siny * sinp;
+        _data[12] = 0.0;
 
-        _data[0][1] = siny * cosr + cosy * cosp * sinr;
-        _data[1][1] = -siny * sinr + cosy * cosp * cosr;
-        _data[2][1] = -cosy * sinp;
-        _data[3][1] = 0.0;
+        _data[1] = siny * cosr + cosy * cosp * sinr;
+        _data[5] = -siny * sinr + cosy * cosp * cosr;
+        _data[9] = -cosy * sinp;
+        _data[13] = 0.0;
 
-        _data[0][2] = sinp * sinr;
-        _data[1][2] = sinp * cosr;
-        _data[2][2] = cosp;
-        _data[3][2] = 0.0;
+        _data[2] = sinp * sinr;
+        _data[6] = sinp * cosr;
+        _data[10] = cosp;
+        _data[14] = 0.0;
 
-        _data[0][3] = 0.0;
-        _data[1][3] = 0.0;
-        _data[2][3] = 0.0;
-        _data[3][3] = 1.0;
+        _data[3] = 0.0;
+        _data[7] = 0.0;
+        _data[11] = 0.0;
+        _data[15] = 1.0;
     }
 
     auto perspective( value_type fov, value_type aspect, value_type near, value_type far ) -> void {
@@ -211,28 +242,28 @@ struct matrix4 final {
         value_type tanFov = sinFov / cosFov;
         value_type focal = static_cast<value_type>( 1.0 ) / tanFov;
 
-        _data[0][0] = focal / aspect;
-        _data[0][1] = value_type{ 0 };
-        _data[0][2] = value_type{ 0 };
-        _data[0][3] = value_type{ 0 };
-        _data[1][0] = value_type{ 0 };
-        _data[1][1] = focal;
-        _data[1][2] = value_type{ 0 };
-        _data[1][3] = value_type{ 0 };
-        _data[2][0] = value_type{ 0 };
-        _data[2][1] = value_type{ 0 };
-        _data[2][3] = value_type{ -1 };
-        _data[3][0] = value_type{ 0 };
-        _data[3][1] = value_type{ 0 };
-        _data[3][3] = value_type{ 0 };
+        _data[0] = focal / aspect;
+        _data[1] = value_type{ 0 };
+        _data[2] = value_type{ 0 };
+        _data[3] = value_type{ 0 };
+        _data[4] = value_type{ 0 };
+        _data[5] = focal;
+        _data[6] = value_type{ 0 };
+        _data[7] = value_type{ 0 };
+        _data[8] = value_type{ 0 };
+        _data[9] = value_type{ 0 };
+        _data[11] = value_type{ -1 };
+        _data[12] = value_type{ 0 };
+        _data[13] = value_type{ 0 };
+        _data[15] = value_type{ 0 };
 
         if ( far >= std::numeric_limits<value_type>::epsilon() ) {
             value_type nf{ static_cast<value_type>( 1.0 ) / ( far - near ) };
-            _data[2][2] = -( far + near ) * nf;
-            _data[3][2] = -( 2.0 * far * near ) * nf;
+            _data[10] = -( far + near ) * nf;
+            _data[14] = -( 2.0 * far * near ) * nf;
         } else {
-            _data[2][2] = value_type{ -1 };
-            _data[3][2] = -2.0 * near;
+            _data[10] = value_type{ -1 };
+            _data[14] = -2.0 * near;
         }
     }
 
@@ -254,25 +285,25 @@ struct matrix4 final {
         value_type focal = 1.0 / tanFov;
         value_type nf{ near / ( far - near ) };
 
-        _data[0][0] = focal / aspect;
-        _data[1][0] = value_type{ 0 };
-        _data[2][0] = value_type{ 0 };
-        _data[3][0] = value_type{ 0 };
+        _data[0] = focal / aspect;
+        _data[4] = value_type{ 0 };
+        _data[8] = value_type{ 0 };
+        _data[12] = value_type{ 0 };
 
-        _data[0][1] = value_type{ 0 };
-        _data[1][1] = -focal;
-        _data[2][1] = value_type{ 0 };
-        _data[3][1] = value_type{ 0 };
+        _data[1] = value_type{ 0 };
+        _data[5] = -focal;
+        _data[9] = value_type{ 0 };
+        _data[13] = value_type{ 0 };
 
-        _data[0][2] = value_type{ 0 };
-        _data[1][2] = value_type{ 0 };
-        _data[2][2] = nf;
-        _data[3][2] = far * nf;
+        _data[2] = value_type{ 0 };
+        _data[6] = value_type{ 0 };
+        _data[10] = nf;
+        _data[14] = far * nf;
 
-        _data[0][3] = value_type{ 0 };
-        _data[1][3] = value_type{ 0 };
-        _data[2][3] = value_type{ -1 };
-        _data[3][3] = value_type{ 0 };
+        _data[3] = value_type{ 0 };
+        _data[7] = value_type{ 0 };
+        _data[11] = value_type{ -1 };
+        _data[15] = value_type{ 0 };
 
         // TODO: Check and write in transpose version.
         /*
@@ -317,25 +348,25 @@ struct matrix4 final {
         value_type focal = static_cast<value_type>( 1.0 ) / tanFov;
         value_type nf{ far / ( far - near ) };
 
-        _data[0][0] = focal / aspect;
-        _data[0][1] = value_type{ 0 };
-        _data[0][2] = value_type{ 0 };
-        _data[0][3] = value_type{ 0 };
+        _data[0] = focal / aspect;
+        _data[1] = value_type{ 0 };
+        _data[2] = value_type{ 0 };
+        _data[3] = value_type{ 0 };
 
-        _data[1][0] = value_type{ 0 };
-        _data[1][1] = focal;
-        _data[1][2] = value_type{ 0 };
-        _data[1][3] = value_type{ 0 };
+        _data[4] = value_type{ 0 };
+        _data[5] = focal;
+        _data[6] = value_type{ 0 };
+        _data[7] = value_type{ 0 };
 
-        _data[2][0] = value_type{ 0 };
-        _data[2][1] = value_type{ 0 };
-        _data[2][2] = nf;
-        _data[2][3] = -near * nf;
+        _data[8] = value_type{ 0 };
+        _data[9] = value_type{ 0 };
+        _data[10] = nf;
+        _data[11] = -near * nf;
 
-        _data[3][0] = value_type{ 0 };
-        _data[3][1] = value_type{ 0 };
-        _data[3][2] = value_type{ 1 };
-        _data[3][3] = value_type{ 0 };
+        _data[12] = value_type{ 0 };
+        _data[13] = value_type{ 0 };
+        _data[14] = value_type{ 1 };
+        _data[15] = value_type{ 0 };
     }
 
     auto lookAt( const vector3<value_type>& eye, const vector3<value_type>& target, const vector3<value_type>& up )
@@ -388,69 +419,69 @@ struct matrix4 final {
             y2 *= len;
         }
 
-        _data[0][0] = x0;
-        _data[0][1] = y0;
-        _data[0][2] = z0;
-        _data[0][3] = 0.0;
-        _data[1][0] = x1;
-        _data[1][1] = y1;
-        _data[1][2] = z1;
-        _data[1][3] = 0.0;
-        _data[2][0] = x2;
-        _data[2][1] = y2;
-        _data[2][2] = z2;
-        _data[2][3] = 0.0;
-        _data[3][0] = -( x0 * eye[0] + x1 * eye[1] + x2 * eye[2] );
-        _data[3][1] = -( y0 * eye[0] + y1 * eye[1] + y2 * eye[2] );
-        _data[3][2] = -( z0 * eye[0] + z1 * eye[1] + z2 * eye[2] );
-        _data[3][3] = 1.0;
+        _data[0] = x0;
+        _data[1] = y0;
+        _data[2] = z0;
+        _data[3] = 0.0;
+        _data[4] = x1;
+        _data[5] = y1;
+        _data[6] = z1;
+        _data[7] = 0.0;
+        _data[8] = x2;
+        _data[9] = y2;
+        _data[10] = z2;
+        _data[11] = 0.0;
+        _data[12] = -( x0 * eye[0] + x1 * eye[1] + x2 * eye[2] );
+        _data[13] = -( y0 * eye[0] + y1 * eye[1] + y2 * eye[2] );
+        _data[14] = -( z0 * eye[0] + z1 * eye[1] + z2 * eye[2] );
+        _data[15] = 1.0;
     }
 
     auto orthographic( value_type left, value_type right, value_type bottom, value_type top, value_type near,
                        value_type far ) -> void {
-        _data[0][0] = 2.0 / ( right - left );
-        _data[0][1] = 0.0;
-        _data[0][2] = 0.0;
-        _data[0][3] = 0.0;
+        _data[0] = 2.0 / ( right - left );
+        _data[1] = 0.0;
+        _data[2] = 0.0;
+        _data[3] = 0.0;
 
-        _data[1][0] = 0.0;
-        _data[1][1] = 2.0 / ( top - bottom );
-        _data[1][2] = 0.0;
-        _data[1][3] = 0.0;
+        _data[4] = 0.0;
+        _data[5] = 2.0 / ( top - bottom );
+        _data[6] = 0.0;
+        _data[7] = 0.0;
 
-        _data[2][0] = 0.0;
-        _data[2][1] = 0.0;
-        _data[2][2] = -2.0 / ( far - near );
-        _data[2][3] = 0.0;
+        _data[8] = 0.0;
+        _data[9] = 0.0;
+        _data[10] = -2.0 / ( far - near );
+        _data[11] = 0.0;
 
-        _data[3][0] = -( right + left ) / ( right - left );
-        _data[3][1] = -( top + bottom ) / ( top - bottom );
-        _data[3][2] = -( far + near ) / ( far - near );
-        _data[3][3] = 1.0;
+        _data[12] = -( right + left ) / ( right - left );
+        _data[13] = -( top + bottom ) / ( top - bottom );
+        _data[14] = -( far + near ) / ( far - near );
+        _data[15] = 1.0;
     }
 
     auto scale( const vector3<value_type>& offset ) -> void {
         idtt();
 
-        _data[0][0] = offset.x();
-        _data[1][1] = offset.y();
-        _data[2][2] = offset.z();
+        _data[0] = offset.x();
+        _data[5] = offset.y();
+        _data[10] = offset.z();
     }
 
     auto translate( const vector3<value_type>& offset ) -> void {
         idtt();
 
-        _data[3][0] = offset.x();
-        _data[3][1] = offset.y();
-        _data[3][2] = offset.z();
+        _data[12] = offset.x();
+        _data[13] = offset.y();
+        _data[14] = offset.z();
     }
 
     auto translate( value_type dx, value_type dy, value_type dz ) -> void {
         idtt();
 
-        _data[3][0] = dx;
-        _data[3][1] = dy;
-        _data[3][2] = dz;
+        _data[12] = dx;
+        _data[13] = dy;
+        _data[14] = dz;
     }
 
     auto rotation_yaw( value_type angl ) -> void {
@@ -466,10 +497,10 @@ struct matrix4 final {
             sincosf( a, &sa, &ca );
         }
 
-        _data[1][1] = ca;
-        _data[2][1] = -sa;
-        _data[1][2] = sa;
-        _data[2][2] = ca;
+        _data[5] = ca;
+        _data[9] = -sa;
+        _data[6] = sa;
+        _data[10] = ca;
     }
 
     auto rotation_pitch( value_type angl ) -> void {
@@ -485,10 +516,10 @@ struct matrix4 final {
             sincosf( a, &sa, &ca );
         }
 
-        _data[0][0] = ca;
-        _data[2][0] = sa;
-        _data[0][2] = -sa;
-        _data[2][2] = ca;
+        _data[0] = ca;
+        _data[8] = sa;
+        _data[2] = -sa;
+        _data[10] = ca;
     }
 
     auto rotation_roll( value_type angl ) -> void {
@@ -504,14 +535,16 @@ struct matrix4 final {
             sincosf( a, &sa, &ca );
         }
 
-        _data[0][0] = ca;
-        _data[1][0] = -sa;
-        _data[0][1] = sa;
-        _data[1][1] = ca;
+        _data[0] = ca;
+        _data[4] = -sa;
+        _data[1] = sa;
+        _data[5] = ca;
     }
 
     auto euler( value_type yaw, value_type pitch, value_type roll ) -> void {
-        self y, p, r;
+        self y{};
+        self p{};
+        self r{};
 
         y.rotation_yaw( yaw );
         p.rotation_pitch( pitch );
@@ -521,7 +554,14 @@ struct matrix4 final {
     }
 
     auto axis_angle( const vector3<value_type>& ax, value_type phi ) -> void {
-        value_type cosphi, sinphi, vxvy, vxvz, vyvz, vx, vy, vz;
+        value_type cosphi{};
+        value_type sinphi{};
+        value_type vxvy{};
+        value_type vxvz{};
+        value_type vyvz{};
+        value_type vx{};
+        value_type vy{};
+        value_type vz{};
 
         cosphi = std::cos( degToRad( phi ) );
         sinphi = std::sin( degToRad( phi ) );
@@ -532,40 +572,78 @@ struct matrix4 final {
         vy = ax.y();
         vz = ax.z();
 
-        _data[0][0] = cosphi + ( 1.0 - cosphi ) * vx * vx;
-        _data[0][1] = ( 1.0 - cosphi ) * vxvy + sinphi * vz;
-        _data[0][2] = ( 1.0 - cosphi ) * vxvz - sinphi * vy;
-        _data[0][3] = 0.0f;
+        _data[0] = cosphi + ( 1.0 - cosphi ) * vx * vx;
+        _data[1] = ( 1.0 - cosphi ) * vxvy + sinphi * vz;
+        _data[2] = ( 1.0 - cosphi ) * vxvz - sinphi * vy;
+        _data[3] = 0.0f;
 
-        _data[1][0] = ( 1.0 - cosphi ) * vxvy - sinphi * vz;
-        _data[1][1] = cosphi + ( 1.0 - cosphi ) * vy * vy;
-        _data[1][2] = ( 1.0 - cosphi ) * vyvz + sinphi * vx;
-        _data[1][3] = 0.0f;
+        _data[4] = ( 1.0 - cosphi ) * vxvy - sinphi * vz;
+        _data[5] = cosphi + ( 1.0 - cosphi ) * vy * vy;
+        _data[6] = ( 1.0 - cosphi ) * vyvz + sinphi * vx;
+        _data[7] = 0.0f;
 
-        _data[2][0] = ( 1.0 - cosphi ) * vxvz + sinphi * vy;
-        _data[2][1] = ( 1.0 - cosphi ) * vyvz - sinphi * vx;
-        _data[2][2] = cosphi + ( 1.0 - cosphi ) * vz * vz;
-        _data[2][3] = 0.0f;
+        _data[8] = ( 1.0 - cosphi ) * vxvz + sinphi * vy;
+        _data[9] = ( 1.0 - cosphi ) * vyvz - sinphi * vx;
+        _data[10] = cosphi + ( 1.0 - cosphi ) * vz * vz;
+        _data[11] = 0.0f;
 
-        _data[3][0] = 0.0f;
-        _data[3][1] = 0.0f;
-        _data[3][2] = 0.0f;
-        _data[3][3] = 1.0f;
+        _data[12] = 0.0f;
+        _data[13] = 0.0f;
+        _data[14] = 0.0f;
+        _data[15] = 1.0f;
+    }
+
+    // Returns the first minor: determinant of the 3x3 submatrix obtained by
+    // removing the given column and row.
+    [[nodiscard]]
+    auto firstMinor( size_t col, size_t row ) const -> value_type {
+        std::array<value_type, 9> sub{};
+        size_t i = 0;
+
+        for ( size_t c = 0; c < 4; ++c ) {
+            if ( c == col ) {
+                continue;
+            }
+
+            for ( size_t r = 0; r < 4; ++r ) {
+                if ( r == row ) {
+                    continue;
+                }
+                sub[i] = _data[c * 4 + r];
+                ++i;
+            }
+        }
+
+        return sub[0] * ( sub[4] * sub[8] - sub[7] * sub[5] ) - sub[3] * ( sub[1] * sub[8] - sub[7] * sub[2] ) +
+               sub[6] * ( sub[1] * sub[5] - sub[4] * sub[2] );
     }
 
     auto inverse() const -> self {
-        if ( algebra::determinant( _data ) == value_type{ 0 } ) {
+        const auto det = determinant();
+
+        if ( det == value_type{ 0 } ) {
             return {};
         }
-        return self{ algebra::inverse( _data ) };
+
+        std::array<value_type, 16> inv{};
+
+        for ( size_t i = 0; i < 4; ++i ) {
+            for ( size_t j = 0; j < 4; ++j ) {
+                value_type cof = firstMinor( i, j );
+                if ( ( i + j ) % 2 != 0 ) {
+                    cof = -cof;
+                }
+                inv[j * 4 + i] = cof / det;
+            }
+        }
+        return self{ inv };
     }
 
 private:
-    explicit matrix4( const matrix<value_type, 4, 4>& data )
-        : _data{ data } {}
-
-    matrix<value_type, 4, 4> _data{};
+    std::array<value_type, 16> _data{};
 };
+
+// Free functions.
 
 export template <typename T>
 auto transpose( const matrix4<T>& arg ) -> matrix4<T> {
@@ -638,4 +716,5 @@ auto orthographic( T left, T right, T bottom, T top, T near, T far ) -> matrix4<
 export using matrix4l = matrix4<long long>;
 export using matrix4f = matrix4<float>;
 export using matrix4d = matrix4<double>;
+
 }  // namespace tire::algebra
