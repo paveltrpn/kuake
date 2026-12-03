@@ -88,10 +88,18 @@ Follow it and all will be ok.
   
 - Define module partition (exported module ) level constants as `constexpr auto d_{someName} = type{initializer};`. Prefix `d_` is refer to `#define`.  
   
-### Project specific
-- I place a quake 1 engine related facts and descriptions in `spec` directory, you can watch it when you struggle at implementation.
+- Define module partition level variables as `auto pv_{someName} = type{initializer};`. Prefix `pv_` is refer to "partition variable". Never export it.
   
+### Project specific
 - This project is implementing a quake 1 like engine about.  
+  
+- I place a engine related facts and descriptions in `spec` directory, you can watch it when you struggle at implementation.
+  
+- Specs files with prefix `q_` in thier names refer to original vanilla quake 1 or source ports (like ironvail) facts. This engine
+mechanics not mentioned in `q_` specs.
+
+- Specs files with prefix `k_` in thier names refer to this engine implementation and serves a documentation purposes in primary.
+Original vanilla quake 1 or source ports mechanics not mentioned in `k_` specs.
   
 - Data types conventions:  
 char     = 8 bit signed integer  

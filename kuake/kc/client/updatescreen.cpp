@@ -29,7 +29,7 @@ constexpr auto d_worldScale = float{ 1.0f / 64.0f };
 
 // Static, partition local variable - current frame index.
 namespace {
-uint32_t currentFrame{ 0 };
+uint32_t pv_currentFrame{ 0 };
 }  // namespace
 
 auto KuakeClient::updateScreen() -> void {
@@ -43,7 +43,7 @@ auto KuakeClient::updateScreen() -> void {
 
     // Acquire swapchain image before any submit. On failure nothing is
     // acquired and no semaphore will be signaled — skip the whole frame.
-    if ( !ctxHandle.acquireImage( currentFrame ) ) {
+    if ( !ctxHandle.acquireImage( pv_currentFrame ) ) {
         return;
     }
 
@@ -89,11 +89,11 @@ auto KuakeClient::updateScreen() -> void {
     auto uploadSemaphore = VkSemaphore{};
 
     {
-        auto uploadScope = ctxHandle.uploadCommandScope( currentFrame );
+        auto uploadScope = ctxHandle.uploadCommandScope( pv_currentFrame );
 
         uploadScope.begin();
 
-        _console->uploadCmd( uploadScope.buffer(), currentFrame );
+        _console->uploadCmd( uploadScope.buffer(), pv_currentFrame );
 
         uploadSemaphore = uploadScope.semaphores().front();
 
@@ -101,7 +101,7 @@ auto KuakeClient::updateScreen() -> void {
     }
 
     {
-        auto renderScope = ctxHandle.renderCommandScope( currentFrame, uploadSemaphore );
+        auto renderScope = ctxHandle.renderCommandScope( pv_currentFrame, uploadSemaphore );
 
         renderScope.begin();
 
@@ -117,14 +117,14 @@ auto KuakeClient::updateScreen() -> void {
             _levelLocale->accept( bspVisitor );
         }
 
-        _console->drawCmd( renderScope.buffer(), currentFrame );
+        _console->drawCmd( renderScope.buffer(), pv_currentFrame );
 
         renderScope.end();
     }
 
-    _console->flush( currentFrame );
+    _console->flush( pv_currentFrame );
 
-    currentFrame = ( currentFrame + 1 ) % ctxHandle.framesCount();
+    pv_currentFrame = ( pv_currentFrame + 1 ) % ctxHandle.framesCount();
 };
 
 }  // namespace tire

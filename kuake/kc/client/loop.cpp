@@ -45,6 +45,7 @@ auto KuakeClient::loop() -> void {
     tire::log::notice( "Render loop starts here..." );
 
     auto oldTime = tire::Time::instance().sysDoubleTime();
+
     // Host_frame, actually.
     while ( _isRun ) {
         // glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN );
