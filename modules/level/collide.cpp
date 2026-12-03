@@ -1,6 +1,5 @@
 module;
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -12,10 +11,14 @@ module;
 
 export module level : collide;
 
+import algebra;
+
 import : bspfile;
 import : entities;
 
 namespace tire {
+
+using namespace algebra;
 
 // ============================================================================
 // ============== HullSct =====================================================
@@ -29,8 +32,8 @@ export struct HullSct {
     std::span<const DsClipNode> _clipNodes{};
     std::span<const DPlane> _planes{};
 
-    std::array<float, 3> _clipMins{};
-    std::array<float, 3> _clipMaxs{};
+    vector3f _clipMins{};
+    vector3f _clipMaxs{};
 };
 
 // ============================================================================

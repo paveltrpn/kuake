@@ -10,9 +10,12 @@ export module server : phys;
 
 import protocol;
 import level;
+import algebra;
 import log;
 
 namespace tire {
+
+using namespace algebra;
 
 namespace {
 
@@ -48,9 +51,9 @@ constexpr size_t d_maxClipPlanes{ 5 };        // MAX_CLIP_PLANES
 // ============================================================================
 
 export struct PlayerStateSct {
-    std::array<float, 3> _origin{};
-    std::array<float, 3> _velocity{};
-    std::array<float, 3> _viewAngles{};
+    vector3f _origin{};
+    vector3f _velocity{};
+    vector3f _viewAngles{};
 
     // FL_ONGROUND parity: true while standing on a walkable surface.
     bool _onground{ false };
@@ -64,14 +67,15 @@ export struct PlayerStateSct {
 // PutClientInServer +1 qu z nudge, yaw comes from the spot angle.
 export auto playerSpawn( const SpawnPointSct& spot ) -> PlayerStateSct {
     auto state = PlayerStateSct{};
-    state._origin = { spot._origin[0], spot._origin[1], spot._origin[2] + 1.0f };
+    state._origin = spot._origin;
+    state._origin[2] += 1.0f;
     state._viewAngles = { 0.0f, spot._yaw, 0.0f };
 
     return state;
 }
 
 // Calculate planar wish velocity (mirrors SV_AirMove wishvel calculation).
-export auto playerWishVelocity( const PlayerStateSct& state, const sproto::UserCmdSct& cmd ) -> std::array<float, 3> {
+export auto playerWishVelocity( const PlayerStateSct& state, const sproto::UserCmdSct& cmd ) -> vector3f {
     (void)state;
 
     const auto yawRad = cmd._viewAngles[1] * ( std::numbers::pi_v<float> / 180.0f );
@@ -115,8 +119,7 @@ export auto playerApplyFriction( PlayerStateSct& state, float dt ) -> void {
 }
 
 // Acceleration (Exact match for SV_Accelerate).
-export auto playerAccelerate( PlayerStateSct& state, const std::array<float, 3>& wishDir, float wishSpeed, float dt )
-    -> void {
+export auto playerAccelerate( PlayerStateSct& state, const vector3f& wishDir, float wishSpeed, float dt ) -> void {
     const auto currentSpeed = state._velocity[0] * wishDir[0] + state._velocity[1] * wishDir[1];
     const auto addSpeed = wishSpeed - currentSpeed;
 
@@ -133,16 +136,14 @@ export auto playerAccelerate( PlayerStateSct& state, const std::array<float, 3>&
 // Air acceleration (SV_AirAccelerate / PM_AirAccelerate parity): the wish
 // speed is capped at 30 for the velocity deficit, the acceleration term
 // still uses the full wish speed so air control stays responsive.
-export auto playerAirAccelerate( PlayerStateSct& state, const std::array<float, 3>& wishDir, float wishSpeed, float dt )
-    -> void {
+export auto playerAirAccelerate( PlayerStateSct& state, const vector3f& wishDir, float wishSpeed, float dt ) -> void {
     auto wishSpd = wishSpeed;
 
     if ( wishSpd > d_airWishCap ) {
         wishSpd = d_airWishCap;
     }
 
-    const auto currentSpeed = ( state._velocity[0] * wishDir[0] ) + ( state._velocity[1] * wishDir[1] ) +
-                              ( state._velocity[2] * wishDir[2] );
+    const auto currentSpeed = state._velocity.dot( wishDir );
     const auto addSpeed = wishSpd - currentSpeed;
 
     if ( addSpeed <= 0.0f ) {
@@ -155,9 +156,7 @@ export auto playerAirAccelerate( PlayerStateSct& state, const std::array<float, 
         accelSpeed = addSpeed;
     }
 
-    state._velocity[0] += accelSpeed * wishDir[0];
-    state._velocity[1] += accelSpeed * wishDir[1];
-    state._velocity[2] += accelSpeed * wishDir[2];
+    state._velocity += wishDir * accelSpeed;
 }
 
 // Velocity bound (SV_CheckVelocity parity): clamps every component to the
@@ -176,21 +175,16 @@ export auto playerCheckVelocity( PlayerStateSct& state ) -> void {
 
 // Slides a velocity off a plane (SV_ClipVelocity parity): the given
 // overbounce backoff, components inside the stop epsilon are zeroed.
-auto clipVelocity( const std::array<float, 3>& in, const std::array<float, 3>& normal, float overbounce )
-    -> std::array<float, 3> {
-    const auto backoff = ( in[0] * normal[0] ) + ( in[1] * normal[1] ) + ( in[2] * normal[2] );
+auto clipVelocity( const vector3f& in, const vector3f& normal, float overbounce ) -> vector3f {
+    const auto backoff = in.dot( normal );
     const auto scaled = backoff * overbounce;
 
-    auto out = std::array<float, 3>{};
+    auto out = in - ( normal * scaled );
 
     for ( size_t i = 0; i < 3; ++i ) {
-        auto value = in[i] - ( normal[i] * scaled );
-
-        if ( ( value < d_stopEpsilon ) && ( value > -d_stopEpsilon ) ) {
-            value = 0.0f;
+        if ( ( out[i] < d_stopEpsilon ) && ( out[i] > -d_stopEpsilon ) ) {
+            out[i] = 0.0f;
         }
-
-        out[i] = value;
     }
 
     return out;
@@ -203,8 +197,8 @@ auto clipVelocity( const std::array<float, 3>& in, const std::array<float, 3>& n
 // Working result of one full slide attempt: moved origin, clipped velocity
 // and whether a plane blocked the move.
 export struct FlyMoveSct {
-    std::array<float, 3> _origin{};
-    std::array<float, 3> _velocity{};
+    vector3f _origin{};
+    vector3f _velocity{};
     bool _blocked{ false };
 };
 
@@ -213,8 +207,7 @@ export struct FlyMoveSct {
 // there is no tunneling. A start inside solid freezes the move with zero
 // velocity (Quake stuck behavior), hits advance the origin and clip the
 // velocity against the accumulated planes with a two-plane crease fallback.
-export auto flyMove( const HullSct& hull, std::array<float, 3> origin, const std::array<float, 3>& velocity, float dt )
-    -> FlyMoveSct {
+export auto flyMove( const HullSct& hull, vector3f origin, const vector3f& velocity, float dt ) -> FlyMoveSct {
     auto result = FlyMoveSct{};
     result._origin = origin;
     result._velocity = velocity;
@@ -223,7 +216,7 @@ export auto flyMove( const HullSct& hull, std::array<float, 3> origin, const std
 
     auto originalVelocity = velocity;
 
-    auto planes = std::array<std::array<float, 3>, d_maxClipPlanes>{};
+    auto planes = std::array<vector3f, d_maxClipPlanes>{};
     auto numPlanes = size_t{ 0 };
 
     auto timeLeft = dt;
@@ -233,11 +226,7 @@ export auto flyMove( const HullSct& hull, std::array<float, 3> origin, const std
             break;
         }
 
-        auto end = std::array<float, 3>{};
-
-        for ( size_t i = 0; i < 3; ++i ) {
-            end[i] = result._origin[i] + ( timeLeft * result._velocity[i] );
-        }
+        auto end = result._origin + ( result._velocity * timeLeft );
 
         const auto trace = traceBox( hull, result._origin, d_playerMins, d_playerMaxs, end );
 
@@ -281,7 +270,7 @@ export auto flyMove( const HullSct& hull, std::array<float, 3> origin, const std
 
         // Modify the original velocity so it parallels all accumulated
         // planes, the first clip that survives every other plane wins.
-        auto clipped = std::array<float, 3>{};
+        auto clipped = vector3f{};
         auto found = false;
 
         for ( size_t i = 0; i < numPlanes; ++i ) {
@@ -294,8 +283,7 @@ export auto flyMove( const HullSct& hull, std::array<float, 3> origin, const std
                     continue;
                 }
 
-                const auto facing = ( clipped[0] * planes[j][0] ) + ( clipped[1] * planes[j][1] ) +
-                                    ( clipped[2] * planes[j][2] );
+                const auto facing = clipped.dot( planes[j] );
 
                 if ( facing < 0.0f ) {
                     ok = false;
@@ -325,14 +313,11 @@ export auto flyMove( const HullSct& hull, std::array<float, 3> origin, const std
             const auto a = planes[0];
             const auto b = planes[1];
 
-            const auto dir = std::array<float, 3>{ ( a[1] * b[2] ) - ( a[2] * b[1] ),
-                                                   ( a[2] * b[0] ) - ( a[0] * b[2] ),
-                                                   ( a[0] * b[1] ) - ( a[1] * b[0] ) };
+            const auto dir = a.cross( b );
 
-            const auto along = ( dir[0] * primalVelocity[0] ) + ( dir[1] * primalVelocity[1] ) +
-                               ( dir[2] * primalVelocity[2] );
+            const auto along = dir.dot( primalVelocity );
 
-            result._velocity = { dir[0] * along, dir[1] * along, dir[2] * along };
+            result._velocity = dir * along;
         }
     }
 
@@ -360,7 +345,7 @@ export auto stepSlideMove( PlayerStateSct& state, const HullSct& hull, bool allo
     }
 
     // Probe the headroom above the start position first.
-    const auto upEnd = std::array<float, 3>{ startOrigin[0], startOrigin[1], startOrigin[2] + d_stepHeight };
+    const auto upEnd = vector3f{ startOrigin[0], startOrigin[1], startOrigin[2] + d_stepHeight };
 
     const auto upTrace = traceBox( hull, startOrigin, d_playerMins, d_playerMaxs, upEnd );
 
@@ -369,14 +354,12 @@ export auto stepSlideMove( PlayerStateSct& state, const HullSct& hull, bool allo
     }
 
     // Redo the slide from the raised position with the original velocity.
-    const auto raisedOrigin =
-        std::array<float, 3>{ startOrigin[0], startOrigin[1], startOrigin[2] + d_stepHeight };
+    const auto raisedOrigin = vector3f{ startOrigin[0], startOrigin[1], startOrigin[2] + d_stepHeight };
 
     auto stepped = flyMove( hull, raisedOrigin, primalVelocity, dt );
 
     // Trace down the step height, only a walkable landing counts.
-    const auto downEnd =
-        std::array<float, 3>{ stepped._origin[0], stepped._origin[1], stepped._origin[2] - d_stepHeight };
+    const auto downEnd = vector3f{ stepped._origin[0], stepped._origin[1], stepped._origin[2] - d_stepHeight };
 
     const auto downTrace = traceBox( hull, stepped._origin, d_playerMins, d_playerMaxs, downEnd );
 
@@ -415,7 +398,7 @@ export auto playerCategorizePosition( PlayerStateSct& state, const HullSct& hull
         return;
     }
 
-    const auto downEnd = std::array<float, 3>{ state._origin[0], state._origin[1], state._origin[2] - 2.0f };
+    const auto downEnd = vector3f{ state._origin[0], state._origin[1], state._origin[2] - 2.0f };
 
     const auto trace = traceBox( hull, state._origin, d_playerMins, d_playerMaxs, downEnd );
 
@@ -459,7 +442,7 @@ export auto playerApplyUserCmd( PlayerStateSct& state, const sproto::UserCmdSct&
 
     // Normalize wish direction and clamp wish speed.
     auto wishSpeed = std::hypot( wish[0], wish[1] );
-    auto wishDir = std::array<float, 3>{ 0.0f, 0.0f, 0.0f };
+    auto wishDir = vector3f{};
 
     if ( wishSpeed > 0.0f ) {
         const auto invWishSpeed = 1.0f / wishSpeed;

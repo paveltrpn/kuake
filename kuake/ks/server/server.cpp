@@ -282,11 +282,13 @@ private:
                 // tick dt, never the inter-MOVE interval.
                 playerApplyUserCmd( _playerState, *cmd, tickDt, _world.worldHull() );
 
-                const auto snapshot = sproto::SnapshotSct{ ._origin = _playerState._origin,
-                                                           ._velocity = _playerState._velocity,
-                                                           ._viewAngles = _playerState._viewAngles,
-                                                           ._sequence = cmd->_sequence,
-                                                           ._serverTime = static_cast<float>( Time::sysDoubleTime() ) };
+                const auto snapshot = sproto::SnapshotSct{
+                    ._origin = { _playerState._origin[0], _playerState._origin[1], _playerState._origin[2] },
+                    ._velocity = { _playerState._velocity[0], _playerState._velocity[1], _playerState._velocity[2] },
+                    ._viewAngles = { _playerState._viewAngles[0], _playerState._viewAngles[1],
+                                     _playerState._viewAngles[2] },
+                    ._sequence = cmd->_sequence,
+                    ._serverTime = static_cast<float>( Time::sysDoubleTime() ) };
 
                 const auto snapshotPayload = sproto::encodeSnapshot( snapshot );
 

@@ -12,7 +12,11 @@ module;
 
 export module level : bspfile;
 
+import algebra;
+
 namespace tire {
+
+using namespace algebra;
 
 // Directory entry.
 export struct DEntry {
@@ -112,9 +116,9 @@ export constexpr auto d_headerLumps = int32_t{ 15 };
 
 // Sub-model with its own BSP tree, bounds and hull roots.
 export struct DModel {
-    std::array<float, 3> _mins{};
-    std::array<float, 3> _maxs{};
-    std::array<float, 3> _origin{};
+    vector3f _mins{};
+    vector3f _maxs{};
+    vector3f _origin{};
     std::array<int32_t, d_maxMapHulls> _headnode{};
     int32_t _visLeafs{};  // not including the solid leaf 0
     int32_t _firstFace{};
@@ -148,7 +152,7 @@ export struct Miptex64 {
 
 // Vertex position.
 export struct DVertex {
-    std::array<float, 3> _point{};
+    vector3f _point{};
 };
 
 // 0-2 are axial planes
@@ -163,7 +167,7 @@ export constexpr auto d_planeAnyZ = int32_t{ 5 };
 
 // Plane definition.
 export struct DPlane {
-    std::array<float, 3> _normal{};
+    vector3f _normal{};
     float _dist{};
     int32_t _type{};  // d_planeX - d_planeAnyZ ?remove? trivial to regenerate
 };
@@ -208,8 +212,8 @@ export struct Dl1Node {
 export struct Dl2Node {
     int32_t _planeNum{};
     std::array<int32_t, 2> _children{};  // negative numbers are -(leafs+1), not nodes
-    std::array<float, 3> _mins{};        // for sphere culling
-    std::array<float, 3> _maxs{};
+    vector3f _mins{};                    // for sphere culling
+    vector3f _maxs{};
     uint32_t _firstFace{};
     uint32_t _numFaces{};  // counting both sides
 };
@@ -228,7 +232,7 @@ export struct DlClipNode {
 
 /* Texture mapping info for a face */
 export struct TexInfo {
-    std::array<std::array<float, 4>, 2> _vecs{};  // [s/t][xyz offset]
+    std::array<vector4f, 2> _vecs{};  // [s/t][xyz offset]
     int32_t _miptex{};
     int32_t _flags{};
 };
@@ -318,8 +322,8 @@ export struct Dl2Leaf {
     int32_t _contents{};
     int32_t _visOffset{};  // -1 = no visibility info
 
-    std::array<float, 3> _mins{};  // for frustum culling
-    std::array<float, 3> _maxs{};
+    vector3f _mins{};  // for frustum culling
+    vector3f _maxs{};
 
     uint32_t _firstMarkSurface{};
     uint32_t _numMarkSurfaces{};

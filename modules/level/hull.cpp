@@ -1,22 +1,25 @@
 module;
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 
 export module level : hull;
+
+import algebra;
 
 import : bspfile;
 import : collide;
 
 namespace tire {
 
+using namespace algebra;
+
 // Near-side midpoint offset for the trace crossing point (world.c parity).
 constexpr auto d_distEpsilon = float{ 0.03125f };
 
 // Plane hit by a trace, unit normal and plane distance.
 export struct TracePlaneSct {
-    std::array<float, 3> _normal{};
+    vector3f _normal{};
     float _dist{};
 };
 
@@ -34,25 +37,19 @@ export struct TraceSct {
 
     float _fraction{ 1.0f };
 
-    std::array<float, 3> _endPos{};
+    vector3f _endPos{};
 
     TracePlaneSct _plane{};
 };
 
-// Dot product of two 3-vectors.
-auto dot3( const std::array<float, 3>& a, const std::array<float, 3>& b ) -> float {
-    //
-    return ( a[0] * b[0] ) + ( a[1] * b[1] ) + ( a[2] * b[2] );
-}
-
 // Contents at a point inside the hull (SV_HullPointContents parity): walks
 // the clipnode tree down to the first negative contents value.
-auto hullPointContents( const HullSct& hull, int32_t num, const std::array<float, 3>& p ) -> int32_t {
+auto hullPointContents( const HullSct& hull, int32_t num, const vector3f& p ) -> int32_t {
     while ( num >= 0 ) {
         const auto& node = hull._clipNodes[static_cast<size_t>( num )];
         const auto& plane = hull._planes[static_cast<size_t>( node._planeNum )];
 
-        const auto d = dot3( plane._normal, p ) - plane._dist;
+        const auto d = plane._normal.dot( p ) - plane._dist;
 
         if ( d < 0.0f ) {
             num = node._children[1];
@@ -68,8 +65,8 @@ auto hullPointContents( const HullSct& hull, int32_t num, const std::array<float
 // negative children are leaf contents, the crossing midpoint is offset
 // d_distEpsilon into the near side and a solid impact records the plane.
 // The updated trace is returned through every recursion level.
-auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f, const std::array<float, 3>& p1,
-                         const std::array<float, 3>& p2, TraceSct trace ) -> TraceSct {
+auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f, const vector3f& p1,
+                         const vector3f& p2, TraceSct trace ) -> TraceSct {
     if ( num < 0 ) {
         if ( num != d_contentsSolid ) {
             trace._allSolid = false;
@@ -89,8 +86,8 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
     const auto& node = hull._clipNodes[static_cast<size_t>( num )];
     const auto& plane = hull._planes[static_cast<size_t>( node._planeNum )];
 
-    const auto t1 = dot3( plane._normal, p1 ) - plane._dist;
-    const auto t2 = dot3( plane._normal, p2 ) - plane._dist;
+    const auto t1 = plane._normal.dot( p1 ) - plane._dist;
+    const auto t2 = plane._normal.dot( p2 ) - plane._dist;
 
     if ( ( t1 >= 0.0f ) && ( t2 >= 0.0f ) ) {
         return recursiveHullCheck( hull, node._children[0], p1f, p2f, p1, p2, trace );
@@ -119,11 +116,7 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
 
     auto midf = p1f + ( ( p2f - p1f ) * frac );
 
-    auto mid = std::array<float, 3>{};
-
-    for ( size_t i = 0; i < 3; ++i ) {
-        mid[i] = p1[i] + ( ( p2[i] - p1[i] ) * frac );
-    }
+    auto mid = p1 + ( ( p2 - p1 ) * frac );
 
     auto side = int32_t{ 0 };
 
@@ -145,10 +138,7 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
     }
 
     if ( side == 1 ) {
-        for ( size_t i = 0; i < 3; ++i ) {
-            trace._plane._normal[i] = -plane._normal[i];
-        }
-
+        trace._plane._normal = -plane._normal;
         trace._plane._dist = -plane._dist;
     } else {
         trace._plane._normal = plane._normal;
@@ -169,9 +159,7 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
 
         midf = p1f + ( ( p2f - p1f ) * frac );
 
-        for ( size_t i = 0; i < 3; ++i ) {
-            mid[i] = p1[i] + ( ( p2[i] - p1[i] ) * frac );
-        }
+        mid = p1 + ( ( p2 - p1 ) * frac );
     }
 
     trace._fraction = midf;
@@ -185,30 +173,22 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
 // traced box mins, zero for the standing player box against hull 1). A
 // pass-through trace reports the full endpoint, an impact reports the
 // crossing point shifted back to world space.
-export auto traceBox( const HullSct& hull, const std::array<float, 3>& start, const std::array<float, 3>& mins,
-                      const std::array<float, 3>& maxs, const std::array<float, 3>& end ) -> TraceSct {
+export auto traceBox( const HullSct& hull, const vector3f& start, const vector3f& mins, const vector3f& maxs,
+                      const vector3f& end ) -> TraceSct {
     (void)maxs;
 
     auto trace = TraceSct{};
     trace._allSolid = true;
     trace._endPos = end;
 
-    auto offset = std::array<float, 3>{};
-    auto startLocal = std::array<float, 3>{};
-    auto endLocal = std::array<float, 3>{};
-
-    for ( size_t i = 0; i < 3; ++i ) {
-        offset[i] = hull._clipMins[i] - mins[i];
-        startLocal[i] = start[i] - offset[i];
-        endLocal[i] = end[i] - offset[i];
-    }
+    const auto offset = hull._clipMins - mins;
+    const auto startLocal = start - offset;
+    const auto endLocal = end - offset;
 
     trace = recursiveHullCheck( hull, hull._firstClipNode, 0.0f, 1.0f, startLocal, endLocal, trace );
 
     if ( trace._fraction != 1.0f ) {
-        for ( size_t i = 0; i < 3; ++i ) {
-            trace._endPos[i] += offset[i];
-        }
+        trace._endPos += offset;
     }
 
     if ( trace._allSolid ) {

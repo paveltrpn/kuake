@@ -313,9 +313,7 @@ private:
 
                 // Positions stay in quake orientation, Z is up in the
                 // engine world convention.
-                vertex._position[0] = position[0];
-                vertex._position[1] = position[1];
-                vertex._position[2] = position[2];
+                vertex._position = position;
 
                 // Texture coordinates are computed on the raw quake position.
                 vertex._texCoord[0] = ( ( position[0] * texInfo._vecs[0][0] ) + ( position[1] * texInfo._vecs[0][1] ) +

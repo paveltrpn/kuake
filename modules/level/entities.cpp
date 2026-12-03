@@ -1,6 +1,5 @@
 module;
 
-#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <optional>
@@ -11,9 +10,13 @@ module;
 
 export module level : entities;
 
+import algebra;
+
 import : bspfile;
 
 namespace tire {
+
+using namespace algebra;
 
 // COM_Parse style tokenizer for the entity text: skips whitespace, reads
 // quoted strings with the quotes stripped and single character braces.
@@ -159,7 +162,7 @@ export auto parseEntities( std::string_view text ) -> std::vector<EntitySct> {
 
 // Map spawn spot: origin at feet level and the yaw from the angle key.
 export struct SpawnPointSct {
-    std::array<float, 3> _origin{};
+    vector3f _origin{};
     float _yaw{};
 };
 
@@ -180,7 +183,7 @@ export auto findSpawnPoint( const std::vector<EntitySct>& entities ) -> std::opt
             return std::nullopt;
         }
 
-        auto origin = std::array<float, 3>{};
+        auto origin = vector3f{};
 
         if ( std::sscanf( originText.value().c_str(), "%f %f %f", &origin[0], &origin[1], &origin[2] ) != 3 ) {
             return std::nullopt;
