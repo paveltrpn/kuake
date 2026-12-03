@@ -299,7 +299,7 @@ export struct Console
                       float stringGap = 2.8f ) -> void {
         const auto pageOffset = pageOffsetY( static_cast<int>( page ) );
         const auto z = 0.0f;
-        const auto backdropColor = Colorf{ "#b852ac33" };
+        const auto backdropColor = Colorf{ "#b852ac10" };
 
         auto maxWidth = 0.0f;
 

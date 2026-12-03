@@ -27,20 +27,10 @@ namespace tire {
 // ~ 5 u/s. Tunable.
 constexpr auto d_worldScale = float{ 1.0f / 64.0f };
 
+// Static, partition local variable - current frame index.
 namespace {
-
-//
 uint32_t currentFrame{ 0 };
-
 }  // namespace
-
-auto KuakeClient::preLoop() -> void {
-    if ( !_scene.get() ) {
-        tire::log::fatal( "No scene attached!!!" );
-    }
-
-    tire::log::notice( "Render loop starts here..." );
-}
 
 auto KuakeClient::updateScreen() -> void {
     auto& ctxHandle = tire::Context::instance();
@@ -65,9 +55,9 @@ auto KuakeClient::updateScreen() -> void {
     if ( _clientState._lastSnapshot.has_value() ) {
         const auto& snapshot = _clientState._lastSnapshot.value();
 
-        const auto eye = algebra::vector3f{ snapshot._origin[0] * d_worldScale,
-                                            snapshot._origin[1] * d_worldScale,
-                                            snapshot._origin[2] * d_worldScale + static_cast<float>( d_defaultViewHeight ) * d_worldScale };
+        const auto eye = algebra::vector3f{
+            snapshot._origin[0] * d_worldScale, snapshot._origin[1] * d_worldScale,
+            snapshot._origin[2] * d_worldScale + static_cast<float>( d_defaultViewHeight ) * d_worldScale };
 
         _scene->camera()->setEye( eye );
 
@@ -85,12 +75,11 @@ auto KuakeClient::updateScreen() -> void {
     if ( _clientState._lastSnapshot.has_value() ) {
         const auto& snapshot = _clientState._lastSnapshot.value();
 
-        _console->snapshotData( true,
-                                snapshot._sequence,
-                                snapshot._serverTime,
-                                algebra::vector3f{ snapshot._origin[0], snapshot._origin[1], snapshot._origin[2] },
-                                algebra::vector3f{ snapshot._velocity[0], snapshot._velocity[1], snapshot._velocity[2] },
-                                algebra::vector3f{ snapshot._viewAngles[0], snapshot._viewAngles[1], snapshot._viewAngles[2] } );
+        _console->snapshotData(
+            true, snapshot._sequence, snapshot._serverTime,
+            algebra::vector3f{ snapshot._origin[0], snapshot._origin[1], snapshot._origin[2] },
+            algebra::vector3f{ snapshot._velocity[0], snapshot._velocity[1], snapshot._velocity[2] },
+            algebra::vector3f{ snapshot._viewAngles[0], snapshot._viewAngles[1], snapshot._viewAngles[2] } );
     } else {
         _console->snapshotData( false, 0u, 0.0f, {}, {}, {} );
     }
@@ -137,21 +126,5 @@ auto KuakeClient::updateScreen() -> void {
 
     currentFrame = ( currentFrame + 1 ) % ctxHandle.framesCount();
 };
-
-auto KuakeClient::postLoop() -> void {
-    tire::log::info( "wait device idle..." );
-
-    // We should wait for the logical device to finish operations
-    // before exiting mainLoop and destroying the window.
-    vkDeviceWaitIdle( tire::Context::instance().device() );
-};
-
-auto KuakeClient::attachScene( std::shared_ptr<tire::Scene> scene ) -> void {
-    if ( _scene.get() ) {
-        tire::log::fatal( "Can not attach scene twice!" );
-    }
-
-    _scene = std::move( scene );
-}
 
 }  // namespace tire

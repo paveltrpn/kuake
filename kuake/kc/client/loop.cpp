@@ -5,6 +5,9 @@ module;
 #include <uv.h>
 #include <span>
 
+#include <vulkan/vulkan.h>
+#include <vulkan/vulkan_core.h>
+
 export module client : loop;
 
 import common;
@@ -22,7 +25,7 @@ namespace tire {
 constexpr auto d_serverHost = std::string_view{ "127.0.0.1" };
 constexpr auto d_serverPort = uint16_t{ 45454 };
 
-auto KuakeClient::loop() -> void {
+auto KuakeClient::preLoop() -> void {
     // Server connection session: its coroutines run on the libuv thread,
     // the render loop below only talks to them via the non-blocking
     // session API.
@@ -36,11 +39,14 @@ auto KuakeClient::loop() -> void {
     attachScene( bsp._scene );
 
     _levelLocale = bsp._levelLocale;
+}
 
+auto KuakeClient::loop() -> void {
     preLoop();
 
-    auto oldTime = tire::Time::instance().sysDoubleTime();
+    tire::log::notice( "Render loop starts here..." );
 
+    auto oldTime = tire::Time::instance().sysDoubleTime();
     // Host_frame, actually.
     while ( _isRun ) {
         // glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN );
@@ -71,39 +77,28 @@ auto KuakeClient::loop() -> void {
     }
 
     postLoop();
+}
+
+auto KuakeClient::postLoop() -> void {
+    tire::log::info( "wait device idle..." );
+
+    // We should wait for the logical device to finish operations
+    // before exiting mainLoop and destroying the window.
+    vkDeviceWaitIdle( tire::Context::instance().device() );
 
     // Rejects new session work; the uv-thread coroutines are joined by the
     // NetSession destructor when this object dies.
     _session.close();
 
     windowShouldClose();
-}
+};
 
-auto KuakeClient::sendKeyEvents() -> void {
-    // Drain collected input events.
-    const auto intent = collect();
-
-    if ( _session.status() != NetSessionStatus::CONNECTED ) {
-        return;
+auto KuakeClient::attachScene( std::shared_ptr<tire::Scene> scene ) -> void {
+    if ( _scene.get() ) {
+        tire::log::fatal( "Can not attach scene twice!" );
     }
 
-    if ( _clientState._signonState != sproto::SignonEnum::SPAWNED ) {
-        return;
-    }
-
-    const auto cmd = sproto::buildUserCmd( intent, _clientState._nextUserCmdSequence );
-
-    // Encode: the encode parameter is the wire clientTime per spec, the
-    // cmd's own field is only meaningful after a decode.
-    const auto payload = sproto::encodeUserCmd( cmd, static_cast<float>( tire::Time::sysDoubleTime() ) );
-
-    const auto sendStatus = _session.trySend( payload );
-
-    // Bump the sequence only on a successful queue: a failed send stays
-    // silent and retries next frame with the same sequence.
-    if ( sendStatus == 0 ) {
-        ++_clientState._nextUserCmdSequence;
-    }
+    _scene = std::move( scene );
 }
 
 auto KuakeClient::sendSpawnMe() -> void {

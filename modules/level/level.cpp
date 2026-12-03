@@ -53,6 +53,7 @@ public:
     ~Level() = default;
 
     // Get current level graph root to traverse it. Consumed by render.
+    [[nodiscard]]
     auto levelGraph() const -> std::shared_ptr<Locale> {
         //
         return _levelGraph;

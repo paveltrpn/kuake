@@ -55,7 +55,11 @@ import : color;
 
 namespace tire {
 
-enum class TgaCompress { NONE = 2, RLE = 10 };
+enum class TgaCompress {
+    //
+    NONE = 2,
+    RLE = 10
+};
 
 struct STGAHeader {
     uint8_t identsize;
@@ -68,7 +72,6 @@ struct STGAHeader {
     uint16_t ystart;
     uint16_t width;
     uint16_t height;
-    // NOTE: bit per pixel, not channels count.
     uint8_t bits;
     uint8_t descriptor;
 };

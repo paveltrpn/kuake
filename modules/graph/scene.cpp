@@ -39,7 +39,8 @@ public:
 
     ~Scene() = default;
 
-    [[nodiscard]] auto camera() const -> std::shared_ptr<FlyCamera> {
+    [[nodiscard]]
+    auto camera() const -> std::shared_ptr<FlyCamera> {
         //
         return _camera;
     }
