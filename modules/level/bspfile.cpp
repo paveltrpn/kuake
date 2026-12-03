@@ -379,20 +379,25 @@ export auto bspParseErrorMessage( BspParseError error, int32_t version ) -> std:
         case BspParseError::DataTooSmall: {
             return std::format( "bsp: data too small: header requires {} bytes", sizeof( DHeader ) );
         }
+
         case BspParseError::BadVersion: {
             return std::format( "bsp: unsupported version: {}, expected {}", version, d_bspVersion );
         }
+
         case BspParseError::TruncatedData: {
-            return "bsp: truncated data, lump or texture data exceeds file bounds";
+            return std::format( "bsp: truncated data, lump or texture data exceeds file bounds" );
         }
+
         case BspParseError::BadLumpSize: {
-            return "bsp: lump size is not a multiple of the element size";
+            return std::format( "bsp: lump size is not a multiple of the element size" );
         }
+
         case BspParseError::BadReference: {
-            return "bsp: index reference out of range";
+            return std::format( "bsp: index reference out of range" );
         }
+
         default: {
-            return "bsp: unknown parsing error";
+            return std::format( "bsp: unknown parsing error" );
         }
     }
 }
