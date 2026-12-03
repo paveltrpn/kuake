@@ -4,6 +4,7 @@ module;
 #include <cmath>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <tuple>
 #include <utility>
 
@@ -307,6 +308,8 @@ private:
 
 export using vector3f = vector3<float>;
 export using vector3d = vector3<double>;
+export using vector3i = vector3<int32_t>;
+export using vector3u8 = vector3<uint8_t>;
 
 // Free functions.
 

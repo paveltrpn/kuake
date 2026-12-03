@@ -553,4 +553,34 @@ requires std::floating_point<typename V::value_type> auto packSnorm( const V& v 
     return temp;
 }
 
+/**
+ * Component-wise unpack of a plain 0..255 uint8_t vector to a float vector,
+ * range is preserved, no normalization.
+ */
+export template <IsVector V>
+requires std::same_as<typename V::value_type, uint8_t> auto unpackU8( const V& v )
+    -> typename V::template rebind<float> {
+    auto temp = typename V::template rebind<float>{};
+    for ( size_t i = 0; i < V::size; ++i ) {
+        temp[i] = static_cast<float>( v[i] );
+    }
+    return temp;
+}
+
+/**
+ * Component-wise pack of a float vector into a plain 0..255 uint8_t vector,
+ * round-half-up and clamped into the u8 range.
+ */
+export template <IsVector V>
+requires std::floating_point<typename V::value_type> auto packU8( const V& v ) -> typename V::template rebind<uint8_t> {
+    using T = typename V::value_type;
+
+    auto temp = typename V::template rebind<uint8_t>{};
+    for ( size_t i = 0; i < V::size; ++i ) {
+        temp[i] = static_cast<uint8_t>(
+            clamp( v[i], T{ 0 }, T{ std::numeric_limits<uint8_t>::max() } ) + T{ 0.5 } );
+    }
+    return temp;
+}
+
 }  // namespace tire::algebra

@@ -15,6 +15,7 @@ module;
 
 export module mdl : buffer;
 
+import algebra;
 import : structs;
 import : anorms;
 import : mdl;
@@ -153,12 +154,11 @@ export struct MdlBuffer final {
 
                     const auto& packed = pose._verts[vertexIndex];
 
-                    vertexData[corner * 6 + 0] =
-                        header._scale[0] * static_cast<float>( packed._v[0] ) + header._translate[0];
-                    vertexData[corner * 6 + 1] =
-                        header._scale[1] * static_cast<float>( packed._v[1] ) + header._translate[1];
-                    vertexData[corner * 6 + 2] =
-                        header._scale[2] * static_cast<float>( packed._v[2] ) + header._translate[2];
+                    const auto position = ( unpackU8( packed._v ) * header._scale ) + header._translate;
+
+                    vertexData[corner * 6 + 0] = position[0];
+                    vertexData[corner * 6 + 1] = position[1];
+                    vertexData[corner * 6 + 2] = position[2];
 
                     // Per-vertex normal from the anorms table, selected by the
                     // pose vertex normal index (alias mdl spec). Indices past

@@ -8,7 +8,11 @@ module;
 
 export module mdl : structs;
 
+import algebra;
+
 namespace tire {
+
+using namespace algebra;
 
 export constexpr auto d_mdlNameSize = size_t{ 16 };
 
@@ -75,10 +79,10 @@ export struct MdlHeader {
     int32_t _ident{};    // magic number: "IDPO"
     int32_t _version{};  // version: 6
 
-    std::array<float, 3> _scale{};      // scale factor
-    std::array<float, 3> _translate{};  // translation vector
+    vector3f _scale{};      // scale factor
+    vector3f _translate{};  // translation vector
     float _boundingRadius{};
-    std::array<float, 3> _eyePosition{};  // eyes' position
+    vector3f _eyePosition{};  // eyes' position
 
     int32_t _numSkins{};    // number of textures
     int32_t _skinWidth{};   // texture width
@@ -110,14 +114,14 @@ export struct MdlTexCoord {
 
 /* Triangle info */
 export struct MdlTriangle {
-    int32_t _facesFront{};             // 0 = backface, 1 = frontface
-    std::array<int32_t, 3> _vertex{};  // vertex indices
+    int32_t _facesFront{};  // 0 = backface, 1 = frontface
+    vector3i _vertex{};     // vertex indices
 };
 
 /* Compressed vertex */
 export struct MdlVertex {
-    std::array<uint8_t, 3> _v{};  // vertex position, packed
-    uint8_t _normalIndex{};       // index into the normal table
+    vector3u8 _v{};          // vertex position, packed
+    uint8_t _normalIndex{};  // index into the normal table
 };
 
 /* Simple frame */
