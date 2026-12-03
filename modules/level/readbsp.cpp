@@ -5,7 +5,6 @@ module;
 #include <cstdint>
 #include <cstring>
 #include <expected>
-#include <print>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -13,16 +12,20 @@ module;
 
 export module level : readbsp;
 
+import algebra;
+
 import : bspfile;
 
 namespace tire {
 
+using namespace algebra;
+
 // Vertex of an expanded face, position is transformed to GL orientation and
 // texture coordinates are mapped from the raw quake position.
 export struct BspVertex {
-    std::array<float, 3> _position{};
-    std::array<float, 2> _texCoord{};
-    std::array<float, 3> _normal{};
+    vector3f _position{};
+    vector2f _texCoord{};
+    vector3f _normal{};
 };
 
 // Expanded face geometry, index aligned with the parsed DsFace array, faces
