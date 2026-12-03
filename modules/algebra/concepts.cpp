@@ -39,6 +39,11 @@ export template <typename T>
 requires Numerical<T> struct vector4;
 
 export template <typename T>
+concept IsVector = std::is_same_v<T, vector2<typename T::value_type>> ||
+                   std::is_same_v<T, vector3<typename T::value_type>> ||
+                   std::is_same_v<T, vector4<typename T::value_type>>;
+
+export template <typename T>
 concept MatrixFloat =
     std::is_same_v<T, matrix2<float>> || std::is_same_v<T, matrix3<float>> || std::is_same_v<T, matrix4<float>>;
 

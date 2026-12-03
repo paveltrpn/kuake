@@ -10,6 +10,7 @@ module;
 export module algebra : intersect;
 
 import : concepts;
+import : common;
 import : vector2;
 import : vector3;
 

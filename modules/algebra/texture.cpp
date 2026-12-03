@@ -11,6 +11,7 @@ module;
 export module algebra : texture;
 
 import : concepts;
+import : common;
 import : vector2;
 import : vector3;
 

@@ -11,6 +11,7 @@ module;
 export module algebra : quaternion;
 
 import : concepts;
+import : common;
 import : vector3;
 
 namespace tire::algebra {
