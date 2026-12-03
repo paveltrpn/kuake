@@ -8,7 +8,6 @@ export module algebra;
 export import :concepts;
 export import :common;
 export import :util;
-export import :vector;
 export import :quaternion;
 export import :spline;
 export import :texture;

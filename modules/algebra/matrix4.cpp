@@ -96,6 +96,7 @@ struct matrix4 final {
 
     auto idtt() -> void {
         _data.fill( value_type{ 0 } );
+
         _data[0] = value_type{ 1 };
         _data[5] = value_type{ 1 };
         _data[10] = value_type{ 1 };

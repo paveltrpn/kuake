@@ -10,13 +10,14 @@ module;
 export module algebra : intersect;
 
 import : concepts;
-import : vector;
+import : vector2;
+import : vector3;
 
 namespace tire::algebra {
 
 /**
- * Computes the intersection of a ray and a N-plane.
- * A plane if N == 3, a line if N == 2.
+ * Computes the intersection of a ray and a plane.
+ * A plane in 3D, a line in 2D.
  * @param origin Origin of the ray
  * @param direction Unit length direction of the ray.
  * @param center Any point on the plane
@@ -26,10 +27,11 @@ namespace tire::algebra {
  * and a scalar denoting the distance to the intersection point (positive or
  * negative depending if the point is in front of or behind the origin).
  */
-export template <Numerical T, int N>
-requires Positive<N> auto intersectRayPlane( const vector<T, N>& origin, const vector<T, N>& direction,
-                                             const vector<T, N>& center, const vector<T, N>& normal )
-    -> std::tuple<bool, T> {
+export template <typename V>
+requires Numerical<typename V::value_type> auto intersectRayPlane( const V& origin, const V& direction, const V& center,
+                                                                   const V& normal )
+    -> std::tuple<bool, typename V::value_type> {
+    using T = typename V::value_type;
     using std::abs;
 
     const T divisor = dot( direction, normal );
@@ -44,8 +46,8 @@ requires Positive<N> auto intersectRayPlane( const vector<T, N>& origin, const v
 }
 
 /**
- * Computes the intersection of a ray and N-sphere.
- * A sphere if N == 3, circle if N == 2.
+ * Computes the intersection of a ray and a sphere.
+ * A sphere in 3D, a circle in 2D.
  * @param origin Origin of the ray
  * @param direction Unit length direction of the ray.
  * @param center Position of the center of the sphere.
@@ -55,12 +57,14 @@ requires Positive<N> auto intersectRayPlane( const vector<T, N>& origin, const v
  * the front and back intersection points (positive or negative depending if
  * the point is in front of or behind the origin).
  */
-export template <Numerical T, int N>
-requires Positive<N> auto intersectRaySphere( const vector<T, N>& origin, const vector<T, N>& direction,
-                                              const vector<T, N>& center, T radius ) -> std::tuple<bool, T, T> {
+export template <typename V>
+requires Numerical<typename V::value_type> auto intersectRaySphere( const V& origin, const V& direction, const V& center,
+                                                                    typename V::value_type radius )
+    -> std::tuple<bool, typename V::value_type, typename V::value_type> {
+    using T = typename V::value_type;
     using std::sqrt;
 
-    const vector<T, N> L = center - origin;
+    const V L = center - origin;
     const T tca = dot( L, direction );
     const T d2 = dot( L, L ) - tca * tca;
 

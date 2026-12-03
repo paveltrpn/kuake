@@ -6,14 +6,17 @@ module;
 export module algebra : spline;
 
 import : concepts;
-import : vector;
+import : vector2;
 
 namespace tire::algebra {
 
 namespace detail {
 
-template <Numerical T, int N>
-requires Positive<N> auto bezierImpl( const vector<T, N>* p, int n, T t1, T t2, int stride = 1 ) -> vector<T, N> {
+template <typename V>
+requires Numerical<typename V::value_type> auto bezierImpl( const V* p, int n, typename V::value_type t1,
+                                                            typename V::value_type t2, int stride = 1 ) -> V {
+    using T = typename V::value_type;
+
     if ( n == 1 ) {
         return *p;
     }
@@ -31,8 +34,11 @@ requires Positive<N> auto bezierImpl( const vector<T, N>* p, int n, T t1, T t2, 
  * @param p Control points.
  * @param t Interpolation value [0-1].
  */
-export template <int D, Numerical T, int N>
-requires Positive<D>&& Positive<N> auto bezier( const vector<T, N> ( &p )[D], T t ) -> vector<T, N> {
+export template <int D, typename V>
+requires Positive<D>&& Numerical<typename V::value_type> auto bezier( const V ( &p )[D],
+                                                                      typename V::value_type t ) -> V {
+    using T = typename V::value_type;
+
     return detail::bezierImpl( &p[0], D, static_cast<T>( 1 ) - t, t );
 }
 
@@ -43,10 +49,10 @@ requires Positive<D>&& Positive<N> auto bezier( const vector<T, N> ( &p )[D], T 
  * @param p Control points.
  * @param t Interpolation value [0-1].
  */
-export template <int D0, int D1, Numerical T, int N>
-requires Positive<D0>&& Positive<D1>&& Positive<N> auto bezier2( const vector<T, N> ( &p )[D1][D0],
-                                                                 const vector<T, 2>& t ) -> vector<T, N> {
-    vector<T, N> temp[D1];
+export template <int D0, int D1, typename V>
+requires Positive<D0>&& Positive<D1>&& Numerical<typename V::value_type> auto bezier2(
+    const V ( &p )[D1][D0], const vector2<typename V::value_type>& t ) -> V {
+    V temp[D1];
     for ( int i = 0; i < D1; ++i ) {
         temp[i] = bezier( p[i], t[0] );
     }
@@ -55,15 +61,17 @@ requires Positive<D0>&& Positive<D1>&& Positive<N> auto bezier2( const vector<T,
 
 namespace detail {
 
-template <int O, int D, Numerical T, int N>
-    requires( O >= 0 ) && Positive<D>&& Positive<N> auto bezierDerivativeImpl( const vector<T, N> ( &p )[D], T t )
-                              -> vector<T, N> {
+template <int O, int D, typename V>
+    requires( O >= 0 ) && Positive<D>&& Numerical<typename V::value_type> auto bezierDerivativeImpl(
+        const V ( &p )[D], typename V::value_type t ) -> V {
+    using T = typename V::value_type;
+
     if constexpr ( O == 0 ) {
         return bezier( p, t );
     } else if constexpr ( D == 1 ) {
-        return vector<T, N>{ static_cast<T>( 0 ) };
+        return V{};
     } else {
-        vector<T, N> temp[D - 1];
+        V temp[D - 1];
         for ( int i = 0; i < D - 1; ++i ) {
             temp[i] = static_cast<T>( D - 1 ) * ( p[i + 1] - p[i] );
         }
@@ -82,9 +90,10 @@ template <int O, int D, Numerical T, int N>
  * @param p Control points.
  * @param t Interpolation value [0-1].
  */
-export template <int O, int D, Numerical T, int N>
-requires Positive<O>&& Positive<D>&& Positive<N> auto bezierDerivative( const vector<T, N> ( &p )[D], T t )
-    -> vector<T, N> {
+export template <int O, int D, typename V>
+requires Positive<O>&& Positive<D>&& Numerical<typename V::value_type> auto bezierDerivative( const V ( &p )[D],
+                                                                                              typename V::value_type t )
+    -> V {
     return detail::bezierDerivativeImpl<O>( p, t );
 }
 

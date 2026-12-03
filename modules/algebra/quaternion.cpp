@@ -1,14 +1,8 @@
-// Portions of this code belongs to GML linear algebra library by Markus Ilmola.
-// Distributed under the Boost Software License, Version 1.0.
-
 module;
 
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <cstddef>
 #include <istream>
-#include <numbers>
 #include <ostream>
 #include <sstream>
 #include <string>
@@ -17,7 +11,7 @@ module;
 export module algebra : quaternion;
 
 import : concepts;
-import : vector;
+import : vector3;
 
 namespace tire::algebra {
 
@@ -25,134 +19,121 @@ namespace tire::algebra {
 // ======================= quaternion =========================================
 // ============================================================================
 
-/**
- * Complex number with scalar as real part and 3-vector as imaginary part.
- * Used for rotations and for storing orientation in 3d space.
- */
 export template <Numerical T>
 class quaternion {
 public:
-    /**
-     * Type of the real part and a single component of the imaginary part.
-     */
     using value_type = T;
 
-    /**
-     * Quaternion with zero real an imaginary parts.
-     */
     quaternion()
-        : _real{ T{ 0 } }
-        , _imag{ T{ 0 } } {}
+        : _real{ value_type{ 0 } }
+        , _imag{} {
+        //
+    }
 
-    /**
-     * A quaternion with given real part and zero imaginary part
-     */
-    explicit quaternion( const T& real )
+    explicit quaternion( const value_type& real )
         : _real{ real }
-        , _imag{ T{ 0 } } {}
+        , _imag{} {
+        //
+    }
 
-    /**
-     * A quaternion with zero real part and given imaginary part
-     */
-    explicit quaternion( const vector<T, 3>& imag )
+    explicit quaternion( const vector3<value_type>& imag )
         : _real{ T{ 0 } }
-        , _imag{ imag } {}
+        , _imag{ imag } {
+        //
+    }
 
-    /**
-     * A quaternion with given real and imaginary parts.
-     */
-    quaternion( T real, const vector<T, 3>& imag )
+    quaternion( T real, const vector3<value_type>& imag )
         : _real{ real }
-        , _imag{ imag } {}
+        , _imag{ imag } {
+        //
+    }
 
     quaternion( const quaternion& ) = default;
-
     quaternion( quaternion&& ) = default;
 
     auto operator=( const quaternion& ) -> quaternion& = default;
-
     auto operator=( quaternion&& ) -> quaternion& = default;
 
-    /**
-     * The real part of the quaternion
-     */
-    [[nodiscard]] auto real() -> T& { return _real; }
+    ~quaternion() = default;
 
-    /**
-     * The real part of the quaternion
-     */
-    [[nodiscard]] auto real() const -> const T& { return _real; }
+    [[nodiscard]]
+    auto real() -> value_type& {
+        //
+        return _real;
+    }
 
-    /**
-     * The imaginary part of the quaternion
-     */
-    [[nodiscard]] auto imag() -> vector<T, 3>& { return _imag; }
+    [[nodiscard]]
+    auto real() const -> const T& {
+        //
+        return _real;
+    }
 
-    /**
-     * The imaginary part of the quaternion
-     */
-    [[nodiscard]] auto imag() const -> const vector<T, 3>& { return _imag; }
+    [[nodiscard]]
+    auto imag() -> vector3<T>& {
+        //
+        return _imag;
+    }
 
-    /**
-     * Component-wise addition
-     */
-    [[nodiscard]] auto operator+( const quaternion<T>& q ) const -> quaternion<T> {
+    [[nodiscard]]
+    auto imag() const -> const vector3<T>& {
+        //
+        return _imag;
+    }
+
+    [[nodiscard]]
+    auto operator+( const quaternion<T>& q ) const -> quaternion<T> {
+        //
         return quaternion<T>{ _real + q._real, _imag + q._imag };
     }
 
-    /**
-     * Component-wise addition by interpreting v as imaginary part of a quaternion.
-     */
-    [[nodiscard]] auto operator+( const vector<T, 3>& v ) const -> quaternion<T> {
+    [[nodiscard]]
+    auto operator+( const vector3<T>& v ) const -> quaternion<T> {
+        //
         return quaternion<T>{ _real, _imag + v };
     }
 
-    /**
-     * Component-wise addition.
-     */
-    [[nodiscard]] auto operator+( const T& a ) const -> quaternion<T> { return quaternion<T>{ _real + a, _imag }; }
+    [[nodiscard]]
+    auto operator+( const T& a ) const -> quaternion<T> {
+        //
+        return quaternion<T>{ _real + a, _imag };
+    }
 
-    /**
-     * Components wise subtraction
-     */
-    [[nodiscard]] auto operator-( const quaternion<T>& q ) const -> quaternion<T> {
+    [[nodiscard]]
+    auto operator-( const quaternion<T>& q ) const -> quaternion<T> {
+        //
         return quaternion<T>{ _real - q._real, _imag - q._imag };
     }
 
-    /**
-     * Components wise subtraction
-     */
-    [[nodiscard]] auto operator-( const vector<T, 3>& v ) const -> quaternion<T> {
+    [[nodiscard]]
+    auto operator-( const vector3<T>& v ) const -> quaternion<T> {
+        //
         return quaternion<T>{ _real, _imag - v };
     }
 
-    /**
-     * Components wise subtraction
-     */
-    [[nodiscard]] auto operator-( const T& a ) const -> quaternion<T> { return quaternion<T>{ _real - a, _imag }; }
+    [[nodiscard]]
+    auto operator-( const T& a ) const -> quaternion<T> {
+        //
+        return quaternion<T>{ _real - a, _imag };
+    }
 
-    /**
-     * Quaternion multiplication.
-     * Not done component wise.
-     */
-    [[nodiscard]] auto operator*( const quaternion<T>& q ) const -> quaternion<T> {
+    [[nodiscard]]
+    auto operator*( const quaternion<T>& q ) const -> quaternion<T> {
+        //
         return quaternion<T>{ _real * q._real - dot( _imag, q._imag ),
                               _real * q._imag + q._real * _imag + cross( _imag, q._imag ) };
     }
 
-    /**
-     * Multiply quaternion and 3-vector (aka quaternion with zero real part).
-     * Note that vector v is not rotated by quaternion q by q*v but q*v*conj(q)
-     * (or use transform).
-     */
-    [[nodiscard]] auto operator*( const vector<T, 3>& v ) const -> quaternion<T> {
+    [[nodiscard]]
+    auto operator*( const vector3<T>& v ) const -> quaternion<T> {
+        //
         return quaternion<T>{ -dot( _imag, v ), _real * v + cross( _imag, v ) };
     }
 
-    /**
-     * Multiply with scalar as it were the real part of a quaternion.
-     */
-    [[nodiscard]] auto operator*( const T& a ) const -> quaternion<T> { return quaternion<T>{ _real * a, _imag * a }; }
+    [[nodiscard]]
+    auto operator*( const T& a ) const -> quaternion<T> {
+        //
+        return quaternion<T>{ _real * a, _imag * a };
+    }
 
     [[nodiscard]] auto operator/( const T& a ) const -> quaternion<T> { return quaternion<T>{ _real / a, _imag / a }; }
 
@@ -173,78 +154,75 @@ public:
         return *this;
     }
 
-    /**
-     * Quaternions are equal if both parts are equal.
-     */
-    [[nodiscard]] auto operator==( const quaternion<T>& q ) const -> bool {
+    [[nodiscard]]
+    auto operator==( const quaternion<T>& q ) const -> bool {
         if ( _real != q._real ) {
             return false;
         }
+
         if ( _imag != q._imag ) {
             return false;
         }
+
         return true;
     }
 
-    [[nodiscard]] auto operator==( const T& a ) const -> bool {
+    [[nodiscard]]
+    auto operator==( const T& a ) const -> bool {
         if ( _real != a ) {
             return false;
         }
-        if ( _imag != vector<T, 3>{ T{ 0 } } ) {
+
+        if ( _imag != vector3<T>{} ) {
             return false;
         }
+
         return true;
     }
 
-    [[nodiscard]] auto operator==( const vector<T, 3>& v ) const -> bool {
+    [[nodiscard]]
+    auto operator==( const vector3<T>& v ) const -> bool {
         if ( _real != T{ 0 } ) {
             return false;
         }
+
         if ( _imag != v ) {
             return false;
         }
+
         return true;
     }
 
-    /**
-     * Quaternions are not equal if either of the parts are not equal.
-     */
-    [[nodiscard]] auto operator!=( const quaternion<T>& q ) const -> bool {
+    [[nodiscard]]
+    auto operator!=( const quaternion<T>& q ) const -> bool {
         if ( _real != q._real ) {
             return true;
         }
+
         if ( _imag != q._imag ) {
             return true;
         }
+
         return false;
     }
 
 private:
     T _real;
-    vector<T, 3> _imag;
+    vector3<T> _imag;
 };
 
-/**
- * Multiplies scalar (aka quaternion with zero imaginary part) and quaternion
- */
 export template <Numerical T>
 [[nodiscard]] auto operator*( const T& a, const quaternion<T>& q ) -> quaternion<T> {
     return quaternion<T>{ a * q.real(), a * q.imag() };
 }
 
-/**
- * Multiply quaternion and vector as it were the imaginary part of a quaternion.
- */
 export template <Numerical T>
-[[nodiscard]] auto operator*( const vector<T, 3>& v, const quaternion<T>& q ) -> quaternion<T> {
+[[nodiscard]] auto operator*( const vector3<T>& v, const quaternion<T>& q ) -> quaternion<T> {
     return quaternion<T>{ -dot( v, q.imag() ), q.real() * v + cross( v, q.imag() ) };
 }
 
-/**
- * Add quaternion and vector as it were the imaginary part of a quaternion.
- */
 export template <Numerical T>
-[[nodiscard]] auto operator+( vector<T, 3> v, const quaternion<T>& q ) -> quaternion<T> {
+[[nodiscard]] auto operator+( vector3<T> v, const quaternion<T>& q ) -> quaternion<T> {
     return quaternion<T>{ q.real(), v + q.imag() };
 }
 
@@ -264,23 +242,16 @@ export template <Numerical T>
 }
 
 export template <Numerical T>
-[[nodiscard]] auto operator-( const vector<T, 3>& v, const quaternion<T>& q ) -> quaternion<T> {
+[[nodiscard]] auto operator-( const vector3<T>& v, const quaternion<T>& q ) -> quaternion<T> {
     return quaternion<T>{ -q.real(), v - q.imag() };
 }
 
-/**
- * Write a quaternion to a stream inside brackets parts separated by a comma.
- */
 export template <Numerical T>
 auto operator<<( std::ostream& os, const quaternion<T>& q ) -> std::ostream& {
     os << '(' << q.real() << ',' << q.imag() << ')';
     return os;
 }
 
-/**
- * Reads a quaternion from a stream.
- * The parts must be inside brackets separated be a comma.
- */
 export template <Numerical T>
 auto operator>>( std::istream& is, quaternion<T>& q ) -> std::istream& {
     char ch = 0;
@@ -288,9 +259,6 @@ auto operator>>( std::istream& is, quaternion<T>& q ) -> std::istream& {
     return is;
 }
 
-/**
- * Converts a quaternion to std::string.
- */
 export template <Numerical T>
 [[nodiscard]] auto toString( const quaternion<T>& q ) -> std::string {
     std::stringstream ss{};
@@ -298,46 +266,29 @@ export template <Numerical T>
     return ss.str();
 }
 
-/**
- * Returns the squared magnitude of the quaternion q
- */
 export template <Numerical T>
 [[nodiscard]] auto norm( const quaternion<T>& q ) -> T {
     return q.real() * q.real() + dot( q.imag(), q.imag() );
 }
 
-/**
- * Returns the magnitude of the quaternion q.
- */
 export template <Numerical T>
 [[nodiscard]] auto abs( const quaternion<T>& q ) -> T {
     using std::sqrt;
     return sqrt( norm( q ) );
 }
 
-/**
- * Makes the quaternion a unit quaternion.
- */
 export template <Numerical T>
 [[nodiscard]] auto normalize( const quaternion<T>& q ) -> quaternion<T> {
     return q / abs( q );
 }
 
-/**
- * Quaternion conjugate (negates imaginary part)
- */
 export template <Numerical T>
 [[nodiscard]] auto conj( const quaternion<T>& q ) -> quaternion<T> {
     return quaternion<T>{ q.real(), -q.imag() };
 }
 
-/**
- * Generates rotation quaternion from axis and angle
- * @param angle Rotation angle in radians
- * @param axis Unit length rotation axis.
- */
 export template <Numerical T>
-[[nodiscard]] auto quaternionRotate( const T& angle, const vector<T, 3>& axis ) -> quaternion<T> {
+[[nodiscard]] auto quaternionRotate( const T& angle, const vector3<T>& axis ) -> quaternion<T> {
     using std::cos;
     using std::sin;
 
@@ -345,12 +296,9 @@ export template <Numerical T>
     return quaternion<T>{ cos( a ), sin( a ) * axis };
 }
 
-/**
- * Generates rotation quaternion from Euler angles
- * @param angle Euler angles in radians.
- */
+// From euler
 export template <Numerical T>
-[[nodiscard]] auto quaternionRotate( const vector<T, 3>& angle ) -> quaternion<T> {
+[[nodiscard]] auto quaternionRotate( const vector3<T>& angle ) -> quaternion<T> {
     using std::cos;
     using std::sin;
 
@@ -367,14 +315,11 @@ export template <Numerical T>
 
     return quaternion<T>{
         cx * cy * cz + sx * sy * sz,
-        vector<T, 3>{ cy * cz * sx - cx * sy * sz, cx * cz * sy + cy * sx * sz, -cz * sx * sy + cx * cy * sz } };
+        vector3<T>{ cy * cz * sx - cx * sy * sz, cx * cz * sy + cy * sx * sz, -cz * sx * sy + cx * cy * sz } };
 }
 
-/**
- * Decomposes a rotation quaternion to angle and axis.
- */
 export template <Numerical T>
-[[nodiscard]] auto decomposeRotate( const quaternion<T>& q ) -> std::tuple<T, vector<T, 3>> {
+[[nodiscard]] auto decomposeRotate( const quaternion<T>& q ) -> std::tuple<T, vector3<T>> {
     using std::acos;
     using std::max;
     using std::sqrt;
@@ -387,36 +332,22 @@ export template <Numerical T>
                             q.imag() / sqrt( max( zero, one - q.real() * q.real() ) ) );
 }
 
-/**
- * Linear interpolation between quaternions.
- * the resulting quaternion is NOT normalized
- */
 export template <Numerical T>
 [[nodiscard]] auto mix( const quaternion<T>& q1, const quaternion<T>& q2, const T& a ) -> quaternion<T> {
     return ( T{ 1 } - a ) * q1 + a * q2;
 }
 
-/**
- * Rotates 3-vector v with quaternion q (computes q*v*conj(q))
- * Note q has to be a unit quaternion.
- */
 export template <Numerical T>
-[[nodiscard]] auto transform( const quaternion<T>& q, const vector<T, 3>& v ) -> vector<T, 3> {
-    const vector<T, 3> temp = T{ 2 } * cross( q.imag(), v );
+[[nodiscard]] auto transform( const quaternion<T>& q, const vector3<T>& v ) -> vector3<T> {
+    const vector3<T> temp = T{ 2 } * cross( q.imag(), v );
     return v + q.real() * temp + cross( q.imag(), temp );
 }
 
-/**
- * Inverse of quaternion.
- */
 export template <Numerical T>
 [[nodiscard]] auto inverse( const quaternion<T>& q ) -> quaternion<T> {
     return conj( q ) / norm( q );
 }
 
-/**
- * Static cast each component from T2 to T1.
- */
 export template <Numerical T1, Numerical T2>
 [[nodiscard]] auto staticQuaternionCast( const quaternion<T2>& q ) -> quaternion<T1> {
     return quaternion<T1>{ static_cast<T1>( q.real() ), staticVectorCast<T1>( q.imag() ) };
