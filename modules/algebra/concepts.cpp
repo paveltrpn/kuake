@@ -1,4 +1,3 @@
-
 module;
 
 #include <concepts>
@@ -12,10 +11,10 @@ export template <typename T>
 concept Numerical = std::integral<T> || std::floating_point<T>;
 
 export template <typename T>
-concept SignedIntegral = std::integral<T>&& std::signed_integral<T>;
+concept SignedIntegral = std::integral<T> && std::signed_integral<T>;
 
 export template <typename T>
-concept UnsignedIntegral = std::integral<T>&& std::unsigned_integral<T>;
+concept UnsignedIntegral = std::integral<T> && std::unsigned_integral<T>;
 
 export template <auto N>
 concept Positive = ( N > 0 );
@@ -39,9 +38,9 @@ export template <typename T>
 requires Numerical<T> struct vector4;
 
 export template <typename T>
-concept IsVector = std::is_same_v<T, vector2<typename T::value_type>> ||
-                   std::is_same_v<T, vector3<typename T::value_type>> ||
-                   std::is_same_v<T, vector4<typename T::value_type>>;
+concept IsVector =
+    std::is_same_v<T, vector2<typename T::value_type>> || std::is_same_v<T, vector3<typename T::value_type>> ||
+    std::is_same_v<T, vector4<typename T::value_type>>;
 
 export template <typename T>
 concept MatrixFloat =

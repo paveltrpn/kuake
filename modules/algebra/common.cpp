@@ -1,4 +1,3 @@
-
 module;
 
 #include <cmath>
@@ -20,14 +19,14 @@ import : util;
 namespace tire::algebra {
 
 export template <std::floating_point T>
-constexpr T _half_circle = T{ 180 };
+constexpr T d_half_circle = T{ 180 };
 
 /**
  * Converts degrees to radians
  */
 export template <std::floating_point T>
 constexpr auto degToRad( T deg ) -> T {
-    return deg * ( std::numbers::pi_v<T> / _half_circle<T> );
+    return deg * ( std::numbers::pi_v<T> / d_half_circle<T> );
 }
 
 /**
@@ -35,7 +34,7 @@ constexpr auto degToRad( T deg ) -> T {
  */
 export template <std::floating_point T>
 constexpr auto radToDeg( T rad ) -> T {
-    return rad * ( _half_circle<T> / std::numbers::pi_v<T> );
+    return rad * ( d_half_circle<T> / std::numbers::pi_v<T> );
 }
 
 /**
@@ -510,8 +509,7 @@ requires Numerical<T1> auto staticVectorCast( const V& v ) -> typename V::templa
  * Component-wise unpackUnorm.
  */
 export template <std::floating_point TF, IsVector V>
-requires UnsignedIntegral<typename V::value_type> auto unpackUnorm( const V& v )
-    -> typename V::template rebind<TF> {
+requires UnsignedIntegral<typename V::value_type> auto unpackUnorm( const V& v ) -> typename V::template rebind<TF> {
     auto temp = typename V::template rebind<TF>{};
     for ( size_t i = 0; i < V::size; ++i ) {
         temp[i] = unpackUnorm<TF, typename V::value_type>( v[i] );
@@ -523,8 +521,7 @@ requires UnsignedIntegral<typename V::value_type> auto unpackUnorm( const V& v )
  * Component-wise packUnorm.
  */
 export template <UnsignedIntegral TI, IsVector V>
-requires std::floating_point<typename V::value_type> auto packUnorm( const V& v )
-    -> typename V::template rebind<TI> {
+requires std::floating_point<typename V::value_type> auto packUnorm( const V& v ) -> typename V::template rebind<TI> {
     auto temp = typename V::template rebind<TI>{};
     for ( size_t i = 0; i < V::size; ++i ) {
         temp[i] = packUnorm<TI, typename V::value_type>( v[i] );
@@ -536,8 +533,7 @@ requires std::floating_point<typename V::value_type> auto packUnorm( const V& v 
  * Component-wise unpackSnorm.
  */
 export template <std::floating_point TF, IsVector V>
-requires SignedIntegral<typename V::value_type> auto unpackSnorm( const V& v )
-    -> typename V::template rebind<TF> {
+requires SignedIntegral<typename V::value_type> auto unpackSnorm( const V& v ) -> typename V::template rebind<TF> {
     auto temp = typename V::template rebind<TF>{};
     for ( size_t i = 0; i < V::size; ++i ) {
         temp[i] = unpackSnorm<TF, typename V::value_type>( v[i] );
@@ -549,8 +545,7 @@ requires SignedIntegral<typename V::value_type> auto unpackSnorm( const V& v )
  * Component-wise packSnorm.
  */
 export template <SignedIntegral TI, IsVector V>
-requires std::floating_point<typename V::value_type> auto packSnorm( const V& v )
-    -> typename V::template rebind<TI> {
+requires std::floating_point<typename V::value_type> auto packSnorm( const V& v ) -> typename V::template rebind<TI> {
     auto temp = typename V::template rebind<TI>{};
     for ( size_t i = 0; i < V::size; ++i ) {
         temp[i] = packSnorm<TI, typename V::value_type>( v[i] );
