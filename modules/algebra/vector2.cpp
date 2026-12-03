@@ -80,9 +80,15 @@ requires Numerical<T> struct vector2 final {
         return { value_type( x ), value_type( y ) };
     }
 
-    auto dot( const self& b ) const -> value_type { return _data[0] * b._data[0] + _data[1] * b._data[1]; }
+    auto dot( const self& b ) const -> value_type {
+        //
+        return _data[0] * b._data[0] + _data[1] * b._data[1];
+    }
 
-    auto sqLength() const -> value_type { return dot( *this ); }
+    auto sqLength() const -> value_type {
+        //
+        return dot( *this );
+    }
 
     auto length() const -> value_type {
         // TODO: call proper square root function for float and double
@@ -158,7 +164,6 @@ requires Numerical<T> struct vector2 final {
         return *this;
     }
 
-    // Component-wise multiplication.
     friend auto operator*( const self& lhs, const self& rhs ) -> self {
         auto rt = lhs;
         rt *= rhs;
@@ -184,14 +189,12 @@ requires Numerical<T> struct vector2 final {
         return *this;
     }
 
-    // Component-wise division.
     friend auto operator/( const self& lhs, const self& rhs ) -> self {
         auto rt = lhs;
         rt /= rhs;
         return rt;
     }
 
-    // Component-wise division by a scalar.
     friend auto operator/( const self& lhs, const value_type& s ) -> self {
         auto rt = lhs;
         rt /= s;
@@ -210,13 +213,11 @@ requires Numerical<T> struct vector2 final {
         return *this;
     }
 
-    // Negates all components.
     friend auto operator-( const self& v ) -> self {
         //
         return self{ -v._data[0], -v._data[1] };
     }
 
-    // Vectors are equal if all of the corresponding components are equal.
     friend auto operator==( const self& lhs, const self& rhs ) -> bool {
         if ( lhs._data[0] != rhs._data[0] ) {
             return false;
@@ -229,7 +230,6 @@ requires Numerical<T> struct vector2 final {
         return true;
     }
 
-    // Vectors are not equal if any of the corresponding components are not equal.
     friend auto operator!=( const self& lhs, const self& rhs ) -> bool {
         if ( lhs._data[0] != rhs._data[0] ) {
             return true;
@@ -242,7 +242,6 @@ requires Numerical<T> struct vector2 final {
         return false;
     }
 
-    // Internal data pointer getter.
     auto data() -> value_type* {
         //
         return &_data[0];
