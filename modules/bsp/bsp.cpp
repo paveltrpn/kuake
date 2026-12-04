@@ -171,16 +171,10 @@ public:
     // reserves and the pre-fill keeps fullbright.
     [[nodiscard]]
     auto lightmapAtlas() const -> BspLightmapAtlas {
-        const auto& faceGeometry = _faceGeometry;
-        const auto& bspFaces = _faces;
-        const auto& texInfos = _texInfo;
-        const auto& textures = _textures;
-        const auto& lightData = _lightData;
-
         // Per-face lightmap block bookkeeping, index aligned with the face
         // arrays; entries with _lit == false use the shared white texel.
         auto blocks = std::vector<BspLightmapBlock>{};
-        blocks.resize( faceGeometry.size() );
+        blocks.resize( _faceGeometry.size() );
 
         // Pass one: compute the raw texcoord extents and the 16-unit grid
         // block dimensions of every lightmapped face, then shelf pack the
@@ -192,8 +186,8 @@ public:
 
         auto atlasHeight = uint32_t{ 1 };
 
-        for ( size_t i{ 0 }; i < faceGeometry.size(); ++i ) {
-            const auto& face = faceGeometry[i];
+        for ( size_t i{ 0 }; i < _faceGeometry.size(); ++i ) {
+            const auto& face = _faceGeometry[i];
 
             // Faces skipped by the parser or degenerate faces carry no
             // geometry and no lightmap.
@@ -201,13 +195,13 @@ public:
                 continue;
             }
 
-            const auto& bspFace = bspFaces[i];
+            const auto& bspFace = _faces[i];
 
             if ( ( bspFace._lightOffset < 0 ) || ( bspFace._styles[0] == 255 ) ) {
                 continue;
             }
 
-            const auto& texInfo = texInfos[static_cast<size_t>( face._texInfo )];
+            const auto& texInfo = _texInfo[static_cast<size_t>( face._texInfo )];
 
             // Sky and liquid surfaces carry no lightmap by contract, they
             // are drawn fullbright through the shared white texel.
@@ -215,11 +209,11 @@ public:
                 continue;
             }
 
-            if ( lightData.empty() ) {
+            if ( _lightData.empty() ) {
                 continue;
             }
 
-            const auto& texture = textures[static_cast<size_t>( texInfo._miptex )];
+            const auto& texture = _textures[static_cast<size_t>( texInfo._miptex )];
 
             // Zero guarded texture dimensions, mirrors the divisor choice
             // of the parser so raw texcoords are recovered exactly.
@@ -303,7 +297,7 @@ public:
         // Pass two: copy the style 0 lightmap samples of every lit face into
         // its atlas block, expanding the single byte brightness samples to
         // RGBA with r = g = b = sample and full alpha.
-        for ( size_t i{ 0 }; i < faceGeometry.size(); ++i ) {
+        for ( size_t i{ 0 }; i < _faceGeometry.size(); ++i ) {
             const auto& block = blocks[i];
 
             if ( !block._lit ) {
@@ -313,9 +307,9 @@ public:
             const auto sampleCount = static_cast<int64_t>( block._smax ) * static_cast<int64_t>( block._tmax );
             const auto sampleEnd = static_cast<int64_t>( block._lightOffset ) + sampleCount;
 
-            if ( sampleEnd > static_cast<int64_t>( lightData.size() ) ) {
+            if ( sampleEnd > static_cast<int64_t>( _lightData.size() ) ) {
                 log::fatal( "Bsp face {} lightmap block of {} bytes at offset {} exceeds the lighting lump size {}", i,
-                            sampleCount, block._lightOffset, lightData.size() );
+                            sampleCount, block._lightOffset, _lightData.size() );
             }
 
             for ( size_t row{ 0 }; row < block._tmax; ++row ) {
@@ -326,7 +320,7 @@ public:
                     4;
 
                 for ( size_t col{ 0 }; col < block._smax; ++col ) {
-                    const auto sample = std::to_integer<uint8_t>( lightData[srcBase + col] );
+                    const auto sample = std::to_integer<uint8_t>( _lightData[srcBase + col] );
 
                     atlasPixels[dstBase + col * 4 + 0] = sample;
                     atlasPixels[dstBase + col * 4 + 1] = sample;
