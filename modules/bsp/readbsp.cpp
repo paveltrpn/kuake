@@ -193,8 +193,8 @@ public:
     }
 
     // Collision data cut of the parsed map: planes, clipnode trees, models
-    // and the entity text, copied out for headless consumers like the
-    // server.
+    // and the spawn spot found in the entities, copied out for headless
+    // consumers like the server.
     [[nodiscard]]
     auto collideWorld() const -> CollideWorld {
         auto world = CollideWorld{};
@@ -202,7 +202,7 @@ public:
         world._planes = _planes;
         world._clipNodes = _clipNodes;
         world._models = _models;
-        world._entityText = _entityText;
+        world._spawn = findSpawnPoint( _entities );
 
         return world;
     }
@@ -712,11 +712,9 @@ private:
             entityText.push_back( static_cast<char>( element ) );
         }
 
-        _entityText = std::move( entityText );
-
         // Entity text parses into the entity block list once, at parse
         // time, with the tolerant parser from the entities partition.
-        auto entities = parseEntities( _entityText );
+        auto entities = parseEntities( entityText );
 
         _entities = std::move( entities );
 
@@ -814,7 +812,6 @@ private:
     std::vector<BspFace> _faceGeometry{};
     std::vector<std::byte> _lightData{};
 
-    std::string _entityText{};
     std::vector<EntitySct> _entities{};
     std::vector<std::byte> _visibility{};
     std::vector<DsNode> _nodes{};

@@ -49,7 +49,7 @@ export struct KuakeServer final {
     // map or spawn failure throws, the exception is terminal for ks.
     explicit KuakeServer( const std::filesystem::path& idDir )
         : _world{ buildWorld( idDir ) } {
-        const auto spot = findSpawnPoint( parseEntities( _world._entityText ) );
+        const auto spot = _world._spawn;
 
         if ( !spot.has_value() ) {
             throw std::runtime_error( std::format( "ks: no info_player_start found in {}", sproto::d_defaultMap ) );
@@ -323,7 +323,7 @@ private:
     size_t _keepaliveCount{ 0 };
 
     // Collision world handed out by Bsp: planes, clipnodes, models and the
-    // entity text, owned here so the hull spans stay valid.
+    // spawn point, owned here so the hull spans stay valid.
     CollideWorld _world;
 
     // Authoritative player state for the single accepted client, advanced
