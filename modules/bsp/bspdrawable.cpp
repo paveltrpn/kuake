@@ -19,7 +19,7 @@ import log;
 import vkresources;
 
 import : bspbuffer;
-import : readbsp;
+import : bsp;
 
 namespace tire {
 

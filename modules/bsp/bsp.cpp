@@ -15,12 +15,12 @@ module;
 #include <utility>
 #include <vector>
 
-export module bsp : readbsp;
+export module bsp : bsp;
 
 import algebra;
 import log;
 
-import : bspfile;
+import : bspdef;
 import : entities;
 
 namespace tire {
@@ -38,57 +38,6 @@ export struct CollideWorld {
     std::vector<DsClipNode> _clipNodes{};
     std::vector<DModel> _models{};
     std::optional<SpawnPointSct> _spawn{};
-};
-
-// Vertex of an expanded face, position is transformed to GL orientation and
-// texture coordinates are mapped from the raw quake position.
-export struct BspVertex {
-    vector3f _position{};
-    vector2f _texCoord{};
-    vector3f _normal{};
-};
-
-// Expanded face geometry, index aligned with the parsed DsFace array, faces
-// that are skipped keep an empty vertex list.
-export struct BspFace {
-    std::vector<BspVertex> _vertices{};
-    int32_t _texInfo{};
-};
-
-// Raw palettized texture, only the level 0 mip bytes are kept.
-export struct BspTexture {
-    std::array<char, 16> _name{};
-    uint32_t _width{};
-    uint32_t _height{};
-    std::vector<std::byte> _pixels{};
-};
-
-// Per-face lightmap block placement inside the shared lightmap atlas, index
-// aligned with the expanded face geometry; entries with _lit == false use
-// the shared white texel.
-export struct BspLightmapBlock {
-    bool _lit{ false };
-
-    uint32_t _atlasX{};
-    uint32_t _atlasY{};
-
-    uint32_t _smax{};
-    uint32_t _tmax{};
-
-    float _minsS{};
-    float _minsT{};
-
-    int32_t _lightOffset{};
-};
-
-// Lightmap atlas computed from the parsed face geometry, RGBA pixels for
-// the lightmap texture upload plus per-face block placement for the vertex
-// stream.
-export struct BspLightmapAtlas {
-    uint32_t _width{};
-    uint32_t _height{};
-    std::vector<uint8_t> _pixels{};           // RGBA bytes, width * height * 4.
-    std::vector<BspLightmapBlock> _blocks{};  // Index aligned with faceGeometry().
 };
 
 // ============================================================================
@@ -557,9 +506,11 @@ private:
             // Guard zero texture dimensions by substituting a unit divisor.
             auto widthDivisor{ 1.0f };
             auto heightDivisor{ 1.0f };
+
             if ( texture._width != 0 ) {
                 widthDivisor = static_cast<float>( texture._width );
             }
+
             if ( texture._height != 0 ) {
                 heightDivisor = static_cast<float>( texture._height );
             }

@@ -15,8 +15,8 @@ module;
 
 export module bsp : bspbuffer;
 
-import : bspfile;
-import : readbsp;
+import : bspdef;
+import : bsp;
 
 import context;
 import log;

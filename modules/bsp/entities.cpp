@@ -12,7 +12,7 @@ export module bsp : entities;
 
 import algebra;
 
-import : bspfile;
+import : bspdef;
 
 namespace tire {
 
