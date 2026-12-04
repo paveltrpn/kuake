@@ -10,7 +10,7 @@ module;
 #include <utility>
 #include <vector>
 
-export module level : readbsp;
+export module bsp : readbsp;
 
 import algebra;
 

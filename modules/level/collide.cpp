@@ -12,9 +12,7 @@ module;
 export module level : collide;
 
 import algebra;
-
-import : bspfile;
-import : entities;
+import bsp;
 
 namespace tire {
 

@@ -10,7 +10,7 @@ module;
 #include <vulkan/vulkan.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-export module level : bspdrawable;
+export module bsp : bspdrawable;
 
 import context;
 import graph;
@@ -77,7 +77,7 @@ public:
         auto atlasPixels = _buffer->takeAtlasPixels();
 
         auto atlas = Image{ static_cast<int32_t>( _buffer->atlasWidth() ),
-                               static_cast<int32_t>( _buffer->atlasHeight() ), std::move( atlasPixels ) };
+                            static_cast<int32_t>( _buffer->atlasHeight() ), std::move( atlasPixels ) };
 
         _lightmapTexture = std::make_unique<TextureImage>( atlas );
 
@@ -156,7 +156,8 @@ private:
             .maxLod = 0.0f,
         };
 
-        if ( const auto err = vkCreateSampler( Context::instance().device(), &lightmapInfo, nullptr, &_lightmapSampler );
+        if ( const auto err =
+                 vkCreateSampler( Context::instance().device(), &lightmapInfo, nullptr, &_lightmapSampler );
              err != VK_SUCCESS ) {
             log::fatal( "BspDrawable lightmap sampler creation failed: {}", string_VkResult( err ) );
         }

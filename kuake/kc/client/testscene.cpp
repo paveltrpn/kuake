@@ -21,6 +21,7 @@ import pak;
 import mdl;
 import level;
 import protocol;
+import bsp;
 
 namespace tire {
 

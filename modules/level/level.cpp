@@ -15,9 +15,7 @@ import engcontrol;
 import graph;
 import mdl;
 import pak;
-
-import : bspfile;
-import : readbsp;
+import bsp;
 
 namespace tire {
 

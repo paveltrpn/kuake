@@ -16,6 +16,7 @@ import graph;
 import console;
 import level;
 import protocol;
+import bsp;
 
 import : client;
 import : render;

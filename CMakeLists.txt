@@ -145,6 +145,17 @@ kuake_module(mdl          BASE_DIR modules
                           vkresources
 )
 
+kuake_module(bsp BASE_DIR modules
+                          DEPS log
+                          pak
+                          graph
+                          engcontrol
+                          context
+                          image
+                          vkresources
+                          pipeline
+)
+
 kuake_module(level BASE_DIR modules
                           DEPS log
                           pak
@@ -155,6 +166,7 @@ kuake_module(level BASE_DIR modules
                           image
                           vkresources
                           pipeline
+                          bsp
 )
 
 kuake_module(transport BASE_DIR modules
@@ -204,6 +216,7 @@ kuake_module(client       BASE_DIR kuake/kc
                           console
                           vkresources
                           protocol
+                          bsp
 )
 
 kuake_module(server         BASE_DIR kuake/ks
@@ -216,6 +229,7 @@ kuake_module(server         BASE_DIR kuake/ks
                             protocol
                             level
                             pak
+                            bsp
 )
 
 

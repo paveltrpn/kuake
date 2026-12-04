@@ -2,7 +2,7 @@ module;
 
 #include <vulkan/vulkan.h>
 
-export module level : bspdrawvisitor;
+export module bsp : bspdrawvisitor;
 
 import algebra;
 import graph;

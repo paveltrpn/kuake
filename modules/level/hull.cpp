@@ -6,8 +6,8 @@ module;
 export module level : hull;
 
 import algebra;
+import bsp;
 
-import : bspfile;
 import : collide;
 
 namespace tire {
@@ -65,8 +65,8 @@ auto hullPointContents( const HullSct& hull, int32_t num, const vector3f& p ) ->
 // negative children are leaf contents, the crossing midpoint is offset
 // d_distEpsilon into the near side and a solid impact records the plane.
 // The updated trace is returned through every recursion level.
-auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f, const vector3f& p1,
-                         const vector3f& p2, TraceSct trace ) -> TraceSct {
+auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f, const vector3f& p1, const vector3f& p2,
+                         TraceSct trace ) -> TraceSct {
     if ( num < 0 ) {
         if ( num != d_contentsSolid ) {
             trace._allSolid = false;

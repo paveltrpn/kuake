@@ -1,7 +1,5 @@
 module;
 
-#include <cstdint>
-#include <exception>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
@@ -10,7 +8,7 @@ module;
 #include <utility>
 #include <vector>
 
-export module level : entities;
+export module bsp : entities;
 
 import algebra;
 

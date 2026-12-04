@@ -10,7 +10,7 @@ module;
 #include <string>
 #include <vector>
 
-export module level : bspfile;
+export module bsp : bspfile;
 
 import algebra;
 

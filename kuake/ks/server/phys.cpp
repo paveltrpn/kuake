@@ -12,6 +12,7 @@ import protocol;
 import level;
 import algebra;
 import log;
+import bsp;
 
 namespace tire {
 
@@ -35,13 +36,13 @@ constexpr float d_friction{ 6.0f };
 constexpr float d_stopSpeed{ 100.0f };
 
 // Quake movement constants (sv_phys.c / pmove.c parity).
-constexpr float d_gravity{ 800.0f };        // sv_gravity
-constexpr float d_jumpVelocity{ 270.0f };   // PlayerJump velocity_z add
-constexpr float d_stepHeight{ 18.0f };      // STEPSIZE
-constexpr float d_maxVelocity{ 2000.0f };   // sv_maxvelocity component clamp
-constexpr float d_airWishCap{ 30.0f };      // SV_AirAccelerate wish speed cap
-constexpr float d_stopEpsilon{ 0.1f };      // STOP_EPSILON velocity zero clamp
-constexpr float d_walkableNormalZ{ 0.7f };  // Walkable plane threshold
+constexpr float d_gravity{ 800.0f };          // sv_gravity
+constexpr float d_jumpVelocity{ 270.0f };     // PlayerJump velocity_z add
+constexpr float d_stepHeight{ 18.0f };        // STEPSIZE
+constexpr float d_maxVelocity{ 2000.0f };     // sv_maxvelocity component clamp
+constexpr float d_airWishCap{ 30.0f };        // SV_AirAccelerate wish speed cap
+constexpr float d_stopEpsilon{ 0.1f };        // STOP_EPSILON velocity zero clamp
+constexpr float d_walkableNormalZ{ 0.7f };    // Walkable plane threshold
 constexpr float d_groundSnapSpeed{ 180.0f };  // Categorize skip threshold
 constexpr size_t d_maxBumps{ 4 };             // Move loop bump count
 constexpr size_t d_maxClipPlanes{ 5 };        // MAX_CLIP_PLANES
@@ -55,11 +56,11 @@ export struct PlayerStateSct {
     vector3f _velocity{};
     vector3f _viewAngles{};
 
-    // FL_ONGROUND parity: true while standing on a walkable surface.
+    // True while standing on a walkable surface (FL_ONGROUND).
     bool _onground{ false };
 
-    // FL_JUMPRELEASED parity: the jump key must be released before the next
-    // jump, holding the key does not pogo.
+    // The jump key must be released before the next
+    // jump, holding the key does not pogo (FL_JUMPRELEASED).
     bool _jumpReleased{ true };
 };
 
