@@ -9,6 +9,7 @@ module;
 #include <expected>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -19,6 +20,7 @@ import algebra;
 import log;
 
 import : bspfile;
+import : collideworld;
 
 namespace tire {
 
@@ -162,6 +164,21 @@ public:
     auto lightData() const -> std::vector<std::byte> {
         //
         return _lightData;
+    }
+
+    // Collision data cut of the parsed map: planes, clipnode trees, models
+    // and the entity text, copied out for headless consumers like the
+    // server.
+    [[nodiscard]]
+    auto collideWorld() const -> CollideWorld {
+        auto world = CollideWorld{};
+
+        world._planes = _planes;
+        world._clipNodes = _clipNodes;
+        world._models = _models;
+        world._entityText = _entityText;
+
+        return world;
     }
 
     // Computes the lightmap atlas from the parsed face geometry: per-face
@@ -642,6 +659,98 @@ private:
             return std::unexpected( geometry.error() );
         }
 
+        const auto entitiesLump = readLump<std::byte>( _bspData, _bspHeader._entities );
+
+        if ( !entitiesLump.has_value() ) {
+            return std::unexpected( entitiesLump.error() );
+        }
+
+        // Entity lump bytes convert into the raw entity text, one character
+        // per byte, NUL padding included.
+        auto entityText = std::string{};
+        entityText.reserve( entitiesLump.value().size() );
+
+        for ( const auto element : entitiesLump.value() ) {
+            entityText.push_back( static_cast<char>( element ) );
+        }
+
+        _entityText = std::move( entityText );
+
+        const auto visibility = readLump<std::byte>( _bspData, _bspHeader._visilist );
+
+        if ( !visibility.has_value() ) {
+            return std::unexpected( visibility.error() );
+        }
+
+        _visibility = std::move( visibility.value() );
+
+        const auto nodes = readLump<DsNode>( _bspData, _bspHeader._nodes );
+
+        if ( !nodes.has_value() ) {
+            return std::unexpected( nodes.error() );
+        }
+
+        _nodes = std::move( nodes.value() );
+
+        // Every node plane reference must land inside the planes lump.
+        for ( const auto& node : _nodes ) {
+            if ( ( node._planeNum < 0 ) || ( static_cast<size_t>( node._planeNum ) >= _planes.size() ) ) {
+                return std::unexpected( BspParseError::BadReference );
+            }
+        }
+
+        const auto clipNodes = readLump<DsClipNode>( _bspData, _bspHeader._clipnodes );
+
+        if ( !clipNodes.has_value() ) {
+            return std::unexpected( clipNodes.error() );
+        }
+
+        _clipNodes = std::move( clipNodes.value() );
+
+        // Every clipnode plane reference must land inside the planes lump,
+        // negative children are leaf contents and stay unchecked.
+        for ( const auto& clipNode : _clipNodes ) {
+            if ( ( clipNode._planeNum < 0 ) || ( static_cast<size_t>( clipNode._planeNum ) >= _planes.size() ) ) {
+                return std::unexpected( BspParseError::BadReference );
+            }
+        }
+
+        const auto leaves = readLump<DsLeaf>( _bspData, _bspHeader._leaves );
+
+        if ( !leaves.has_value() ) {
+            return std::unexpected( leaves.error() );
+        }
+
+        _leaves = std::move( leaves.value() );
+
+        const auto markFaces = readLump<uint16_t>( _bspData, _bspHeader._lface );
+
+        if ( !markFaces.has_value() ) {
+            return std::unexpected( markFaces.error() );
+        }
+
+        _markFaces = std::move( markFaces.value() );
+
+        const auto models = readLump<DModel>( _bspData, _bspHeader._models );
+
+        if ( !models.has_value() ) {
+            return std::unexpected( models.error() );
+        }
+
+        _models = std::move( models.value() );
+
+        // A map without any model carries no collision at all.
+        if ( _models.empty() ) {
+            return std::unexpected( BspParseError::BadReference );
+        }
+
+        // The world hull root must address a clipnode or a leaf contents.
+        const auto worldRoot = _models.front()._headnode[1];
+
+        if ( ( worldRoot >= 0 ) && ( static_cast<size_t>( worldRoot ) >= _clipNodes.size() ) ) {
+            return std::unexpected( BspParseError::BadReference );
+        }
+
         return {};
     }
 
@@ -660,6 +769,14 @@ private:
     std::vector<BspTexture> _textures{};
     std::vector<BspFace> _faceGeometry{};
     std::vector<std::byte> _lightData{};
+
+    std::string _entityText{};
+    std::vector<std::byte> _visibility{};
+    std::vector<DsNode> _nodes{};
+    std::vector<DsClipNode> _clipNodes{};
+    std::vector<DsLeaf> _leaves{};
+    std::vector<uint16_t> _markFaces{};
+    std::vector<DModel> _models{};
 };
 
 }  // namespace tire

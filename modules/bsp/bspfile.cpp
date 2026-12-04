@@ -334,7 +334,8 @@ export struct Dl2Leaf {
     std::array<uint8_t, d_numAmbients> _ambientLevel{};
 };
 
-// Parse failure reasons shared by the Bsp and CollideWorld loaders.
+// Parse failure reasons of the Bsp blob loader, reported through
+// bspParseErrorMessage.
 export enum class BspParseError {
     //
     Success = 0,

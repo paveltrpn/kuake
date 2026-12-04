@@ -22,6 +22,7 @@ import time;
 import protocol;
 import level;
 import pak;
+import bsp;
 
 import : phys;
 
@@ -48,7 +49,7 @@ export struct KuakeServer final {
     // map or spawn failure throws, the exception is terminal for ks.
     explicit KuakeServer( const std::filesystem::path& idDir )
         : _world{ buildWorld( idDir ) } {
-        const auto spot = findSpawnPoint( _world.entities() );
+        const auto spot = findSpawnPoint( parseEntities( _world._entityText ) );
 
         if ( !spot.has_value() ) {
             throw std::runtime_error( std::format( "ks: no info_player_start found in {}", sproto::d_defaultMap ) );
@@ -123,19 +124,20 @@ export struct KuakeServer final {
     }
 
 private:
-    // Loads the default map from the id directory paks and builds the
-    // collision world, any failure is terminal (Quake Sys_Error parity).
+    // Loads the default map from the id directory paks, parses it into a
+    // Bsp and takes its collision world, any failure is terminal (Quake
+    // Sys_Error parity).
     static auto buildWorld( const std::filesystem::path& idDir ) -> CollideWorld {
         const auto paks = PakCollection{ idDir };
 
-        const auto mapData = paks.get( sproto::d_defaultMap );
+        auto mapData = paks.get( sproto::d_defaultMap );
 
         if ( !mapData.has_value() ) {
             throw std::runtime_error(
                 std::format( "ks: map entry {} not found in paks at {}", sproto::d_defaultMap, idDir.string() ) );
         }
 
-        return CollideWorld{ std::span<const std::byte>{ mapData->data(), mapData->size() } };
+        return Bsp{ std::move( mapData.value() ) }.collideWorld();
     }
 
     // Dispatches one drained message. Message driven, not status polled: a
@@ -280,7 +282,7 @@ private:
 
                 // One physics step per received MOVE with the measured
                 // tick dt, never the inter-MOVE interval.
-                playerApplyUserCmd( _playerState, *cmd, tickDt, _world.worldHull() );
+                playerApplyUserCmd( _playerState, *cmd, tickDt, worldHull( _world ) );
 
                 const auto snapshot = sproto::SnapshotSct{
                     ._origin = { _playerState._origin[0], _playerState._origin[1], _playerState._origin[2] },
@@ -320,7 +322,7 @@ private:
 
     size_t _keepaliveCount{ 0 };
 
-    // Collision world of the loaded map: planes, clipnodes, models and the
+    // Collision world handed out by Bsp: planes, clipnodes, models and the
     // entity text, owned here so the hull spans stay valid.
     CollideWorld _world;
 
