@@ -155,14 +155,12 @@ public:
     // consumers like the server.
     [[nodiscard]]
     auto collideWorld() const -> CollideWorld {
-        auto world = CollideWorld{};
-
-        world._planes = _planes;
-        world._clipNodes = _clipNodes;
-        world._models = _models;
-        world._spawn = findSpawnPoint( _entities );
-
-        return world;
+        return CollideWorld{
+            ._planes = _planes,
+            ._clipNodes = _clipNodes,
+            ._models = _models,
+            ._spawn = findSpawnPoint( _entities ),
+        };
     }
 
     // Computes the lightmap atlas from the parsed face geometry: per-face
@@ -337,11 +335,13 @@ public:
             }
         }
 
-        auto atlas = BspLightmapAtlas{};
-        atlas._width = atlasWidth;
-        atlas._height = atlasHeight;
-        atlas._pixels = std::move( atlasPixels );
-        atlas._blocks = std::move( blocks );
+        auto atlas = BspLightmapAtlas{
+            //
+            ._width = atlasWidth,
+            ._height = atlasHeight,
+            ._pixels = std::move( atlasPixels ),
+            ._blocks = std::move( blocks ),
+        };
 
         return atlas;
     }
@@ -474,8 +474,7 @@ private:
                 return std::unexpected( BspParseError::BadReference );
             }
 
-            auto face = BspFace{};
-            face._texInfo = bspFace._texInfo;
+            auto face = BspFace{ ._texInfo = bspFace._texInfo };
 
             const auto& texInfo = _texInfo[static_cast<size_t>( bspFace._texInfo )];
             const auto& plane = _planes[static_cast<size_t>( bspFace._planeNum )];
@@ -551,11 +550,9 @@ private:
 
                 const auto& position = _vertices[vertIndex]._point;
 
-                auto vertex = BspVertex{};
-
-                // Positions stay in quake orientation, Z is up in the
-                // engine world convention.
-                vertex._position = position;
+                auto vertex = BspVertex{ //
+                                         ._position = position,
+                                         ._normal = plane._normal };
 
                 // Texture coordinates are computed on the raw quake position.
                 vertex._texCoord[0] = ( ( position[0] * texInfo._vecs[0][0] ) + ( position[1] * texInfo._vecs[0][1] ) +
@@ -564,8 +561,6 @@ private:
                 vertex._texCoord[1] = ( ( position[0] * texInfo._vecs[1][0] ) + ( position[1] * texInfo._vecs[1][1] ) +
                                         ( position[2] * texInfo._vecs[1][2] ) + texInfo._vecs[1][3] ) /
                                       heightDivisor;
-
-                vertex._normal = plane._normal;
 
                 face._vertices.push_back( vertex );
             }
