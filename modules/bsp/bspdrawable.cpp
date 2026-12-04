@@ -30,9 +30,9 @@ namespace tire {
 // Scene-graph leaf node wrapping a parsed Quake 1 BSP map. Builds a BspBuffer
 // at construction, expands the chosen miptex level 0 pixels through the Quake
 // palette into an own base TextureImage (masked when the 16-char name starts
-// with '{'), uploads the buffer side lightmap atlas as a second TextureImage
-// and owns both samplers plus the two-binding combined image sampler
-// descriptor set used by PipelineBsp (set 0 binding 0 = base texture,
+// with '{'), uploads the lightmap atlas computed by Bsp as a second
+// TextureImage and owns both samplers plus the two-binding combined image
+// sampler descriptor set used by PipelineBsp (set 0 binding 0 = base texture,
 // binding 1 = lightmap atlas). Accepts visitors as a plain Leaf so the level
 // module stays free of any graph -> level import; the paired BspDrawVisitor
 // downcasts to BspDrawable to bind the descriptor set and record this draw
@@ -42,8 +42,11 @@ namespace tire {
 export struct BspDrawable final : public Leaf {
 public:
     BspDrawable( std::shared_ptr<Bsp> bsp, const size_t miptexIndex, const std::array<std::byte, 768>& palette,
-                 VkDescriptorSetLayout setLayout )
-        : _buffer{ std::make_unique<BspBuffer>( bsp ) } {
+                 VkDescriptorSetLayout setLayout ) {
+        // Lightmap atlas computed by Bsp, uploaded below as its own texture
+        // and passed to the buffer for block placement only.
+        auto atlas = bsp->lightmapAtlas();
+
         const auto textures = bsp->textures();
 
         if ( miptexIndex >= textures.size() ) {
@@ -73,13 +76,13 @@ public:
 
         _baseTexture = std::make_unique<TextureImage>( skin );
 
-        // Lightmap atlas built by the buffer, uploaded as its own texture.
-        auto atlasPixels = _buffer->takeAtlasPixels();
+        // Lightmap atlas built by Bsp, uploaded as its own texture.
+        auto atlasImage = Image{ static_cast<int32_t>( atlas._width ), static_cast<int32_t>( atlas._height ),
+                                 std::move( atlas._pixels ) };
 
-        auto atlas = Image{ static_cast<int32_t>( _buffer->atlasWidth() ),
-                            static_cast<int32_t>( _buffer->atlasHeight() ), std::move( atlasPixels ) };
+        _lightmapTexture = std::make_unique<TextureImage>( atlasImage );
 
-        _lightmapTexture = std::make_unique<TextureImage>( atlas );
+        _buffer = std::make_unique<BspBuffer>( bsp, atlas );
 
         initSamplers();
         initDescriptorSet( setLayout );

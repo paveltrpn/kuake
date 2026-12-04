@@ -253,6 +253,9 @@ export struct DlEdge {
 
 export constexpr auto d_maxLightmaps = int32_t{ 4 };
 
+// Luxel grid size in quake world units, one lightmap sample per grid cell.
+export constexpr auto d_bspLuxelSize = float{ 16.0f };
+
 /* Face, 16-bit fields */
 export struct DsFace {
     int16_t _planeNum{};
