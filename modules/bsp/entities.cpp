@@ -18,6 +18,37 @@ namespace tire {
 
 using namespace algebra;
 
+// ============================================================================
+// ============== EntitySct ===================================================
+// ============================================================================
+
+// One parsed entity block: ordered key/value pairs from one brace block.
+export struct EntitySct {
+    EntitySct() = default;
+
+    EntitySct( const EntitySct& other ) = default;
+    EntitySct( EntitySct&& other ) = default;
+
+    auto operator=( const EntitySct& other ) -> EntitySct& = default;
+    auto operator=( EntitySct&& other ) -> EntitySct& = default;
+
+    ~EntitySct() = default;
+
+    // Value of the first matching key, nullopt when the key is absent.
+    [[nodiscard]]
+    auto findValue( std::string_view key ) const -> std::optional<std::string> {
+        for ( const auto& [name, value] : _pairs ) {
+            if ( name == key ) {
+                return value;
+            }
+        }
+
+        return std::nullopt;
+    }
+
+    std::vector<std::pair<std::string, std::string>> _pairs{};
+};
+
 // COM_Parse style tokenizer for the entity text: skips whitespace, reads
 // quoted strings with the quotes stripped and single character braces.
 // Advances the read position, nullopt at end of input.
@@ -66,37 +97,6 @@ auto parseToken( std::string_view data, size_t& pos ) -> std::optional<std::stri
 
     return data.substr( start, pos - start );
 }
-
-// ============================================================================
-// ============== EntitySct ===================================================
-// ============================================================================
-
-// One parsed entity block: ordered key/value pairs from one brace block.
-export struct EntitySct {
-    EntitySct() = default;
-
-    EntitySct( const EntitySct& other ) = default;
-    EntitySct( EntitySct&& other ) = default;
-
-    auto operator=( const EntitySct& other ) -> EntitySct& = default;
-    auto operator=( EntitySct&& other ) -> EntitySct& = default;
-
-    ~EntitySct() = default;
-
-    // Value of the first matching key, nullopt when the key is absent.
-    [[nodiscard]]
-    auto findValue( std::string_view key ) const -> std::optional<std::string> {
-        for ( const auto& [name, value] : _pairs ) {
-            if ( name == key ) {
-                return value;
-            }
-        }
-
-        return std::nullopt;
-    }
-
-    std::vector<std::pair<std::string, std::string>> _pairs{};
-};
 
 // Parses the entity lump text into a list of key/value entities
 // (ED_ParseEdict parity): one brace block per entity, "key" "value" pairs,

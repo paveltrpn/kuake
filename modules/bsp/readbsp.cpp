@@ -74,8 +74,8 @@ export struct BspLightmapBlock {
 export struct BspLightmapAtlas {
     uint32_t _width{};
     uint32_t _height{};
-    std::vector<uint8_t> _pixels{};          // RGBA bytes, width * height * 4.
-    std::vector<BspLightmapBlock> _blocks{}; // Index aligned with faceGeometry().
+    std::vector<uint8_t> _pixels{};           // RGBA bytes, width * height * 4.
+    std::vector<BspLightmapBlock> _blocks{};  // Index aligned with faceGeometry().
 };
 
 // ============================================================================
@@ -104,52 +104,62 @@ public:
 
     ~Bsp() = default;
 
-    [[nodiscard]] auto header() const -> DHeader {
+    [[nodiscard]]
+    auto header() const -> DHeader {
         //
         return _bspHeader;
     }
 
-    [[nodiscard]] auto planes() const -> std::vector<DPlane> {
+    [[nodiscard]]
+    auto planes() const -> std::vector<DPlane> {
         //
         return _planes;
     }
 
-    [[nodiscard]] auto vertices() const -> std::vector<DVertex> {
+    [[nodiscard]]
+    auto vertices() const -> std::vector<DVertex> {
         //
         return _vertices;
     }
 
-    [[nodiscard]] auto texInfo() const -> std::vector<TexInfo> {
+    [[nodiscard]]
+    auto texInfo() const -> std::vector<TexInfo> {
         //
         return _texInfo;
     }
 
-    [[nodiscard]] auto faces() const -> std::vector<DsFace> {
+    [[nodiscard]]
+    auto faces() const -> std::vector<DsFace> {
         //
         return _faces;
     }
 
-    [[nodiscard]] auto edges() const -> std::vector<DsEdge> {
+    [[nodiscard]]
+    auto edges() const -> std::vector<DsEdge> {
         //
         return _edges;
     }
 
-    [[nodiscard]] auto surfEdges() const -> std::vector<int32_t> {
+    [[nodiscard]]
+    auto surfEdges() const -> std::vector<int32_t> {
         //
         return _surfEdges;
     }
 
-    [[nodiscard]] auto textures() const -> std::vector<BspTexture> {
+    [[nodiscard]]
+    auto textures() const -> std::vector<BspTexture> {
         //
         return _textures;
     }
 
-    [[nodiscard]] auto faceGeometry() const -> std::vector<BspFace> {
+    [[nodiscard]]
+    auto faceGeometry() const -> std::vector<BspFace> {
         //
         return _faceGeometry;
     }
 
-    [[nodiscard]] auto lightData() const -> std::vector<std::byte> {
+    [[nodiscard]]
+    auto lightData() const -> std::vector<std::byte> {
         //
         return _lightData;
     }
@@ -160,7 +170,8 @@ public:
     // degenerate faces and faces without a lightmap keep an unlit block and
     // sample the shared white texel at atlas (0, 0), which the shelf packer
     // reserves and the pre-fill keeps fullbright.
-    [[nodiscard]] auto lightmapAtlas() const -> BspLightmapAtlas {
+    [[nodiscard]]
+    auto lightmapAtlas() const -> BspLightmapAtlas {
         const auto& faceGeometry = _faceGeometry;
         const auto& bspFaces = _faces;
         const auto& texInfos = _texInfo;
@@ -304,9 +315,8 @@ public:
             const auto sampleEnd = static_cast<int64_t>( block._lightOffset ) + sampleCount;
 
             if ( sampleEnd > static_cast<int64_t>( lightData.size() ) ) {
-                log::fatal(
-                    "Bsp face {} lightmap block of {} bytes at offset {} exceeds the lighting lump size {}", i,
-                    sampleCount, block._lightOffset, lightData.size() );
+                log::fatal( "Bsp face {} lightmap block of {} bytes at offset {} exceeds the lighting lump size {}", i,
+                            sampleCount, block._lightOffset, lightData.size() );
             }
 
             for ( size_t row{ 0 }; row < block._tmax; ++row ) {
