@@ -1,13 +1,18 @@
 module;
 
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
 export module common : crc;
 
 namespace tire {
 
-#define CRC_INIT_VALUE 0xffff
-#define CRC_XOR_VALUE 0x0000
+constexpr auto d_crcInitValue = uint16_t{ 0xFFFF };
 
-static const unsigned short crctable[256] = {
+// Vanilla Quake CRC table for the CCITT polynomial 0x1021.
+constexpr auto d_crcTable = std::array<uint16_t, 256>{
     0x0000, 0x1021, 0x2042, 0x3063, 0x4084, 0x50a5, 0x60c6, 0x70e7, 0x8108, 0x9129, 0xa14a, 0xb16b, 0xc18c, 0xd1ad,
     0xe1ce, 0xf1ef, 0x1231, 0x0210, 0x3273, 0x2252, 0x52b5, 0x4294, 0x72f7, 0x62d6, 0x9339, 0x8318, 0xb37b, 0xa35a,
     0xd3bd, 0xc39c, 0xf3ff, 0xe3de, 0x2462, 0x3443, 0x0420, 0x1401, 0x64e6, 0x74c7, 0x44a4, 0x5485, 0xa56a, 0xb54b,
@@ -28,16 +33,13 @@ static const unsigned short crctable[256] = {
     0x1ce0, 0x0cc1, 0xef1f, 0xff3e, 0xcf5d, 0xdf7c, 0xaf9b, 0xbfba, 0x8fd9, 0x9ff8, 0x6e17, 0x7e36, 0x4e55, 0x5e74,
     0x2e93, 0x3eb2, 0x0ed1, 0x1ef0 };
 
-static void CRC_Init( unsigned short* crcvalue ) {
-    *crcvalue = CRC_INIT_VALUE;
-}
+// Computes CRC-16 over the given bytes with the CCITT polynomial 0x1021.
+export auto crcBlock( std::span<const std::byte> data ) -> uint16_t {
+    auto crc = d_crcInitValue;
 
-unsigned short CRC_Block( const void* start, int count ) {
-    unsigned short crc;
-    const byte* ptr = (const byte*)start;
-
-    CRC_Init( &crc );
-    while ( count-- ) crc = ( crc << 8 ) ^ crctable[( crc >> 8 ) ^ *ptr++];
+    for ( const auto element : data ) {
+        crc = static_cast<uint16_t>( ( crc << 8U ) ^ d_crcTable[( crc >> 8U ) ^ std::to_integer<uint8_t>( element )] );
+    }
 
     return crc;
 }
