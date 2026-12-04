@@ -19,12 +19,14 @@ namespace tire {
 using namespace algebra;
 
 // Directory entry.
+// Size 8 bytes, alignment 4, trivially copyable.
 export struct DEntry {
     int32_t _offset{};  // Offset to entry, in bytes, from start of file
     int32_t _size{};    // Size of entry in file, in bytes
 };
 
 // BSP file header.
+// Size 124 bytes, alignment 4, trivially copyable.
 export struct DHeader {
     int32_t _version{};  // Model version, must be 0x17 (23)
 
@@ -115,6 +117,7 @@ export constexpr auto d_lumpModels = int32_t{ 14 };
 export constexpr auto d_headerLumps = int32_t{ 15 };
 
 // Sub-model with its own BSP tree, bounds and hull roots.
+// Size 64 bytes, alignment 4, trivially copyable.
 export struct DModel {
     vector3f _mins{};
     vector3f _maxs{};
@@ -134,6 +137,7 @@ export struct DMiptexLump {
 export constexpr auto d_mipLevels = int32_t{ 4 };
 
 // Texture with four mip levels.
+// Size 40 bytes, alignment 4, trivially copyable.
 export struct Miptex {
     std::array<char, 16> _name{};
     uint32_t _width{};
@@ -151,6 +155,7 @@ export struct Miptex64 {
 };
 
 // Vertex position.
+// Size 12 bytes, alignment 4, trivially copyable.
 export struct DVertex {
     vector3f _point{};
 };
@@ -166,6 +171,7 @@ export constexpr auto d_planeAnyY = int32_t{ 4 };
 export constexpr auto d_planeAnyZ = int32_t{ 5 };
 
 // Plane definition.
+// Size 20 bytes, alignment 4, trivially copyable.
 export struct DPlane {
     vector3f _normal{};
     float _dist{};
@@ -189,6 +195,7 @@ export constexpr auto d_contentsCurrentUp = int32_t{ -13 };
 export constexpr auto d_contentsCurrentDown = int32_t{ -14 };
 
 // BSP tree node, 16-bit fields.
+// Size 24 bytes, alignment 4, trivially copyable.
 export struct DsNode {
     int32_t _planeNum{};
     std::array<int16_t, 2> _children{};  // negative numbers are -(leafs+1), not nodes
@@ -219,6 +226,7 @@ export struct Dl2Node {
 };
 
 /* Clip tree node, 16-bit children */
+// Size 8 bytes, alignment 4, trivially copyable.
 export struct DsClipNode {
     int32_t _planeNum{};
     std::array<int16_t, 2> _children{};  // negative numbers are contents
@@ -231,6 +239,7 @@ export struct DlClipNode {
 };
 
 /* Texture mapping info for a face */
+// Size 40 bytes, alignment 4, trivially copyable.
 export struct TexInfo {
     std::array<vector4f, 2> _vecs{};  // [s/t][xyz offset]
     int32_t _miptex{};
@@ -242,6 +251,7 @@ export constexpr auto d_texMissing = int32_t{ 2 };  // johnfitz -- this texinfo 
 
 /* Edge, 16-bit vertex pair. Edge 0 is never used, because negative edge nums
    are used for counterclockwise use of the edge in a face */
+// Size 4 bytes, alignment 2, trivially copyable.
 export struct DsEdge {
     std::array<uint16_t, 2> _v{};  // vertex numbers
 };
@@ -257,6 +267,7 @@ export constexpr auto d_maxLightmaps = int32_t{ 4 };
 export constexpr auto d_bspLuxelSize = float{ 16.0f };
 
 /* Face, 16-bit fields */
+// Size 20 bytes, alignment 4, trivially copyable.
 export struct DsFace {
     int16_t _planeNum{};
     int16_t _side{};
@@ -293,6 +304,7 @@ export constexpr auto d_numAmbients = int32_t{ 4 };  // automatic ambient sounds
 
 /* Leaf 0 is the generic CONTENTS_SOLID leaf, used for all solid areas, all
    other leafs need visibility info */
+// Size 28 bytes, alignment 4, trivially copyable.
 export struct DsLeaf {
     int32_t _contents{};
     int32_t _visOffset{};  // -1 = no visibility info
@@ -367,6 +379,10 @@ auto readLump( std::span<const std::byte> data, const DEntry& entry ) -> std::ex
     }
 
     auto elements = std::vector<T>{};
+
+    // Приёмник — живой и выровненный. elements.resize(...) value-инициализирует
+    // элементы, время жизни объектов уже началось. memcpy в уже созданный trivially copyable объект — легальный
+    // способ присвоить ему значение по битам.
     elements.resize( size / sizeof( T ) );
 
     if ( size > 0 ) {

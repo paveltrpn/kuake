@@ -639,7 +639,7 @@ private:
             return std::unexpected( BspParseError::BadVersion );
         }
 
-        const auto planes = readLump<DPlane>( _bspData, _bspHeader._planes );
+        auto planes = readLump<DPlane>( _bspData, _bspHeader._planes );
 
         if ( !planes.has_value() ) {
             return std::unexpected( planes.error() );
@@ -647,7 +647,7 @@ private:
 
         _planes = std::move( planes.value() );
 
-        const auto vertices = readLump<DVertex>( _bspData, _bspHeader._vertices );
+        auto vertices = readLump<DVertex>( _bspData, _bspHeader._vertices );
 
         if ( !vertices.has_value() ) {
             return std::unexpected( vertices.error() );
@@ -655,7 +655,7 @@ private:
 
         _vertices = std::move( vertices.value() );
 
-        const auto texInfo = readLump<TexInfo>( _bspData, _bspHeader._texinfo );
+        auto texInfo = readLump<TexInfo>( _bspData, _bspHeader._texinfo );
 
         if ( !texInfo.has_value() ) {
             return std::unexpected( texInfo.error() );
@@ -663,7 +663,7 @@ private:
 
         _texInfo = std::move( texInfo.value() );
 
-        const auto faces = readLump<DsFace>( _bspData, _bspHeader._faces );
+        auto faces = readLump<DsFace>( _bspData, _bspHeader._faces );
 
         if ( !faces.has_value() ) {
             return std::unexpected( faces.error() );
@@ -671,7 +671,7 @@ private:
 
         _faces = std::move( faces.value() );
 
-        const auto edges = readLump<DsEdge>( _bspData, _bspHeader._edges );
+        auto edges = readLump<DsEdge>( _bspData, _bspHeader._edges );
 
         if ( !edges.has_value() ) {
             return std::unexpected( edges.error() );
@@ -679,7 +679,7 @@ private:
 
         _edges = std::move( edges.value() );
 
-        const auto surfEdges = readLump<int32_t>( _bspData, _bspHeader._ledges );
+        auto surfEdges = readLump<int32_t>( _bspData, _bspHeader._ledges );
 
         if ( !surfEdges.has_value() ) {
             return std::unexpected( surfEdges.error() );
@@ -687,7 +687,7 @@ private:
 
         _surfEdges = std::move( surfEdges.value() );
 
-        const auto lightData = readLump<std::byte>( _bspData, _bspHeader._lightmaps );
+        auto lightData = readLump<std::byte>( _bspData, _bspHeader._lightmaps );
 
         if ( !lightData.has_value() ) {
             return std::unexpected( lightData.error() );
@@ -728,7 +728,7 @@ private:
 
         _entities = std::move( entities );
 
-        const auto visibility = readLump<std::byte>( _bspData, _bspHeader._visilist );
+        auto visibility = readLump<std::byte>( _bspData, _bspHeader._visilist );
 
         if ( !visibility.has_value() ) {
             return std::unexpected( visibility.error() );
@@ -736,7 +736,7 @@ private:
 
         _visibility = std::move( visibility.value() );
 
-        const auto nodes = readLump<DsNode>( _bspData, _bspHeader._nodes );
+        auto nodes = readLump<DsNode>( _bspData, _bspHeader._nodes );
 
         if ( !nodes.has_value() ) {
             return std::unexpected( nodes.error() );
@@ -751,7 +751,7 @@ private:
             }
         }
 
-        const auto clipNodes = readLump<DsClipNode>( _bspData, _bspHeader._clipnodes );
+        auto clipNodes = readLump<DsClipNode>( _bspData, _bspHeader._clipnodes );
 
         if ( !clipNodes.has_value() ) {
             return std::unexpected( clipNodes.error() );
@@ -767,7 +767,7 @@ private:
             }
         }
 
-        const auto leaves = readLump<DsLeaf>( _bspData, _bspHeader._leaves );
+        auto leaves = readLump<DsLeaf>( _bspData, _bspHeader._leaves );
 
         if ( !leaves.has_value() ) {
             return std::unexpected( leaves.error() );
@@ -775,7 +775,7 @@ private:
 
         _leaves = std::move( leaves.value() );
 
-        const auto markFaces = readLump<uint16_t>( _bspData, _bspHeader._lface );
+        auto markFaces = readLump<uint16_t>( _bspData, _bspHeader._lface );
 
         if ( !markFaces.has_value() ) {
             return std::unexpected( markFaces.error() );
@@ -783,7 +783,7 @@ private:
 
         _markFaces = std::move( markFaces.value() );
 
-        const auto models = readLump<DModel>( _bspData, _bspHeader._models );
+        auto models = readLump<DModel>( _bspData, _bspHeader._models );
 
         if ( !models.has_value() ) {
             return std::unexpected( models.error() );
