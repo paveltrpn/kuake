@@ -171,7 +171,7 @@ public:
     // Parsed entity blocks of the entities lump, one block per brace block
     // in the text.
     [[nodiscard]]
-    auto entities() const -> std::vector<EntitySct> {
+    auto entities() const -> std::vector<EntityRawData> {
         //
         return _entities;
     }
@@ -179,7 +179,7 @@ public:
     // First entity whose "classname" value matches name, nullopt when none
     // matches.
     [[nodiscard]]
-    auto classnameGet( std::string_view name ) const -> std::optional<EntitySct> {
+    auto classnameGet( std::string_view name ) const -> std::optional<EntityRawData> {
         //
         return findEntity( "classname", name );
     }
@@ -187,7 +187,7 @@ public:
     // First entity whose "targetname" value matches name, nullopt when none
     // matches.
     [[nodiscard]]
-    auto targetnameGet( std::string_view name ) const -> std::optional<EntitySct> {
+    auto targetnameGet( std::string_view name ) const -> std::optional<EntityRawData> {
         //
         return findEntity( "targetname", name );
     }
@@ -391,9 +391,10 @@ public:
 private:
     // First entity whose value for key matches name, nullopt when none
     // matches or the key is absent.
-    auto findEntity( std::string_view key, std::string_view name ) const -> std::optional<EntitySct> {
+    [[nodiscard]]
+    auto findEntity( std::string_view key, std::string_view name ) const -> std::optional<EntityRawData> {
         for ( const auto& entity : _entities ) {
-            if ( entity.findValue( key ) == name ) {
+            if ( entity.getValue( key ) == name ) {
                 return entity;
             }
         }
@@ -812,7 +813,7 @@ private:
     std::vector<BspFace> _faceGeometry{};
     std::vector<std::byte> _lightData{};
 
-    std::vector<EntitySct> _entities{};
+    std::vector<EntityRawData> _entities{};
     std::vector<std::byte> _visibility{};
     std::vector<DsNode> _nodes{};
     std::vector<DsClipNode> _clipNodes{};

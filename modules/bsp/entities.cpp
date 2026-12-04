@@ -19,24 +19,24 @@ namespace tire {
 using namespace algebra;
 
 // ============================================================================
-// ============== EntitySct ===================================================
+// ============== EntityRawData ===============================================
 // ============================================================================
 
 // One parsed entity block: ordered key/value pairs from one brace block.
-export struct EntitySct {
-    EntitySct() = default;
+export struct EntityRawData {
+    EntityRawData() = default;
 
-    EntitySct( const EntitySct& other ) = default;
-    EntitySct( EntitySct&& other ) = default;
+    EntityRawData( const EntityRawData& other ) = default;
+    EntityRawData( EntityRawData&& other ) = default;
 
-    auto operator=( const EntitySct& other ) -> EntitySct& = default;
-    auto operator=( EntitySct&& other ) -> EntitySct& = default;
+    auto operator=( const EntityRawData& other ) -> EntityRawData& = default;
+    auto operator=( EntityRawData&& other ) -> EntityRawData& = default;
 
-    ~EntitySct() = default;
+    ~EntityRawData() = default;
 
     // Value of the first matching key, nullopt when the key is absent.
     [[nodiscard]]
-    auto findValue( std::string_view key ) const -> std::optional<std::string> {
+    auto getValue( std::string_view key ) const -> std::optional<std::string> {
         for ( const auto& [name, value] : _pairs ) {
             if ( name == key ) {
                 return value;
@@ -46,6 +46,11 @@ export struct EntitySct {
         return std::nullopt;
     }
 
+    auto append( std::string key, std::string value ) -> void {
+        _pairs.emplace_back( std::move( key ), std::move( value ) );
+    }
+
+private:
     std::vector<std::pair<std::string, std::string>> _pairs{};
 };
 
@@ -102,8 +107,8 @@ auto parseToken( std::string_view data, size_t& pos ) -> std::optional<std::stri
 // (ED_ParseEdict parity): one brace block per entity, "key" "value" pairs,
 // keys and values truncated to the engine limits. Stray tokens between
 // blocks are tolerated, an unterminated block keeps what was parsed.
-export auto parseEntities( std::string_view text ) -> std::vector<EntitySct> {
-    auto entities = std::vector<EntitySct>{};
+export auto parseEntities( std::string_view text ) -> std::vector<EntityRawData> {
+    auto entities = std::vector<EntityRawData>{};
 
     auto pos = size_t{ 0 };
 
@@ -118,7 +123,7 @@ export auto parseEntities( std::string_view text ) -> std::vector<EntitySct> {
             continue;
         }
 
-        auto entity = EntitySct{};
+        auto entity = EntityRawData{};
 
         while ( true ) {
             const auto key = parseToken( text, pos );
@@ -148,7 +153,7 @@ export auto parseEntities( std::string_view text ) -> std::vector<EntitySct> {
                 valueText.resize( static_cast<size_t>( d_maxValue ) );
             }
 
-            entity._pairs.emplace_back( std::move( keyName ), std::move( valueText ) );
+            entity.append( std::move( keyName ), std::move( valueText ) );
         }
 
         entities.push_back( std::move( entity ) );
@@ -170,15 +175,15 @@ export struct SpawnPointSct {
 // Finds the first info_player_start entity: origin from the "origin" key
 // ("x y z"), yaw from the "angle" key (engine maps angle to angles[1]
 // parity). Nullopt when the map has no spawn spot or a malformed one.
-export auto findSpawnPoint( const std::vector<EntitySct>& entities ) -> std::optional<SpawnPointSct> {
+export auto findSpawnPoint( const std::vector<EntityRawData>& entities ) -> std::optional<SpawnPointSct> {
     for ( const auto& entity : entities ) {
-        const auto classname = entity.findValue( "classname" );
+        const auto classname = entity.getValue( "classname" );
 
         if ( !classname.has_value() || ( classname.value() != "info_player_start" ) ) {
             continue;
         }
 
-        const auto originText = entity.findValue( "origin" );
+        const auto originText = entity.getValue( "origin" );
 
         if ( !originText.has_value() ) {
             return std::nullopt;
@@ -194,7 +199,7 @@ export auto findSpawnPoint( const std::vector<EntitySct>& entities ) -> std::opt
         spot._origin = origin;
         spot._yaw = 0.0f;
 
-        const auto angleText = entity.findValue( "angle" );
+        const auto angleText = entity.getValue( "angle" );
 
         if ( angleText.has_value() ) {
             spot._yaw = std::strtof( angleText.value().c_str(), nullptr );
