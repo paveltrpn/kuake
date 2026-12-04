@@ -1,7 +1,9 @@
 module;
 
 #include <cstdint>
+#include <exception>
 #include <cstdio>
+#include <cstdlib>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -84,7 +86,8 @@ export struct EntitySct {
     ~EntitySct() = default;
 
     // Value of the first matching key, nullopt when the key is absent.
-    [[nodiscard]] auto findValue( std::string_view key ) const -> std::optional<std::string> {
+    [[nodiscard]]
+    auto findValue( std::string_view key ) const -> std::optional<std::string> {
         for ( const auto& [name, value] : _pairs ) {
             if ( name == key ) {
                 return value;

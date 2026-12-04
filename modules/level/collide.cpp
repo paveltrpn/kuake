@@ -29,8 +29,8 @@ using namespace algebra;
 export struct HullSct {
     int32_t _firstClipNode{};
 
-    std::span<const DsClipNode> _clipNodes{};
-    std::span<const DPlane> _planes{};
+    std::span<DsClipNode> _clipNodes{};
+    std::span<DPlane> _planes{};
 
     vector3f _clipMins{};
     vector3f _clipMaxs{};
@@ -66,24 +66,27 @@ public:
 
     // Player collision hull: hull 1 of the world model, pre-expanded by the
     // standing player box (clip_mins / clip_maxs parity).
-    [[nodiscard]] auto worldHull() const -> HullSct {
+    [[nodiscard]]
+    auto worldHull() -> HullSct {
         return HullSct{
             ._firstClipNode = _models.front()._headnode[1],
-            ._clipNodes = std::span<const DsClipNode>{ _clipNodes.data(), _clipNodes.size() },
-            ._planes = std::span<const DPlane>{ _planes.data(), _planes.size() },
+            ._clipNodes = std::span<DsClipNode>{ _clipNodes.data(), _clipNodes.size() },
+            ._planes = std::span<DPlane>{ _planes.data(), _planes.size() },
             ._clipMins = { -16.0f, -16.0f, -24.0f },
             ._clipMaxs = { 16.0f, 16.0f, 32.0f },
         };
     }
 
     // Raw entity lump text, NUL padded, safe to parse as whitespace.
-    [[nodiscard]] auto entityText() const -> std::string_view {
+    [[nodiscard]]
+    auto entityText() const -> std::string_view {
         //
         return _entityText;
     }
 
     // Parsed entity list of the map.
-    [[nodiscard]] auto entities() const -> std::vector<EntitySct> {
+    [[nodiscard]]
+    auto entities() const -> std::vector<EntitySct> {
         //
         return parseEntities( _entityText );
     }

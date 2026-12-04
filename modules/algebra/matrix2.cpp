@@ -97,6 +97,7 @@ requires Numerical<T> struct matrix2 final {
                 tmp[r * 2 + c] = _data[c * 2 + r];
             }
         }
+
         return self{ tmp };
     }
 
@@ -117,9 +118,11 @@ requires Numerical<T> struct matrix2 final {
         for ( size_t c = 0; c < 2; ++c ) {
             for ( size_t r = 0; r < 2; ++r ) {
                 value_type sum{};
+
                 for ( size_t k = 0; k < 2; ++k ) {
                     sum += rhs._data[k * 2 + r] * lhs[c * 2 + k];
                 }
+
                 _data[c * 2 + r] = sum;
             }
         }

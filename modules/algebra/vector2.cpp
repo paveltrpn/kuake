@@ -139,14 +139,12 @@ requires Numerical<T> struct vector2 final {
         return *this;
     }
 
-    // Component-wise subtraction.
     friend auto operator-( const self& lhs, const self& rhs ) -> self {
         auto rt = lhs;
         rt.minus( rhs );
         return rt;
     }
 
-    // Component-wise subtraction with a scalar.
     friend auto operator-( const self& lhs, const value_type& s ) -> self {
         auto rt = lhs;
         rt -= s;
@@ -170,7 +168,6 @@ requires Numerical<T> struct vector2 final {
         return rt;
     }
 
-    // Component-wise multiplication with a scalar.
     friend auto operator*( const self& lhs, const value_type& s ) -> self {
         auto rt = lhs;
         rt *= s;

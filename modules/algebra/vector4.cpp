@@ -66,7 +66,7 @@ requires Numerical<T> struct vector4 final {
         return *this;
     }
 
-    auto operator=( vector3<value_type>&& other ) -> vector4& {
+    auto operator=( vector3<value_type>& other ) -> vector4& {
         _data[0] = other.x();
         _data[1] = other.y();
         _data[2] = other.z();
@@ -162,14 +162,12 @@ requires Numerical<T> struct vector4 final {
         return _data[index];
     }
 
-    // Component-wise sum.
     friend auto operator+( const self& lhs, const self& rhs ) -> self {
         auto rt = lhs;
         rt.plus( rhs );
         return rt;
     }
 
-    // Component-wise sum with a scalar.
     friend auto operator+( const self& lhs, const value_type& s ) -> self {
         auto rt = lhs;
         rt += s;
@@ -263,6 +261,7 @@ requires Numerical<T> struct vector4 final {
         _data[1] /= rhs._data[1];
         _data[2] /= rhs._data[2];
         _data[3] /= rhs._data[3];
+
         return *this;
     }
 
@@ -271,6 +270,7 @@ requires Numerical<T> struct vector4 final {
         _data[1] /= s;
         _data[2] /= s;
         _data[3] /= s;
+
         return *this;
     }
 

@@ -95,6 +95,7 @@ requires Numerical<T> struct vector3 final {
         const auto x = _data[0] * factor;
         const auto y = _data[1] * factor;
         const auto z = _data[2] * factor;
+
         return { value_type( x ), value_type( y ), value_type( z ) };
     }
 
@@ -109,8 +110,7 @@ requires Numerical<T> struct vector3 final {
 
     auto length() const -> value_type {
         // TODO: call proper square root function for float and double
-        using std::sqrt;
-        return sqrt( sqLength() );
+        return std::sqrt( sqLength() );
     }
 
     auto normalizeSelf() -> void {
@@ -268,12 +268,15 @@ requires Numerical<T> struct vector3 final {
         if ( lhs._data[0] != rhs._data[0] ) {
             return true;
         }
+
         if ( lhs._data[1] != rhs._data[1] ) {
             return true;
         }
+
         if ( lhs._data[2] != rhs._data[2] ) {
             return true;
         }
+
         return false;
     }
 
@@ -309,6 +312,8 @@ private:
 export using vector3f = vector3<float>;
 export using vector3d = vector3<double>;
 export using vector3i = vector3<int32_t>;
+
+// Quake 1 packed version.
 export using vector3u8 = vector3<uint8_t>;
 
 // Free functions.

@@ -99,16 +99,19 @@ requires Numerical<T> struct matrix3 final {
     // Storage convention: column-major, data()[i*3 + j] is column i, row j.
     auto transpose() -> self {
         std::array<value_type, 9> tmp{};
+
         for ( size_t c = 0; c < 3; ++c ) {
             for ( size_t r = 0; r < 3; ++r ) {
                 tmp[r * 3 + c] = _data[c * 3 + r];
             }
         }
+
         return self{ tmp };
     }
 
     auto transposeSelf() -> void {
         const auto tmp = _data;
+
         for ( size_t c = 0; c < 3; ++c ) {
             for ( size_t r = 0; r < 3; ++r ) {
                 _data[r * 3 + c] = tmp[c * 3 + r];
@@ -119,12 +122,15 @@ requires Numerical<T> struct matrix3 final {
     // Multiplies by rhs from the left: self = rhs * self.
     auto multiply( const self& rhs ) -> void {
         const auto lhs = _data;
+
         for ( size_t c = 0; c < 3; ++c ) {
             for ( size_t r = 0; r < 3; ++r ) {
                 value_type sum{};
+
                 for ( size_t k = 0; k < 3; ++k ) {
                     sum += rhs._data[k * 3 + r] * lhs[c * 3 + k];
                 }
+
                 _data[c * 3 + r] = sum;
             }
         }
@@ -138,13 +144,17 @@ requires Numerical<T> struct matrix3 final {
 
     auto mult_vector3( const vector3<value_type>& v ) -> vector3<value_type> {
         auto result = vector3<value_type>{};
+
         for ( size_t r = 0; r < 3; ++r ) {
             value_type sum{};
+
             for ( size_t c = 0; c < 3; ++c ) {
                 sum += _data[c * 3 + r] * v[c];
             }
+
             result[r] = sum;
         }
+
         return result;
     }
 
