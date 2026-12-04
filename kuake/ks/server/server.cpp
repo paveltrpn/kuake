@@ -29,7 +29,7 @@ namespace tire {
 
 constexpr auto d_serverHost = std::string_view{ "127.0.0.1" };
 constexpr auto d_serverPort = uint16_t{ 45454 };
-constexpr auto d_serverTickMilliseconds = uint64_t{ 16 };
+constexpr auto d_serverTickMilliseconds = double{ 16.0 };
 
 // ============================================================================
 // ============== KuakeServer =================================================
@@ -118,7 +118,7 @@ export struct KuakeServer final {
                 return 1;
             }
 
-            Time::sysSleep( static_cast<double>( d_serverTickMilliseconds ) );
+            Time::sysSleep( d_serverTickMilliseconds );
         }
     }
 
