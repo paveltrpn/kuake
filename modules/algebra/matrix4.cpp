@@ -17,13 +17,13 @@ import : vector4;
 
 namespace tire::algebra {
 
-// Storage convention: OpenGL column-major — data()[c*4 + r] is column c, row r,
-// translation lives in data()[12..14]. Matches vsg::mat4 memory layout.
-// Column-vector convention: transformed point = M * v.
 // ============================================================================
 // ======================== matrix4 ===========================================
 // ============================================================================
 
+// Storage convention: OpenGL column-major — data()[c*4 + r] is column c, row r,
+// translation lives in data()[12..14]. Matches vsg::mat4 memory layout.
+// Column-vector convention: transformed point = M * v.
 export template <Numerical T>
 struct matrix4 final {
     using value_type = T;
@@ -45,6 +45,7 @@ struct matrix4 final {
 
     matrix4( std::initializer_list<value_type> list ) {
         size_t i = 0;
+
         for ( const auto e : list ) {
             _data[i] = e;
             ++i;
