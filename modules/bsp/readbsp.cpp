@@ -8,6 +8,7 @@ module;
 #include <cstring>
 #include <expected>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -20,6 +21,7 @@ import algebra;
 import log;
 
 import : bspfile;
+import : entities;
 import : collideworld;
 
 namespace tire {
@@ -164,6 +166,30 @@ public:
     auto lightData() const -> std::vector<std::byte> {
         //
         return _lightData;
+    }
+
+    // Parsed entity blocks of the entities lump, one block per brace block
+    // in the text.
+    [[nodiscard]]
+    auto entities() const -> std::vector<EntitySct> {
+        //
+        return _entities;
+    }
+
+    // First entity whose "classname" value matches name, nullopt when none
+    // matches.
+    [[nodiscard]]
+    auto classnameGet( std::string_view name ) const -> std::optional<EntitySct> {
+        //
+        return findEntity( "classname", name );
+    }
+
+    // First entity whose "targetname" value matches name, nullopt when none
+    // matches.
+    [[nodiscard]]
+    auto targetnameGet( std::string_view name ) const -> std::optional<EntitySct> {
+        //
+        return findEntity( "targetname", name );
     }
 
     // Collision data cut of the parsed map: planes, clipnode trees, models
@@ -363,6 +389,18 @@ public:
     }
 
 private:
+    // First entity whose value for key matches name, nullopt when none
+    // matches or the key is absent.
+    auto findEntity( std::string_view key, std::string_view name ) const -> std::optional<EntitySct> {
+        for ( const auto& entity : _entities ) {
+            if ( entity.findValue( key ) == name ) {
+                return entity;
+            }
+        }
+
+        return std::nullopt;
+    }
+
     // Parses the miptex lump, texture offsets are relative to the lump start
     // and slots with a -1 offset keep an empty entry so miptex indexing stays
     // valid.
@@ -676,6 +714,12 @@ private:
 
         _entityText = std::move( entityText );
 
+        // Entity text parses into the entity block list once, at parse
+        // time, with the tolerant parser from the entities partition.
+        auto entities = parseEntities( _entityText );
+
+        _entities = std::move( entities );
+
         const auto visibility = readLump<std::byte>( _bspData, _bspHeader._visilist );
 
         if ( !visibility.has_value() ) {
@@ -771,6 +815,7 @@ private:
     std::vector<std::byte> _lightData{};
 
     std::string _entityText{};
+    std::vector<EntitySct> _entities{};
     std::vector<std::byte> _visibility{};
     std::vector<DsNode> _nodes{};
     std::vector<DsClipNode> _clipNodes{};
