@@ -17,6 +17,7 @@ export import : switchgroup;
 export import : visitor;
 export import : matrixstack;
 export import : locale;
-
+export import : bspdrawable;
+export import : bspdrawvisitor;
 export import : mdldrawable;
 export import : mdldrawvisitor;

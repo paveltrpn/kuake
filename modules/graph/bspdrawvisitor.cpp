@@ -2,13 +2,19 @@ module;
 
 #include <vulkan/vulkan.h>
 
-export module bsp : bspdrawvisitor;
+export module graph : bspdrawvisitor;
 
 import algebra;
-import graph;
 import pipeline;
+import bsp;
 
 import : bspdrawable;
+import : visitor;
+import : matrixstack;
+import : light;
+import : group;
+import : stategroup;
+import : transformgroup;
 
 namespace tire {
 

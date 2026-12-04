@@ -10,16 +10,15 @@ module;
 #include <vulkan/vulkan.h>
 #include <vulkan/vk_enum_string_helper.h>
 
-export module bsp : bspdrawable;
+export module graph : bspdrawable;
 
 import context;
-import graph;
 import image;
 import log;
 import vkresources;
+import bsp;
 
-import : bspbuffer;
-import : bsp;
+import : leaf;
 
 namespace tire {
 

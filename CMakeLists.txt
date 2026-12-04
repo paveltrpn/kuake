@@ -128,6 +128,7 @@ kuake_module(graph        BASE_DIR modules
                           mesh
                           context
                           mdl
+                          bsp
 )
 
 kuake_module(pak BASE_DIR modules)
