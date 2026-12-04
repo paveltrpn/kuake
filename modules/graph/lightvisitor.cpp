@@ -112,11 +112,11 @@ export [[nodiscard]] auto packOmniLights( const std::vector<OmniLightData>& ligh
     for ( size_t i{ 0 }; i < count; ++i ) {
         const auto& light = lights[i];
 
-        const auto posRadius = std::array<float, 4>{ light._position.x(), light._position.y(), light._position.z(),
-                                                     light._radius };
+        const auto posRadius =
+            std::array<float, 4>{ light._position.x(), light._position.y(), light._position.z(), light._radius };
 
-        const auto colorIntensity = std::array<float, 4>{ light._color.x(), light._color.y(), light._color.z(),
-                                                          light._intensity };
+        const auto colorIntensity =
+            std::array<float, 4>{ light._color.x(), light._color.y(), light._color.z(), light._intensity };
 
         std::memcpy( packed.data() + i * sizeof( float ) * 4, posRadius.data(), sizeof( float ) * 4 );
 

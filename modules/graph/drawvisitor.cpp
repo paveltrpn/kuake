@@ -33,8 +33,8 @@ export struct Drawable;
 
 struct DrawVisitor final : public Visitor {
 public:
-    explicit DrawVisitor( const VkCommandBuffer cb, const algebra::matrix4f& projection,
-                          const algebra::matrix4f& view, std::vector<OmniLightData> lights = {} )
+    explicit DrawVisitor( const VkCommandBuffer cb, const algebra::matrix4f& projection, const algebra::matrix4f& view,
+                          std::vector<OmniLightData> lights = {} )
         : _cb{ cb }
         , _projection{ projection }
         , _view{ view }

@@ -38,8 +38,8 @@ export struct MdlDrawable final : public Leaf {
 public:
     MdlDrawable( std::shared_ptr<Mdl> mdl, const std::array<std::byte, 768>& palette, VkDescriptorSetLayout skinLayout )
         : _buffer{ std::make_unique<MdlBuffer>( mdl ) } {
-        const auto header = mdl->header();
-        const auto skins = mdl->skins();
+        const auto& header = mdl->header();
+        auto skins = mdl->skins();
 
         // Skin 0 image 0, expanded to RGBA by the Quake palette.
         auto skin = QImage{ header._skinWidth, header._skinHeight, std::move( skins[0]._images[0] ), palette };

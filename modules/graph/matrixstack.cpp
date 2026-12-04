@@ -24,14 +24,16 @@ public:
 
     ~MatrixStack() = default;
 
-    auto push( const algebra::matrix4f& matrix ) -> void {
+    auto push( const algebra::matrix4f& matrix ) -> void {  //
         _stack.push_back( _stack.back() * matrix );
     }
 
     auto pop() -> void {
+        //
         _stack.pop_back();
     }
 
+    [[nodiscard]]
     auto top() const -> algebra::matrix4f {
         //
         return _stack.back();

@@ -24,6 +24,8 @@ public:
     auto operator=( const Group& other ) -> Group& = delete;
     auto operator=( Group&& other ) -> Group& = delete;
 
+    ~Group() override = default;
+
     auto accept( Visitor& visitor ) -> void override {
         //
         visitor.apply( *this );
@@ -48,8 +50,6 @@ public:
 
         _children.erase( r, _children.end() );
     }
-
-    ~Group() override = default;
 
 private:
     std::vector<std::shared_ptr<Node>> _children{};
