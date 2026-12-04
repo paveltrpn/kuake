@@ -80,13 +80,13 @@ export constexpr auto d_maxValue = int32_t{ 1024 };
 
 export constexpr auto d_bspVersion = int32_t{ 29 };
 
-/* RMQ support (2PSB). 32bits instead of shorts for all but bbox sizes (which
-   still use shorts) */
+// RMQ support (2PSB). 32bits instead of shorts for all but bbox sizes (which
+// still use shorts).
 export constexpr auto d_Bsp2Version2Psb = []() -> int32_t {
     return ( 'B' << 24 ) | ( 'S' << 16 ) | ( 'P' << 8 ) | '2';
 }();
 
-/* BSP2 support. 32bits instead of shorts for everything (bboxes use floats) */
+// BSP2 support. 32bits instead of shorts for everything (bboxes use floats).
 export constexpr auto d_Bsp2VersionBsp2 = []() -> int32_t {
     return ( 'B' << 0 ) | ( 'S' << 8 ) | ( 'P' << 16 ) | ( '2' << 24 );
 }();
@@ -225,20 +225,20 @@ export struct Dl2Node {
     uint32_t _numFaces{};  // counting both sides
 };
 
-/* Clip tree node, 16-bit children */
+// Clip tree node, 16-bit children.
 // Size 8 bytes, alignment 4, trivially copyable.
 export struct DsClipNode {
     int32_t _planeNum{};
     std::array<int16_t, 2> _children{};  // negative numbers are contents
 };
 
-/* Clip tree node, 32-bit children */
+// Clip tree node, 32-bit children.
 export struct DlClipNode {
     int32_t _planeNum{};
     std::array<int32_t, 2> _children{};  // negative numbers are contents
 };
 
-/* Texture mapping info for a face */
+// Texture mapping info for a face.
 // Size 40 bytes, alignment 4, trivially copyable.
 export struct TexInfo {
     std::array<vector4f, 2> _vecs{};  // [s/t][xyz offset]
@@ -249,14 +249,14 @@ export struct TexInfo {
 export constexpr auto d_texSpecial = int32_t{ 1 };  // sky or slime, no lightmap or 256 subdivision
 export constexpr auto d_texMissing = int32_t{ 2 };  // johnfitz -- this texinfo does not have a texture
 
-/* Edge, 16-bit vertex pair. Edge 0 is never used, because negative edge nums
-   are used for counterclockwise use of the edge in a face */
+// Edge, 16-bit vertex pair. Edge 0 is never used, because negative edge nums
+// are used for counterclockwise use of the edge in a face.
 // Size 4 bytes, alignment 2, trivially copyable.
 export struct DsEdge {
     std::array<uint16_t, 2> _v{};  // vertex numbers
 };
 
-/* Edge, 32-bit vertex pair */
+// Edge, 32-bit vertex pair.
 export struct DlEdge {
     std::array<uint32_t, 2> _v{};  // vertex numbers
 };
@@ -266,7 +266,7 @@ export constexpr auto d_maxLightmaps = int32_t{ 4 };
 // Luxel grid size in quake world units, one lightmap sample per grid cell.
 export constexpr auto d_bspLuxelSize = float{ 16.0f };
 
-/* Face, 16-bit fields */
+// Face, 16-bit fields.
 // Size 20 bytes, alignment 4, trivially copyable.
 export struct DsFace {
     int16_t _planeNum{};
@@ -281,7 +281,7 @@ export struct DsFace {
     int32_t _lightOffset{};  // start of [numstyles*surfsize] samples
 };
 
-/* Face, 32-bit fields */
+// Face, 32-bit fields.
 export struct DlFace {
     int32_t _planeNum{};
     int32_t _side{};
@@ -302,8 +302,8 @@ export constexpr auto d_ambientLava = int32_t{ 3 };
 
 export constexpr auto d_numAmbients = int32_t{ 4 };  // automatic ambient sounds
 
-/* Leaf 0 is the generic CONTENTS_SOLID leaf, used for all solid areas, all
-   other leafs need visibility info */
+// Leaf 0 is the generic CONTENTS_SOLID leaf, used for all solid areas, all
+// other leafs need visibility info.
 // Size 28 bytes, alignment 4, trivially copyable.
 export struct DsLeaf {
     int32_t _contents{};
@@ -318,7 +318,7 @@ export struct DsLeaf {
     std::array<uint8_t, d_numAmbients> _ambientLevel{};
 };
 
-/* BSP tree leaf, 32-bit indices */
+// BSP tree leaf, 32-bit indices.
 export struct Dl1Leaf {
     int32_t _contents{};
     int32_t _visOffset{};  // -1 = no visibility info
@@ -332,7 +332,7 @@ export struct Dl1Leaf {
     std::array<uint8_t, d_numAmbients> _ambientLevel{};
 };
 
-/* BSP tree leaf, 32-bit indices, float bounds */
+// BSP tree leaf, 32-bit indices, float bounds.
 export struct Dl2Leaf {
     int32_t _contents{};
     int32_t _visOffset{};  // -1 = no visibility info

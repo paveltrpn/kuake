@@ -67,7 +67,7 @@ Follow it and all will be ok.
 - Use standart c++ library facilities. Use library specific types only if library strongly requires it!  
 - Prefer std::format string facilities over old strams API. Prefer stringstream only as performans goal.  
 - Use std::numeric_limits instead of hardcoded values.  
-- Use uppercase enum values.  
+- Use all uppercase caracters with underscore delimiter fort every `enum` (or `enum class`) members.  
 - Ignore bad_alloc like it never happens, this is worldwide non recoverable failure.  
 - Never use `catch(...)`  
 - Enclose a pointer and dereference operator in braces when it used alongside co_await operator.  
