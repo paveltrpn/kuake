@@ -5,5 +5,4 @@ export import : level;
 export import : levelclient;
 export import : levelserver;
 export import : structs;
-export import : collide;
 export import : hull;

@@ -22,7 +22,6 @@ import log;
 
 import : bspfile;
 import : entities;
-import : collideworld;
 
 namespace tire {
 
@@ -30,6 +29,16 @@ using namespace algebra;
 
 // Atlas texture width in texels, one texel holds one 16x16 luxel sample.
 constexpr auto d_bspAtlasWidth = uint32_t{ 2048 };
+
+// Plain collision data cut of a parsed BSP map: planes, clipnode trees,
+// models and the spawn spot found in the parsed entities, built and handed
+// out by Bsp.
+export struct CollideWorld {
+    std::vector<DPlane> _planes{};
+    std::vector<DsClipNode> _clipNodes{};
+    std::vector<DModel> _models{};
+    std::optional<SpawnPointSct> _spawn{};
+};
 
 // Vertex of an expanded face, position is transformed to GL orientation and
 // texture coordinates are mapped from the raw quake position.
