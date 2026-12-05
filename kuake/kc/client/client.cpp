@@ -1,14 +1,8 @@
 module;
 
-#include <cstdlib>
 #include <memory>
-#include <optional>
-#include <print>
 #include <stdexcept>
-#include <string>
-#include <string_view>
-#include <vector>
-#include <span>
+#include <print>
 
 #include <GLFW/glfw3.h>
 
@@ -29,6 +23,7 @@ import transport;
 import time;
 import console;
 import protocol;
+import level;
 
 import : keys;
 import : input;
@@ -173,6 +168,9 @@ private:
     // Level locale of the bsp test scene, drawn by the client-driven BSP
     // draw pass in updateScreen; empty while no bsp scene is attached.
     std::shared_ptr<tire::Locale> _levelLocale{};
+
+    // The loaded level.
+    std::shared_ptr<LevelClient> _level{};
 
     // Console.
     std::shared_ptr<tire::Console> _console{};

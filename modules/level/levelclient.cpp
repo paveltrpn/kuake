@@ -2,4 +2,12 @@ module;
 
 export module level : levelclient;
 
-namespace tire {}
+import : level;
+
+namespace tire {
+
+export struct LevelClient final : Level {
+private:
+};
+
+}  // namespace tire
