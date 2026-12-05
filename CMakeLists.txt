@@ -167,6 +167,7 @@ kuake_module(level BASE_DIR modules
                           image
                           vkresources
                           pipeline
+                          program
                           bsp
 )
 
