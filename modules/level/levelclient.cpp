@@ -2,6 +2,7 @@ module;
 
 #include <memory>
 #include <span>
+#include <vector>
 
 export module level : levelclient;
 
@@ -27,10 +28,32 @@ export struct LevelClient final : Level {
 
     ~LevelClient() = default;
 
+    auto loadLevel( std::string_view levelName ) -> void override {
+        //
+    }
+
+    // Get current level graph root to traverse it. Consumed by render.
+    [[nodiscard]]
+    auto levelGraph() const -> std::shared_ptr<Locale> {
+        //
+        return _levelGraph;
+    }
+
+private:
+    // Build a level graph to render for. Level graph is a root locale with attached
+    // state groups and child geometry (drawable) nodes - such as mdl`s, bsp
+    // geometry and other.
+    auto buildLevelGraph( const std::vector<std::byte> bspData ) -> void {
+        //
+    }
+
 private:
     // Render data.
     std::unique_ptr<tire::PipelineMdl> _pipelineMdl{};
     std::unique_ptr<tire::PipelineBsp> _pipelineBsp{};
+
+    // Graph.
+    std::shared_ptr<Locale> _levelGraph{};
 };
 
 }  // namespace tire

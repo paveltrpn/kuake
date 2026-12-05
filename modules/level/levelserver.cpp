@@ -24,6 +24,10 @@ export struct LevelServer final : Level {
 
     ~LevelServer() = default;
 
+    auto loadLevel( std::string_view levelName ) -> void override {
+        //
+    }
+
 private:
 };
 
