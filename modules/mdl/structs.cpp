@@ -16,29 +16,26 @@ using namespace algebra;
 
 export constexpr auto d_mdlNameSize = size_t{ 16 };
 
-/* magic number: "IDPO" */
+// Magic number: "IDPO".
 constexpr auto d_mdlMagic = int32_t{ ( 'O' << 24 ) + ( 'P' << 16 ) + ( 'D' << 8 ) + 'I' };
 
-/* 0 = synchron, 1 = random */
 export enum class MdlSyncType : int32_t {
     SYNC = 0,
     RANDOM = 1,
 };
 
-/* 0 = single, 1 = group */
 export enum class MdlSkinType : int32_t {
     SINGLE = 0,
     GROUP = 1,
 };
 
-/* 0 = simple, !0 = group */
 export enum class MdlFrameType : int32_t {
     SIMPLE = 0,
     GROUP = 1,
 };
 
-/* Header flags: bits 0-7 are the id EF_* bits, HOLEY (0x4000) is the
-   Ironwail/QuakeSpasm MF_HOLEY extension */
+// Header flags: bits 0-7 are the id EF_* bits, HOLEY (0x4000) is the
+// Ironwail/QuakeSpasm MF_HOLEY extension.
 export enum class MdlFlag : int32_t {
     ROCKET = 1,
     GRENADE = 2,
@@ -97,42 +94,40 @@ export struct MdlHeader {
     float _size{};
 };
 
-/* Skin entry: single image or animated group of images, each image is
-   skinWidth * skinHeight palette indices */
+// Skin entry: single image or animated group of images, each image is
+// skinWidth * skinHeight palette indices.
 export struct MdlSkin {
     MdlSkinType _type{};                            // SINGLE, or GROUP (any non-zero raw type)
     std::vector<float> _intervals{};                // cumulative end times, GROUP only
     std::vector<std::vector<std::byte>> _images{};  // 1 image SINGLE, n images GROUP
 };
 
-/* Texture coords */
 export struct MdlTexCoord {
     int32_t _onseam{};  // vertex lies on the texture seam
     int32_t _s{};       // s coordinate, 0 to skinwidth
     int32_t _t{};       // t coordinate, 0 to skinheight
 };
 
-/* Triangle info */
 export struct MdlTriangle {
     int32_t _facesFront{};  // 0 = backface, 1 = frontface
     vector3i _vertex{};     // vertex indices
 };
 
-/* Compressed vertex */
+// Compressed vertex.
 export struct MdlVertex {
     vector3u8 _v{};          // vertex position, packed
     uint8_t _normalIndex{};  // index into the normal table
 };
 
-/* Simple frame */
+// Simple frame.
 export struct MdlSimpleFrame {
-    MdlVertex _bboxMin{};                   // bounding box min
-    MdlVertex _bboxMax{};                   // bounding box max
+    MdlVertex _bboxMin{};                     // bounding box min
+    MdlVertex _bboxMax{};                     // bounding box max
     std::array<char, d_mdlNameSize> _name{};  // frame name
-    std::vector<MdlVertex> _verts{};        // vertex list of the frame
+    std::vector<MdlVertex> _verts{};          // vertex list of the frame
 };
 
-/* Frame entry: single pose or animated group of poses */
+// Frame entry: single pose or animated group of poses.
 export struct MdlFrame {
     MdlFrameType _type{};                   // SIMPLE, or GROUP (any non-zero raw type)
     MdlVertex _min{};                       // group-level bbox min, GROUP only
