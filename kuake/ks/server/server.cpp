@@ -312,6 +312,9 @@ private:
     }
 
 private:
+    // The loaded level.
+    std::shared_ptr<LevelClient> _level{};
+
     // Network state of the current connection: game traffic is answered
     // only after the signon is done.
     sproto::SignonEnum _signonState{ sproto::SignonEnum::ALONE };
