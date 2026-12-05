@@ -1,7 +1,5 @@
 module;
 
-#include <array>
-#include <cstring>
 #include <format>
 #include <memory>
 #include <print>
@@ -27,8 +25,8 @@ export struct Level {
 public:
     Level() = delete;
 
-    Level( std::span<std::shared_ptr<Pak>> paks )
-        : _paks{ paks } {
+    Level( std::vector<std::unique_ptr<Pak>> paks )
+        : _paks{ std::move( paks ) } {
         //
     }
 
@@ -37,15 +35,7 @@ public:
     auto operator=( const Level& other ) -> Level& = delete;
     auto operator=( Level&& other ) -> Level& = delete;
 
-    ~Level() = default;
-
-    // TODO: get bsp data in format suitable to use by server for
-    // entitites and player collision detection? event handling and other.
-    // I.e. this data used  by server to simulate world every frame.
-    auto bsp() -> std::shared_ptr<Bsp> {
-        //
-        return _level;
-    }
+    virtual ~Level() = default;
 
     // auto printHeader() const -> void {
     //     std::println( "bsp header: version {}", _bspHeader._version );
@@ -77,9 +67,17 @@ public:
     // across pak files load it and build level graph, server data and other.
     virtual auto loadLevel( std::string_view levelName ) -> void = 0;
 
+    virtual auto releaseLevel() -> void = 0;
+
+    [[nodiscard]]
+    auto isLevelActive() const -> bool {
+        //
+        return _level != nullptr;
+    }
+
 protected:
-    std::span<std::shared_ptr<Pak>> _paks{};
-    std::shared_ptr<Bsp> _level{};
+    std::vector<std::unique_ptr<Pak>> _paks{};
+    std::unique_ptr<Bsp> _level{};
 
 private:
     auto registerCommands() -> void {

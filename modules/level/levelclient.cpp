@@ -16,8 +16,8 @@ namespace tire {
 export struct LevelClient final : Level {
     LevelClient() = delete;
 
-    LevelClient( std::span<std::shared_ptr<Pak>> paks )
-        : Level{ paks } {
+    LevelClient( std::vector<std::unique_ptr<Pak>> paks )
+        : Level{ std::move( paks ) } {
         //
     }
 

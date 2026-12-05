@@ -1,7 +1,7 @@
 module;
 
 #include <memory>
-#include <span>
+#include <vector>
 
 export module level : levelserver;
 
@@ -12,7 +12,7 @@ namespace tire {
 export struct LevelServer final : Level {
     LevelServer() = delete;
 
-    LevelServer( std::span<std::shared_ptr<Pak>> paks )
+    LevelServer( std::vector<std::unique_ptr<Pak>> paks )
         : Level{ paks } {
         //
     }

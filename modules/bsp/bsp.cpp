@@ -747,6 +747,9 @@ private:
     }
 
 private:
+    // This bsp level (map) name.
+    std::string _name{};
+
     // Binary BSP data blob.
     std::vector<std::byte> _bspData{};
 
