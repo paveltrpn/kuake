@@ -1,7 +1,6 @@
 module;
 
 #include <memory>
-#include <span>
 #include <vector>
 
 export module level : levelclient;
@@ -29,6 +28,10 @@ export struct LevelClient final : Level {
     ~LevelClient() = default;
 
     auto loadLevel( std::string_view levelName ) -> void override {
+        //
+    }
+
+    auto releaseLevel() -> void override {
         //
     }
 

@@ -13,7 +13,7 @@ export struct LevelServer final : Level {
     LevelServer() = delete;
 
     LevelServer( std::vector<std::unique_ptr<Pak>> paks )
-        : Level{ paks } {
+        : Level{ std::move( paks ) } {
         //
     }
 
@@ -25,6 +25,10 @@ export struct LevelServer final : Level {
     ~LevelServer() = default;
 
     auto loadLevel( std::string_view levelName ) -> void override {
+        //
+    }
+
+    auto releaseLevel() -> void override {
         //
     }
 
