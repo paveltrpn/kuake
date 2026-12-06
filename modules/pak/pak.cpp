@@ -9,6 +9,7 @@ module;
 #include <optional>
 #include <print>
 #include <string_view>
+#include <unordered_map>
 #include <cstddef>
 #include <cstring>
 
@@ -27,8 +28,9 @@ public:
     explicit Pak( const std::filesystem::path& path )
         : _path{ path }
         , _pakFile{ std::ifstream{ path, std::ios::binary } }
-        , _data{}
-        , _entries{} {
+        , _fileSize{}
+        , _entries{}
+        , _cache{} {
         //
         if ( !_pakFile.is_open() ) {
             throw std::runtime_error( std::format( "pak: cannot open file: {}", _path.string() ) );
@@ -40,27 +42,23 @@ public:
 
         _pakFile.seekg( 0, std::ios::beg );
 
-        _data.resize( fileBytes );
+        _fileSize = fileBytes;
 
-        if ( fileBytes > 0 ) {
-            _pakFile.read( reinterpret_cast<char*>( _data.data() ), static_cast<std::streamsize>( fileBytes ) );
-
-            if ( !_pakFile ) {
-                throw std::runtime_error( std::format( "pak: short read on file: {}", _path.string() ) );
-            }
-        }
-
-        if ( _data.size() < sizeof( PakHeaderRaw ) ) {
+        if ( _fileSize < sizeof( PakHeaderRaw ) ) {
             throw std::runtime_error( std::format( "pak: short read on header: {}", _path.string() ) );
-        }
-
-        if ( std::memcmp( _data.data(), pakMagic, d_pakMagicSize ) != 0 ) {
-            throw std::runtime_error( std::format( "pak: bad magic, not a PAK file: {}", _path.string() ) );
         }
 
         auto header = PakHeaderRaw{};
 
-        std::memcpy( &header, _data.data(), sizeof( PakHeaderRaw ) );
+        _pakFile.read( reinterpret_cast<char*>( &header ), static_cast<std::streamsize>( sizeof( PakHeaderRaw ) ) );
+
+        if ( !_pakFile ) {
+            throw std::runtime_error( std::format( "pak: short read on header: {}", _path.string() ) );
+        }
+
+        if ( std::memcmp( header._id, pakMagic, d_pakMagicSize ) != 0 ) {
+            throw std::runtime_error( std::format( "pak: bad magic, not a PAK file: {}", _path.string() ) );
+        }
 
         const auto dirOffset{ static_cast<size_t>( header._offset ) };
         const auto dirSize{ static_cast<size_t>( header._size ) };
@@ -88,14 +86,47 @@ public:
     }
 
     [[nodiscard]]
-    auto getLump( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
+    auto getLump( std::string_view name ) -> std::optional<std::vector<std::byte>> {
+        const auto key = std::string{ name };
+
+        const auto cached = _cache.find( key );
+
+        if ( cached != _cache.end() ) {
+            return cached->second;
+        }
+
         const auto entry = find( name );
 
         if ( !entry.has_value() ) {
             return std::nullopt;
         }
 
-        return slice( entry->_offset, entry->_size );
+        const auto offset{ static_cast<size_t>( entry->_offset ) };
+        const auto size{ static_cast<size_t>( entry->_size ) };
+
+        if ( ( offset + size ) > _fileSize ) {
+            return std::nullopt;
+        }
+
+        auto lump = std::vector<std::byte>{};
+        lump.resize( size );
+
+        if ( size > 0 ) {
+            _pakFile.seekg( static_cast<std::streamoff>( offset ) );
+
+            _pakFile.read( reinterpret_cast<char*>( lump.data() ), static_cast<std::streamsize>( size ) );
+
+            if ( !_pakFile ) {
+                // Reset the stream state so later reads are not poisoned by this failure.
+                _pakFile.clear();
+
+                return std::nullopt;
+            }
+        }
+
+        _cache.emplace( key, lump );
+
+        return lump;
     }
 
 private:
@@ -116,8 +147,21 @@ private:
                                                    d_pakEntrySize, _path.string() ) );
         }
 
-        if ( ( dirOffset + dirSize ) > _data.size() ) {
+        if ( ( dirOffset + dirSize ) > _fileSize ) {
             throw std::runtime_error( std::format( "pak: truncated directory: {}", _path.string() ) );
+        }
+
+        auto dirBytes = std::vector<std::byte>{};
+        dirBytes.resize( dirSize );
+
+        if ( dirSize > 0 ) {
+            _pakFile.seekg( static_cast<std::streamoff>( dirOffset ) );
+
+            _pakFile.read( reinterpret_cast<char*>( dirBytes.data() ), static_cast<std::streamsize>( dirSize ) );
+
+            if ( !_pakFile ) {
+                throw std::runtime_error( std::format( "pak: short read on file: {}", _path.string() ) );
+            }
         }
 
         const auto entryCount{ dirSize / d_pakEntrySize };
@@ -127,7 +171,7 @@ private:
         for ( size_t i{ 0 }; i < entryCount; ++i ) {
             auto raw = PakEntryRaw{};
 
-            std::memcpy( &raw, _data.data() + dirOffset + ( i * d_pakEntrySize ), sizeof( PakEntryRaw ) );
+            std::memcpy( &raw, dirBytes.data() + ( i * d_pakEntrySize ), sizeof( PakEntryRaw ) );
 
             _entries.push_back( PakEntry{ std::string{ raw._name, strnlen( raw._name, d_pakEntryNameSize ) },
                                           static_cast<std::uint32_t>( raw._offset ),
@@ -135,24 +179,16 @@ private:
         }
     }
 
-    [[nodiscard]]
-    auto slice( size_t offset, size_t length ) const -> std::vector<std::byte> {
-        if ( ( offset + length ) > _data.size() ) {
-            throw std::runtime_error(
-                std::format( "pak: entry out of bounds: offset {} size {} in {}", offset, length, _path.string() ) );
-        }
-
-        return { _data.begin() + static_cast<std::ptrdiff_t>( offset ),
-                 _data.begin() + static_cast<std::ptrdiff_t>( offset + length ) };
-    }
-
 private:
     std::ifstream _pakFile{};
 
     std::filesystem::path _path{};
 
-    std::vector<std::byte> _data{};
+    size_t _fileSize{};
+
     std::vector<PakEntry> _entries{};
+
+    std::unordered_map<std::string, std::vector<std::byte>> _cache{};
 };
 
 }  // namespace tire
