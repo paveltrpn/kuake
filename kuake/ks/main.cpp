@@ -8,6 +8,8 @@
 import server;
 import log;
 import engcontrol;
+import time;
+import pak;
 import io;
 
 auto printHelp() -> void {
@@ -49,13 +51,30 @@ auto parseCmdLineArgs( int argc, char** argv ) -> std::optional<std::filesystem:
 }
 
 auto main( int argc, char** argv ) -> int {
-    tire::log::Logger::init( "server.log" );
+    // Init singltons.
+    {
+        try {
+            tire::Time::init();
 
-    tire::log::info( "Kuake server start..." );
+            tire::Logger::init( "server.log" );
 
-    tire::Scheduler::init();
+            tire::Scheduler::init();
 
-    tire::EngControl::init();
+            tire::EngControl::init();
+        } catch ( const std::exception& e ) {
+            std::println( "Exception durning singltos initialization:\n{}!", e.what() );
+            return 1;
+        }
+    }
+
+    const auto finalize = []() -> void {
+        // NOTE: Finalize other singletons?
+
+        tire::Scheduler::ptr()->shutdown();
+        tire::log::info( "Kuake server stopped." );
+        tire::Logger::ptr()->flushAndStop();
+        tire::Time::ptr()->shutdown();
+    };
 
     // Default id directory can only be resolved after EngControl init.
     const auto defaultIdPath = tire::EngControl::basePath() / "id1";
@@ -72,21 +91,10 @@ auto main( int argc, char** argv ) -> int {
     } catch ( const std::exception& e ) {
         std::println( "Command line parse exception:\n{}!", e.what() );
 
-        tire::Scheduler::ptr()->shutdown();
-        tire::log::Logger::ptr()->flushAndStop();
+        finalize();
 
         return 1;
     }
-
-    const auto finalize = []() -> void {
-        // NOTE: Finalize other singletons?
-
-        tire::Scheduler::ptr()->shutdown();
-
-        tire::log::info( "Kuake server stopped." );
-
-        tire::log::Logger::ptr()->flushAndStop();
-    };
 
     try {
         auto server = tire::KuakeServer{ idPath };

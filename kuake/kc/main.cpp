@@ -56,7 +56,7 @@ auto main( int argc, char** argv ) -> int {
         try {
             tire::Time::init();
 
-            tire::log::Logger::init( "client.log" );
+            tire::Logger::init( "client.log" );
 
             tire::Scheduler::init();
 
@@ -88,7 +88,8 @@ auto main( int argc, char** argv ) -> int {
         serverProcess.reset();
 
         tire::Scheduler::ptr()->shutdown();
-        tire::log::Logger::ptr()->flushAndStop();
+        tire::log::info( "Kuake client stopped." );
+        tire::Logger::ptr()->flushAndStop();
         tire::Time::ptr()->shutdown();
     };
 

@@ -177,7 +177,7 @@ auto write( Level level, const SourceFormatOf<Ts...>& msg, Ts&&... args ) -> voi
 
     // Print to file.
     const auto toFile = std::format( "{}{} {}\n", preambleClean( level ), sourceInfoPlain, message );
-    Logger::instance().log( toLogLevel( level ), toFile );
+    tire::Logger::instance().log( toLogLevel( level ), toFile );
 }
 
 export template <bool enable = true, typename... Ts>

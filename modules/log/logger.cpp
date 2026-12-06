@@ -16,7 +16,7 @@ export module log : logger;
 
 import common;
 
-namespace tire::log {
+namespace tire {
 
 constexpr auto d_queueCapacity = size_t{ 8192 };
 constexpr auto d_queueBatchSize = size_t{ 256 };
@@ -161,4 +161,4 @@ private:
     std::ofstream _file;
 };
 
-}  // namespace tire::log
+}  // namespace tire
