@@ -62,7 +62,7 @@ public:
             _paks.emplace( pakPath.stem().string(), std::make_shared<Pak>( pakPath ) );
         }
 
-        const auto paletteData = get( d_paletteLumpPath );
+        const auto paletteData = getLump( d_paletteLumpPath );
 
         if ( !paletteData.has_value() ) {
             throw std::runtime_error(
@@ -122,7 +122,7 @@ public:
     }
 
     [[nodiscard]]
-    auto get( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
+    auto getLump( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
         for ( const auto& loaded : _paks ) {
             const auto data = loaded.second->getLump( name );
 

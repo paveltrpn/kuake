@@ -66,7 +66,7 @@ auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared
     std::vector<std::shared_ptr<tire::TransformGroup>> groups{};
 
     for ( const auto& entry : mdlEntries ) {
-        auto data = paks->get( entry );
+        auto data = paks->getLump( entry );
 
         if ( !data.has_value() ) {
             throw std::runtime_error( std::format( "mdl: entry {} not found in loaded paks", entry ) );
@@ -151,7 +151,7 @@ auto bspScene( const std::shared_ptr<tire::PakCollection>& paks ) -> BspScene {
     // Quake palette from the loaded paks.
     const auto palette = paks->palette();
 
-    auto data = paks->get( sproto::d_defaultMap );
+    auto data = paks->getLump( sproto::d_defaultMap );
 
     if ( !data.has_value() ) {
         throw std::runtime_error( std::format( "bsp: entry {} not found in loaded paks", sproto::d_defaultMap ) );

@@ -130,7 +130,7 @@ private:
     static auto buildWorld( const std::filesystem::path& idDir ) -> CollideWorld {
         const auto paks = PakCollection{ idDir };
 
-        auto mapData = paks.get( sproto::d_defaultMap );
+        auto mapData = paks.getLump( sproto::d_defaultMap );
 
         if ( !mapData.has_value() ) {
             throw std::runtime_error(

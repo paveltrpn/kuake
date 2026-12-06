@@ -141,6 +141,7 @@ private:
         return *it;
     }
 
+    // Called in constructor.
     auto parseDirectory( size_t dirOffset, size_t dirSize ) -> void {
         if ( ( dirSize % d_pakEntrySize ) != 0 ) {
             throw std::runtime_error( std::format( "pak: directory size {} is not a multiple of {}: {}", dirSize,
