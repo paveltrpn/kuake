@@ -1,5 +1,6 @@
 module;
 
+#include <array>
 #include <print>
 #include <memory>
 #include <string>
@@ -7,6 +8,7 @@ module;
 #include <tuple>
 #include <vector>
 #include <cstddef>
+#include <cstring>
 #include <format>
 #include <stdexcept>
 
@@ -36,6 +38,28 @@ export struct BspScene {
     std::shared_ptr<Locale> _levelLocale{};
 };
 
+// Loads the Quake palette lump from the loaded paks by name and validates
+// its fixed size.
+auto loadPalette( const std::shared_ptr<tire::PakCollection>& paks ) -> std::array<std::byte, d_paletteLumpSize> {
+    const auto data = paks->getLump( d_paletteLumpPath );
+
+    if ( !data.has_value() ) {
+        throw std::runtime_error(
+            std::format( "pak: palette entry {} not found in loaded paks", d_paletteLumpPath ) );
+    }
+
+    if ( data->size() != d_paletteLumpSize ) {
+        throw std::runtime_error( std::format( "pak: palette entry {} has size {} bytes, expected {}",
+                                               d_paletteLumpPath, data->size(), d_paletteLumpSize ) );
+    }
+
+    auto palette = std::array<std::byte, d_paletteLumpSize>{};
+
+    std::memcpy( palette.data(), data->data(), palette.size() );
+
+    return palette;
+}
+
 // Builds the mdl test scene: the fixed test entries loaded from the paks
 // laid out in one row along +X with gaps, each normalized to ~unit scale,
 // all animated by the mdl draw pass installed by KuakeClient.
@@ -46,7 +70,7 @@ auto mdlScene( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared
     const auto mdlEntries = std::vector<std::string>{ "progs/wizard.mdl", "progs/soldier.mdl", "progs/knight.mdl" };
 
     // Quake palette from the loaded paks.
-    const auto palette = paks->palette();
+    const auto palette = loadPalette( paks );
 
     auto program = tire::Program{ tire::TextProgramSource( "mdl" ) };
 
@@ -149,7 +173,7 @@ auto bspScene( const std::shared_ptr<tire::PakCollection>& paks ) -> BspScene {
     auto scene = std::make_shared<tire::Scene>();
 
     // Quake palette from the loaded paks.
-    const auto palette = paks->palette();
+    const auto palette = loadPalette( paks );
 
     auto data = paks->getLump( sproto::d_defaultMap );
 

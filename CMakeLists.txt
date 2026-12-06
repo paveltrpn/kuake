@@ -131,7 +131,10 @@ kuake_module(graph        BASE_DIR modules
                           bsp
 )
 
-kuake_module(pak BASE_DIR modules)
+kuake_module(pak BASE_DIR modules
+                          DEPS log
+                          console
+)
 
 kuake_module(protocol BASE_DIR modules
                           DEPS common
