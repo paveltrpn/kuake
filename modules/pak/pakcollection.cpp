@@ -22,7 +22,7 @@ namespace tire {
 // Quake palette lump: entry path inside the paks and its fixed byte size.
 constexpr auto d_paletteLumpSize = size_t{ 768 };
 
-constexpr auto d_paletteLumpPath = std::string_view{ "gfx/palette.lmp" };
+export constexpr auto d_paletteLumpPath = std::string_view{ "gfx/palette.lmp" };
 
 // ============================================================================
 // ============== PakCollection ===============================================
@@ -115,8 +115,8 @@ public:
     // first found entry wins, so newer paks override older ones.
     [[nodiscard]]
     auto getLump( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
-        for ( auto it = _paks.rbegin(); it != _paks.rend(); ++it ) {
-            const auto data = ( *it )->getLump( name );
+        for ( auto& it : _paks ) {
+            const auto data = it->getLump( name );
 
             if ( data.has_value() ) {
                 return data;
