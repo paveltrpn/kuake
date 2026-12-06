@@ -62,7 +62,6 @@ public:
 
         std::memcpy( &header, _data.data(), sizeof( PakHeaderRaw ) );
 
-        // Little-endian host assumption, same as the reference LittleLong(x) x TODO.
         const auto dirOffset{ static_cast<size_t>( header._offset ) };
         const auto dirSize{ static_cast<size_t>( header._size ) };
 
@@ -76,17 +75,20 @@ public:
 
     ~Pak() = default;
 
-    [[nodiscard]] auto path() const -> std::filesystem::path {
+    [[nodiscard]]
+    auto path() const -> std::filesystem::path {
         //
         return _path;
     }
 
-    [[nodiscard]] auto entries() const -> std::vector<PakEntry> {
+    [[nodiscard]]
+    auto entries() const -> std::vector<PakEntry> {
         //
         return _entries;
     }
 
-    [[nodiscard]] auto get( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
+    [[nodiscard]]
+    auto get( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
         const auto entry = find( name );
 
         if ( !entry.has_value() ) {
@@ -97,7 +99,8 @@ public:
     }
 
 private:
-    [[nodiscard]] auto find( std::string_view name ) const -> std::optional<PakEntry> {
+    [[nodiscard]]
+    auto find( std::string_view name ) const -> std::optional<PakEntry> {
         const auto it{ std::ranges::find( _entries, name, &PakEntry::_name ) };
 
         if ( it == _entries.end() ) {
@@ -132,7 +135,8 @@ private:
         }
     }
 
-    [[nodiscard]] auto slice( size_t offset, size_t length ) const -> std::vector<std::byte> {
+    [[nodiscard]]
+    auto slice( size_t offset, size_t length ) const -> std::vector<std::byte> {
         if ( ( offset + length ) > _data.size() ) {
             throw std::runtime_error(
                 std::format( "pak: entry out of bounds: offset {} size {} in {}", offset, length, _path.string() ) );
