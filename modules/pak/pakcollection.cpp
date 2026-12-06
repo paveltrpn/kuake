@@ -11,7 +11,6 @@ module;
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 export module pak : pakcollection;
@@ -38,28 +37,18 @@ public:
                 std::format( "pak: id directory does not exist or is not a directory: {}", idDir.string() ) );
         }
 
-        auto pakPaths = std::vector<std::filesystem::path>{};
+        for ( size_t i{ 0 };; ++i ) {
+            const auto pakPath = idDir / std::format( "pak{}.pak", i );
 
-        for ( const auto& dirEntry : std::filesystem::directory_iterator( idDir ) ) {
-            if ( !dirEntry.is_regular_file() ) {
-                continue;
+            if ( !std::filesystem::exists( pakPath ) ) {
+                break;
             }
 
-            if ( dirEntry.path().extension() != ".pak" ) {
-                continue;
-            }
-
-            pakPaths.push_back( dirEntry.path() );
+            _paks.push_back( std::make_shared<Pak>( pakPath ) );
         }
 
-        if ( pakPaths.empty() ) {
-            throw std::runtime_error( std::format( "pak: no *.pak files found in {}", idDir.string() ) );
-        }
-
-        _paks.reserve( pakPaths.size() );
-
-        for ( const auto& pakPath : pakPaths ) {
-            _paks.emplace( pakPath.stem().string(), std::make_shared<Pak>( pakPath ) );
+        if ( _paks.empty() ) {
+            throw std::runtime_error( std::format( "pak: no pak0.pak found in {}", idDir.string() ) );
         }
 
         const auto paletteData = getLump( d_paletteLumpPath );
@@ -85,21 +74,22 @@ public:
     ~PakCollection() = default;
 
     [[nodiscard]]
-    auto paks() const -> std::unordered_map<std::string, std::shared_ptr<Pak>> {
+    auto paks() const -> std::vector<std::shared_ptr<Pak>> {
         //
         return _paks;
     }
 
-    // Lookup by exact pak name, e.g. "pak0".
+    // Lookup by exact pak name, e.g. "pak0". Linear search by pak stem over
+    // the load-ordered list.
     [[nodiscard]]
     auto pak( std::string_view name ) const -> std::optional<std::shared_ptr<Pak>> {
-        const auto it = _paks.find( std::string{ name } );
-
-        if ( it == _paks.end() ) {
-            return std::nullopt;
+        for ( const auto& loaded : _paks ) {
+            if ( loaded->path().stem().string() == name ) {
+                return loaded;
+            }
         }
 
-        return it->second;
+        return std::nullopt;
     }
 
     // Entry names of a particular pak in pak directory order, nullopt when
@@ -121,10 +111,12 @@ public:
         return names;
     }
 
+    // Search runs in reverse load order, highest-numbered pak first, and the
+    // first found entry wins, so newer paks override older ones.
     [[nodiscard]]
     auto getLump( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
-        for ( const auto& loaded : _paks ) {
-            const auto data = loaded.second->getLump( name );
+        for ( auto it = _paks.rbegin(); it != _paks.rend(); ++it ) {
+            const auto data = ( *it )->getLump( name );
 
             if ( data.has_value() ) {
                 return data;
@@ -141,7 +133,7 @@ public:
     }
 
 private:
-    std::unordered_map<std::string, std::shared_ptr<Pak>> _paks{};
+    std::vector<std::shared_ptr<Pak>> _paks{};
     std::array<std::byte, d_paletteLumpSize> _palette{};
 };
 
