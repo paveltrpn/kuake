@@ -26,26 +26,26 @@ export struct Pak final {
 public:
     explicit Pak( const std::filesystem::path& path )
         : _path{ path }
+        , _pakFile{ std::ifstream{ path, std::ios::binary } }
         , _data{}
         , _entries{} {
-        auto stream{ std::ifstream{ path, std::ios::binary } };
-
-        if ( !stream.is_open() ) {
+        //
+        if ( !_pakFile.is_open() ) {
             throw std::runtime_error( std::format( "pak: cannot open file: {}", _path.string() ) );
         }
 
-        stream.seekg( 0, std::ios::end );
+        _pakFile.seekg( 0, std::ios::end );
 
-        const auto fileBytes{ static_cast<size_t>( stream.tellg() ) };
+        const auto fileBytes{ static_cast<size_t>( _pakFile.tellg() ) };
 
-        stream.seekg( 0, std::ios::beg );
+        _pakFile.seekg( 0, std::ios::beg );
 
         _data.resize( fileBytes );
 
         if ( fileBytes > 0 ) {
-            stream.read( reinterpret_cast<char*>( _data.data() ), static_cast<std::streamsize>( fileBytes ) );
+            _pakFile.read( reinterpret_cast<char*>( _data.data() ), static_cast<std::streamsize>( fileBytes ) );
 
-            if ( !stream ) {
+            if ( !_pakFile ) {
                 throw std::runtime_error( std::format( "pak: short read on file: {}", _path.string() ) );
             }
         }
@@ -58,7 +58,7 @@ public:
             throw std::runtime_error( std::format( "pak: bad magic, not a PAK file: {}", _path.string() ) );
         }
 
-        auto header{ PakHeaderRaw{} };
+        auto header = PakHeaderRaw{};
 
         std::memcpy( &header, _data.data(), sizeof( PakHeaderRaw ) );
 
@@ -88,7 +88,7 @@ public:
     }
 
     [[nodiscard]]
-    auto get( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
+    auto getLump( std::string_view name ) const -> std::optional<std::vector<std::byte>> {
         const auto entry = find( name );
 
         if ( !entry.has_value() ) {
@@ -125,7 +125,7 @@ private:
         _entries.reserve( entryCount );
 
         for ( size_t i{ 0 }; i < entryCount; ++i ) {
-            auto raw{ PakEntryRaw{} };
+            auto raw = PakEntryRaw{};
 
             std::memcpy( &raw, _data.data() + dirOffset + ( i * d_pakEntrySize ), sizeof( PakEntryRaw ) );
 
@@ -147,6 +147,8 @@ private:
     }
 
 private:
+    std::ifstream _pakFile{};
+
     std::filesystem::path _path{};
 
     std::vector<std::byte> _data{};
