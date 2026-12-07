@@ -1,6 +1,6 @@
 ## kuake
   
-`kuake` is an attempt to reimplement a Quake 1 engine in modern C++.  
+`kuake` is an attempt to reimplement a Quake 1 engine in modern C++. One of goeals of this project is keep code as simple as possible. I try to tame a raw Quake 1 c-lang code mess, orginaze a opaque objects structure, use vulkan based scene graph with visitor pattern base traveral to process and render entities. Use libuv as networking layer instead of hand writen os dependatn drivers. Skip all complicated optimisations and so on....
   
 - Full C++20 modules project.  
 - libuv coroutine based wrapper as network layer.  
