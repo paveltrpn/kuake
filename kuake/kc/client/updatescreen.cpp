@@ -42,17 +42,10 @@ auto KuakeClient::updateScreen() -> void {
         }
     }
 
-    // Acquire swapchain image before any submit. On failure nothing is
-    // acquired and no semaphore will be signaled — skip the whole frame.
     if ( !ctxHandle.acquireImage( pv_currentFrame ) ) {
         return;
     }
 
-    // Apply the latest server snapshot to the level camera before the
-    // console billboard reads it, so the display reflects server state.
-    // Azimuth maps yaw as azim = 90 - yaw: server forward at yaw is
-    // (cos yaw, sin yaw), camera look at elevation 0 is (sin azim,
-    // cos azim); pitch and elevation share the positive-up sign.
     if ( _clientState._lastSnapshot.has_value() ) {
         const auto& snapshot = _clientState._lastSnapshot.value();
 

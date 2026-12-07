@@ -23,18 +23,9 @@ constexpr auto d_serverHost = std::string_view{ "127.0.0.1" };
 constexpr auto d_serverPort = uint16_t{ 45454 };
 
 auto KuakeClient::preLoop() -> void {
-    // Server connection session: its coroutines run on the libuv thread,
-    // the render loop below only talks to them via the non-blocking
-    // session API.
     _session.startClient( std::string{ d_serverHost }, d_serverPort );
 
-    // Paks are loaded in the constructor, the level graph is built from
-    // them before the render loop starts and drives every render pass.
     _level->loadLevel( sproto::d_defaultMap );
-
-    // Artificial test content: mdl models anchored alongside the player
-    // spawn spot.
-    _level->attachTestModels();
 }
 
 auto KuakeClient::loop() -> void {
