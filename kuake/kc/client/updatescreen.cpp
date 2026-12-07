@@ -35,6 +35,7 @@ uint32_t pv_currentFrame{ 0 };
 
 auto KuakeClient::updateScreen() -> void {
     auto& ctxHandle = tire::Context::instance();
+    auto& timeHandle = tire::Time::instance();
 
     if ( ctxHandle.swapchainOutdated() ) {
         if ( !ctxHandle.recreateSwapchain() ) {
@@ -67,7 +68,7 @@ auto KuakeClient::updateScreen() -> void {
         _scene->camera()->setElevation( snapshot._viewAngles[0] );
     }
 
-    _console->frameData( tire::Time::instance().frameTime() );
+    _console->frameData( timeHandle.frameTime() );
     _console->cameraPosData( _scene->camera()->eye() );
     _console->cameraAnglesData( _scene->camera()->azimuth(), _scene->camera()->elevation() );
     _console->eyeVectorData( _scene->camera()->look() );
@@ -106,7 +107,7 @@ auto KuakeClient::updateScreen() -> void {
 
         renderScope.begin();
 
-        _scene->walk( renderScope.buffer(), tire::Time::instance().frameTime() );
+        _scene->walk( renderScope.buffer(), timeHandle.frameTime() );
 
         // Client-driven BSP draw pass: the scene walk handles mdl drawables
         // and safely skips the BSP leaves, so the level locale is traversed

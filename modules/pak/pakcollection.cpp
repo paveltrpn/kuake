@@ -31,6 +31,7 @@ export struct PakCollection final {
 public:
     explicit PakCollection( const std::filesystem::path& idDir )
         : _paks{} {
+        //
         if ( !std::filesystem::exists( idDir ) || !std::filesystem::is_directory( idDir ) ) {
             throw std::runtime_error(
                 std::format( "Id directory does not exist or is not a directory: {}", idDir.string() ) );
