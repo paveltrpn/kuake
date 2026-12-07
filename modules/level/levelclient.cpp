@@ -32,20 +32,14 @@ namespace tire {
 // Quake units to scene units scale, mirrors updatescreen.cpp.
 constexpr auto d_worldScale = float{ 1.0f / 64.0f };
 
-// Test model row anchor in scene units, placed alongside the player spawn
-// spot: the server spawn origin (544, 288, 33) qu maps to (8.5, 4.5, 0.52)
-// with the 1/64 world scale, the spawn look direction is +Y and the row
-// floats ~3 units ahead of the spawn eye.
+// TODO: Test models anchor, remove!
 constexpr auto d_testRowAnchor = std::array<float, 3>{ 8.5f, 7.5f, 0.52f };
 
-// Loads the Quake palette lump from the loaded paks by name and validates
-// its fixed size.
 auto loadPalette( const std::shared_ptr<tire::PakCollection>& paks ) -> std::array<std::byte, d_paletteLumpSize> {
     const auto data = paks->getLump( d_paletteLumpPath );
 
     if ( !data.has_value() ) {
-        throw std::runtime_error(
-            std::format( "pak: palette entry {} not found in loaded paks", d_paletteLumpPath ) );
+        throw std::runtime_error( std::format( "pak: palette entry {} not found in loaded paks", d_paletteLumpPath ) );
     }
 
     if ( data->size() != d_paletteLumpSize ) {
@@ -151,11 +145,7 @@ export struct LevelClient final : Level {
         _levelGraph->accept( dv );
     }
 
-    // Attaches the mdl test models into the level locale: the fixed test
-    // entries loaded from the paks laid out in one row along +X with gaps,
-    // each normalized to ~unit scale, all anchored alongside the player
-    // spawn spot, all animated by the mdl draw pass. Parity with the
-    // removed test scene: fully artificial, test only content.
+    // TODO: Load test models, remove!
     auto attachTestModels() -> void {
         if ( !_levelGraph ) {
             log::warning( "levelclient: no level graph built, mdl test models not attached" );
@@ -257,9 +247,6 @@ export struct LevelClient final : Level {
     }
 
 private:
-    // Build a level graph to render for. Level graph is a root locale with attached
-    // state groups and child geometry (drawable) nodes - such as mdl`s, bsp
-    // geometry and other.
     auto buildLevelGraph( std::vector<std::byte> bspData ) -> void {
         //
         _level = std::make_unique<Bsp>( std::move( bspData ) );
@@ -305,10 +292,7 @@ private:
 
         sg->attach( tg );
 
-        auto locale = std::make_shared<Locale>();
-        locale->attachStateGroup( sg );
-
-        _levelGraph = locale;
+        _levelGraph->attachStateGroup( sg );
     }
 
 private:

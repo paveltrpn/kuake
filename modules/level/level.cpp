@@ -37,32 +37,6 @@ public:
 
     virtual ~Level() = default;
 
-    // auto printHeader() const -> void {
-    //     std::println( "bsp header: version {}", _bspHeader._version );
-
-    //     const auto entries = std::array{
-    //         std::pair{ std::string_view{ "entities" }, &_bspHeader._entities },
-    //         std::pair{ std::string_view{ "planes" }, &_bspHeader._planes },
-    //         std::pair{ std::string_view{ "miptex" }, &_bspHeader._miptex },
-    //         std::pair{ std::string_view{ "vertices" }, &_bspHeader._vertices },
-    //         std::pair{ std::string_view{ "visilist" }, &_bspHeader._visilist },
-    //         std::pair{ std::string_view{ "nodes" }, &_bspHeader._nodes },
-    //         std::pair{ std::string_view{ "texinfo" }, &_bspHeader._texinfo },
-    //         std::pair{ std::string_view{ "faces" }, &_bspHeader._faces },
-    //         std::pair{ std::string_view{ "lightmaps" }, &_bspHeader._lightmaps },
-    //         std::pair{ std::string_view{ "clipnodes" }, &_bspHeader._clipnodes },
-    //         std::pair{ std::string_view{ "leaves" }, &_bspHeader._leaves },
-    //         std::pair{ std::string_view{ "lface" }, &_bspHeader._lface },
-    //         std::pair{ std::string_view{ "edges" }, &_bspHeader._edges },
-    //         std::pair{ std::string_view{ "ledges" }, &_bspHeader._ledges },
-    //         std::pair{ std::string_view{ "models" }, &_bspHeader._models },
-    //     };
-
-    //     for ( const auto& entry : entries ) {
-    //         std::println( "{}: offset {} size {}", entry.first, entry.second->_offset, entry.second->_size );
-    //     }
-    // }
-
     // Accept map name and serach appropriate map
     // across pak files load it and build level graph, server data and other.
     virtual auto loadLevel( std::string_view levelName ) -> void = 0;
