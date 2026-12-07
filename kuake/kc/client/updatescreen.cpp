@@ -16,7 +16,6 @@ import graph;
 import console;
 import level;
 import protocol;
-import bsp;
 
 import : client;
 import : render;
@@ -108,16 +107,6 @@ auto KuakeClient::updateScreen() -> void {
         renderScope.begin();
 
         _level->walk( renderScope.buffer(), timeHandle.frameTime() );
-
-        // Client-driven BSP draw pass: the walk above handles mdl drawables
-        // and safely skips the BSP leaves, so the level graph is traversed
-        // here with the BSP visitor after it.
-        if ( _level->isLevelActive() ) {
-            auto bspVisitor = tire::BspDrawVisitor{ renderScope.buffer(), _level->camera()->projectionMatrix(),
-                                                    _level->camera()->viewMatrix() };
-
-            _level->levelGraph()->accept( bspVisitor );
-        }
 
         _console->drawCmd( renderScope.buffer(), pv_currentFrame );
 

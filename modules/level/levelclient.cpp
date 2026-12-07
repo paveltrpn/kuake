@@ -104,13 +104,6 @@ export struct LevelClient final : Level {
         _level.reset();
     }
 
-    // Get current level graph root to traverse it. Consumed by render.
-    [[nodiscard]]
-    auto levelGraph() const -> std::shared_ptr<Locale> {
-        //
-        return _levelGraph;
-    }
-
     // Get camera object, driven by the client snapshots. Consumed by the
     // client to apply server state and to feed the console camera data.
     [[nodiscard]]
@@ -119,9 +112,6 @@ export struct LevelClient final : Level {
         return _camera;
     }
 
-    // Per-frame walk of the level graph: collect the omni lights first,
-    // then draw every mdl drawable with the lights bound. Mirrors the
-    // removed Scene::walk for the single level locale.
     auto walk( const VkCommandBuffer cb, float dt ) -> void {
         const auto [width, height] = Context::instance().currentExtent();
 
@@ -136,13 +126,67 @@ export struct LevelClient final : Level {
         }
 
         // kogl Scene parity: collect the omni lights per frame before drawing.
-        auto collector = LightCollectorVisitor{};
+        auto lightVisitor = LightCollectorVisitor{};
 
-        _levelGraph->accept( collector );
+        _levelGraph->accept( lightVisitor );
 
-        auto dv = MdlDrawVisitor{ cb, dt, _camera->projectionMatrix(), _camera->viewMatrix(), collector.omniLights() };
+        auto bspVisitor = BspDrawVisitor{ cb, _camera->projectionMatrix(), _camera->viewMatrix() };
 
-        _levelGraph->accept( dv );
+        _levelGraph->accept( bspVisitor );
+
+        auto mdlVisitor =
+            MdlDrawVisitor{ cb, dt, _camera->projectionMatrix(), _camera->viewMatrix(), lightVisitor.omniLights() };
+
+        _levelGraph->accept( mdlVisitor );
+    }
+
+private:
+    auto buildLevelGraph( std::vector<std::byte> bspData ) -> void {
+        //
+        _level = std::make_unique<Bsp>( std::move( bspData ) );
+
+        // Quake palette from the loaded paks.
+        const auto palette = loadPalette( _paks );
+
+        const auto setLayout = _pipelineBsp->pipelineSescSetsLayout()[0];
+
+        auto sg = std::make_shared<StateGroup>( _pipelineBsp );
+
+        // Single base texture MVP: pick the first miptex with pixel data.
+        const auto textures = _level->textures();
+
+        auto miptexIndex = size_t{};
+
+        while ( ( miptexIndex < textures.size() ) && textures[miptexIndex]._pixels.empty() ) {
+            ++miptexIndex;
+        }
+
+        if ( miptexIndex >= textures.size() ) {
+            throw std::runtime_error( "bsp: no textured miptex found in loaded level" );
+        }
+
+        // Texture names on disk are not guaranteed to be NUL terminated, bound
+        // the name to the first NUL or the full 16 bytes for the log line.
+        size_t nameLength{ 0 };
+        while ( ( nameLength < textures[miptexIndex]._name.size() ) &&
+                ( textures[miptexIndex]._name[nameLength] != '\0' ) ) {
+            ++nameLength;
+        }
+
+        const auto textureName = std::string_view{ textures[miptexIndex]._name.data(), nameLength };
+
+        log::info( "bsp: base texture index {} \"{}\"", miptexIndex, textureName );
+
+        auto drawable = std::make_shared<BspDrawable>( _level.get(), miptexIndex, palette, setLayout );
+
+        auto tg = std::make_shared<TransformGroup>();
+        tg->attach( drawable );
+        tg->setMatrix( algebra::translate( 0.0f, 0.0f, 0.0f ) *
+                       algebra::scale( d_worldScale, d_worldScale, d_worldScale ) );
+
+        sg->attach( tg );
+
+        _levelGraph->attachStateGroup( sg );
     }
 
     // TODO: Load test models, remove!
@@ -242,55 +286,6 @@ export struct LevelClient final : Level {
             tg->attach( light );
             sg->attach( tg );
         }
-
-        _levelGraph->attachStateGroup( sg );
-    }
-
-private:
-    auto buildLevelGraph( std::vector<std::byte> bspData ) -> void {
-        //
-        _level = std::make_unique<Bsp>( std::move( bspData ) );
-
-        // Quake palette from the loaded paks.
-        const auto palette = loadPalette( _paks );
-
-        const auto setLayout = _pipelineBsp->pipelineSescSetsLayout()[0];
-
-        auto sg = std::make_shared<StateGroup>( _pipelineBsp );
-
-        // Single base texture MVP: pick the first miptex with pixel data.
-        const auto textures = _level->textures();
-
-        auto miptexIndex = size_t{};
-
-        while ( ( miptexIndex < textures.size() ) && textures[miptexIndex]._pixels.empty() ) {
-            ++miptexIndex;
-        }
-
-        if ( miptexIndex >= textures.size() ) {
-            throw std::runtime_error( "bsp: no textured miptex found in loaded level" );
-        }
-
-        // Texture names on disk are not guaranteed to be NUL terminated, bound
-        // the name to the first NUL or the full 16 bytes for the log line.
-        size_t nameLength{ 0 };
-        while ( ( nameLength < textures[miptexIndex]._name.size() ) &&
-                ( textures[miptexIndex]._name[nameLength] != '\0' ) ) {
-            ++nameLength;
-        }
-
-        const auto textureName = std::string_view{ textures[miptexIndex]._name.data(), nameLength };
-
-        log::info( "bsp: base texture index {} \"{}\"", miptexIndex, textureName );
-
-        auto drawable = std::make_shared<BspDrawable>( _level.get(), miptexIndex, palette, setLayout );
-
-        auto tg = std::make_shared<TransformGroup>();
-        tg->attach( drawable );
-        tg->setMatrix( algebra::translate( 0.0f, 0.0f, 0.0f ) *
-                       algebra::scale( d_worldScale, d_worldScale, d_worldScale ) );
-
-        sg->attach( tg );
 
         _levelGraph->attachStateGroup( sg );
     }
