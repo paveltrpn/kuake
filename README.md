@@ -13,6 +13,7 @@ So far the engine implements a client/server architecture in two separate proces
 - Client/server architecture: `kc` client and `ks` server as two separate processes, the client spawns the server, they communicate over TCP on localhost (libuv based transport) with a simple keepalive/signon/movement protocol, the server runs physics and player movement.  
 - Data parsing and loading: `pak` archives from the `id1` directory, `bsp` maps (geometry, textures, lightmaps, entities) and `mdl` alias models (skins, animation poses).  
 - Simple rendering: Vulkan scene graph with visitor traversal renders the BSP world (textured surfaces + lightmap atlas) and animated MDL models.  
+- Implement a basic quake console functionality.  
 
 ## Dependencies
 
@@ -24,4 +25,8 @@ So far the engine implements a client/server architecture in two separate proces
 - glslang >= 15.0, also provides the linked targets `SPIRV`, `SPIRV-Tools`, `SPIRV-Tools-opt`, `glslang-default-resource-limits`.  
 - GLFW >= 3.3.  
 - libuv.  
+  
+#### How it looks by now
+
+![Application Screenshot](assets/how_it_looks_by_now.png)
 
