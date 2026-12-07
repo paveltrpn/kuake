@@ -24,15 +24,6 @@ namespace tire {
 // ================================ MdlDrawable ===============================
 // ============================================================================
 
-// Scene-graph leaf node wrapping a parsed MDL model. Builds an MdlBuffer at
-// construction, expands skin 0 image 0 through the Quake palette into an own
-// TextureImage and owns the sampler plus the combined image sampler
-// descriptor set used by PipelineMdl. Animation is a fixed 10 poses/sec loop
-// over the flattened pose list, advanced by the frame dt passed through the
-// visitor. Accepts visitors as a plain Leaf so the graph module stays free
-// of any mdl dependency; the paired MdlDrawVisitor downcasts to MdlDrawable
-// to bind the descriptor set and record this draw command.
-//
 // NOLINTNEXTLINE(cppcoreguidelines-virtual-class-destructor)
 export struct MdlDrawable final : public Leaf {
 public:

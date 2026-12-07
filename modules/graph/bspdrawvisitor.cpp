@@ -22,15 +22,6 @@ namespace tire {
 // ============================ BspDrawVisitor ================================
 // ============================================================================
 
-// Traverses a scene graph and draws every BspDrawable leaf, mirroring the
-// traversal behavior of graph's MdlDrawVisitor: binds the pipeline of each
-// StateGroup and maintains the transform stack of TransformGroups. Pushes
-// projection / view / model as three mat4 vertex-stage push constants and
-// binds the per-drawable descriptor set 0 (base texture + lightmap atlas).
-// The BSP shaders have no lights UBO, so no light list is needed here.
-// graph::Visitor cannot gain apply( BspDrawable& ) without a graph -> level
-// import cycle, so the acyclic visitor idiom is used: the Leaf overload
-// downcasts and dispatches to the BspDrawable overload below.
 export struct BspDrawVisitor final : public Visitor {
 public:
     BspDrawVisitor( const VkCommandBuffer cb, const algebra::matrix4f& projection, const algebra::matrix4f& view )

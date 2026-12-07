@@ -24,15 +24,6 @@ namespace tire {
 // ============================= MdlDrawVisitor ===============================
 // ============================================================================
 
-// Traverses a scene graph and draws every MdlDrawable leaf, mirroring the
-// traversal behavior of graph's internal DrawVisitor: binds the pipeline of
-// each StateGroup and maintains the transform stack of TransformGroups. Pushes
-// projection / view / model as three mat4 for world-space per-pixel lighting
-// in the mdl shaders and uploads the collected omni lights into the
-// pipeline-owned lights UBO (set 1; set 0 is the per-drawable skin texture).
-// graph::Visitor cannot gain apply( MdlDrawable& ) without a graph -> mdl
-// import cycle, so the acyclic visitor idiom is used: the Leaf overload
-// downcasts and dispatches to the MdlDrawable overload below.
 export struct MdlDrawVisitor final : public Visitor {
 public:
     explicit MdlDrawVisitor( const VkCommandBuffer cb, const float dt, const algebra::matrix4f& projection,

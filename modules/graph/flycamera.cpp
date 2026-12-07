@@ -22,11 +22,6 @@ export enum class FlyCameraMoveBits {
 
 constexpr auto d_rlevationBound{ 80.0f };
 
-// Default pose constants: the camera starts exactly where the server
-// counts from, so the first snapshot applies without a jump. The server
-// spawns at origin (0, -5, 0) qu with viewangles (0, 0, 0) and the
-// client camera transform maps that to scene units (quake scale 1/64,
-// eye lifted by the 22 qu view height, azimuth 90 - yaw).
 constexpr auto d_flyCameraDefaultEye = std::array<float, 3>{ 0.0f, -5.0f / 64.0f, 22.0f / 64.0f };
 constexpr auto d_flyCameraDefaultAzimuth = float{ 90.0f };
 constexpr auto d_flyCameraDefaultElevation = float{ 0.0f };

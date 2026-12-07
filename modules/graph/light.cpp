@@ -24,8 +24,6 @@ export struct OmniLightData {
 // ============================== Light =======================================
 // ============================================================================
 
-// Scene graph light leaf. Base for all concrete light node types - carries no
-// data of its own, concrete lights (OmniLight) hold the parameters.
 export struct Light : public Leaf {
     Light() = default;
 
@@ -48,10 +46,6 @@ protected:
 // ============================ OmniLight =====================================
 // ============================================================================
 
-// Omnidirectional point light with kogl defaults: white color, intensity 1.0,
-// radius 10.0. Accepted as an OmniLight so light-collecting visitors dispatch
-// through the typed Visitor::apply( OmniLight& ) overload without downcasts.
-// NOLINTNEXTLINE(cppcoreguidelines-virtual-class-destructor)
 export struct OmniLight : public Light {
 public:
     OmniLight() = default;

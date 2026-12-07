@@ -21,10 +21,6 @@ import pipeline;
 
 namespace tire {
 
-// Lights UBO byte layout (std140): vec4 posRadius[d_maxOmniLights] @ 0, vec4
-// colorIntensity[d_maxOmniLights] @ 256, int lightsCount @ 512, padded to
-// d_lightsUboBytes (block alignment 16). Shared by every draw visitor that
-// uploads lights through the Pipeline lights virtuals.
 constexpr auto d_lightsPosRadiusBytes = size_t{ d_maxOmniLights * sizeof( float ) * 4 };
 
 constexpr auto d_lightsCountOffset = size_t{ d_lightsPosRadiusBytes * 2 };
@@ -33,11 +29,6 @@ constexpr auto d_lightsCountOffset = size_t{ d_lightsPosRadiusBytes * 2 };
 // ===================== LightCollectorVisitor ================================
 // ============================================================================
 
-// Collects world-space omni light data for the current frame. Mirrors kogl's
-// LightCollectorVisitor: descends through Groups and StateGroups, tracks the
-// transform stack on TransformGroups and turns every OmniLight into an
-// OmniLightData whose position is the stack top applied to the light node
-// origin. Run per frame by Scene::walk before the DrawVisitor pass.
 export struct LightCollectorVisitor final : public Visitor {
 public:
     LightCollectorVisitor() = default;
