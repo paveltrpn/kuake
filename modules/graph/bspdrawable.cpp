@@ -40,7 +40,7 @@ namespace tire {
 // NOLINTNEXTLINE(cppcoreguidelines-virtual-class-destructor)
 export struct BspDrawable final : public Leaf {
 public:
-    BspDrawable( std::shared_ptr<Bsp> bsp, const size_t miptexIndex, const std::array<std::byte, 768>& palette,
+    BspDrawable( const Bsp* bsp, const size_t miptexIndex, const std::array<std::byte, 768>& palette,
                  VkDescriptorSetLayout setLayout ) {
         // Lightmap atlas computed by Bsp, uploaded below as its own texture
         // and passed to the buffer for block placement only.

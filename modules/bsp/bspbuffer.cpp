@@ -41,7 +41,7 @@ constexpr auto d_bspVertexFloats = size_t{ 10 };
 // Faces without a lightmap sample the shared white texel at atlas (0, 0),
 // which stays reserved by the shelf packer and is pre-filled with 255.
 export struct BspBuffer final {
-    explicit BspBuffer( std::shared_ptr<Bsp> bsp, const BspLightmapAtlas& atlas ) {
+    explicit BspBuffer( const Bsp* bsp, const BspLightmapAtlas& atlas ) {
         // Block placement and atlas dimensions come from Bsp, the atlas
         // pixel bytes are owned by the drawable and are not read here.
         const auto faceGeometry = bsp->faceGeometry();

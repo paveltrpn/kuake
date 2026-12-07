@@ -264,12 +264,6 @@ private:
         //
         _level = std::make_unique<Bsp>( std::move( bspData ) );
 
-        // Non-owning aliasing pointer into the base level storage:
-        // BspDrawable and BspBuffer copy all needed data during construction
-        // and never retain the pointer, so the alias is only valid within
-        // this scope.
-        auto bsp = std::shared_ptr<Bsp>{ std::shared_ptr<Bsp>{}, _level.get() };
-
         // Quake palette from the loaded paks.
         const auto palette = loadPalette( _paks );
 
@@ -278,7 +272,7 @@ private:
         auto sg = std::make_shared<StateGroup>( _pipelineBsp );
 
         // Single base texture MVP: pick the first miptex with pixel data.
-        const auto textures = bsp->textures();
+        const auto textures = _level->textures();
 
         auto miptexIndex = size_t{};
 
@@ -302,7 +296,7 @@ private:
 
         log::info( "bsp: base texture index {} \"{}\"", miptexIndex, textureName );
 
-        auto drawable = std::make_shared<BspDrawable>( bsp, miptexIndex, palette, setLayout );
+        auto drawable = std::make_shared<BspDrawable>( _level.get(), miptexIndex, palette, setLayout );
 
         auto tg = std::make_shared<TransformGroup>();
         tg->attach( drawable );
