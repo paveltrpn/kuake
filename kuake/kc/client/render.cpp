@@ -4,8 +4,6 @@ module;
 
 export module client : render;
 
-import graph;
-
 namespace tire {
 
 // ============================================================================
@@ -26,8 +24,6 @@ export struct Render {
     virtual auto preLoop() -> void = 0;
     virtual auto updateScreen() -> void = 0;
     virtual auto postLoop() -> void = 0;
-
-    virtual auto attachScene( std::shared_ptr<Scene> scene ) -> void = 0;
 };
 
 }  // namespace tire

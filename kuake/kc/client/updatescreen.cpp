@@ -49,7 +49,7 @@ auto KuakeClient::updateScreen() -> void {
         return;
     }
 
-    // Apply the latest server snapshot to the scene camera before the
+    // Apply the latest server snapshot to the level camera before the
     // console billboard reads it, so the display reflects server state.
     // Azimuth maps yaw as azim = 90 - yaw: server forward at yaw is
     // (cos yaw, sin yaw), camera look at elevation 0 is (sin azim,
@@ -61,17 +61,17 @@ auto KuakeClient::updateScreen() -> void {
             snapshot._origin[0] * d_worldScale, snapshot._origin[1] * d_worldScale,
             snapshot._origin[2] * d_worldScale + static_cast<float>( d_defaultViewHeight ) * d_worldScale };
 
-        _scene->camera()->setEye( eye );
+        _level->camera()->setEye( eye );
 
-        _scene->camera()->setAzimuth( 90.0f - snapshot._viewAngles[1] );
+        _level->camera()->setAzimuth( 90.0f - snapshot._viewAngles[1] );
 
-        _scene->camera()->setElevation( snapshot._viewAngles[0] );
+        _level->camera()->setElevation( snapshot._viewAngles[0] );
     }
 
     _console->frameData( timeHandle.frameTime() );
-    _console->cameraPosData( _scene->camera()->eye() );
-    _console->cameraAnglesData( _scene->camera()->azimuth(), _scene->camera()->elevation() );
-    _console->eyeVectorData( _scene->camera()->look() );
+    _console->cameraPosData( _level->camera()->eye() );
+    _console->cameraAnglesData( _level->camera()->azimuth(), _level->camera()->elevation() );
+    _console->eyeVectorData( _level->camera()->look() );
     _console->keepaliveData( _clientState._keepaliveCount, _clientState._lastKeepaliveTime );
 
     if ( _clientState._lastSnapshot.has_value() ) {
@@ -107,16 +107,16 @@ auto KuakeClient::updateScreen() -> void {
 
         renderScope.begin();
 
-        _scene->walk( renderScope.buffer(), timeHandle.frameTime() );
+        _level->walk( renderScope.buffer(), timeHandle.frameTime() );
 
-        // Client-driven BSP draw pass: the scene walk handles mdl drawables
-        // and safely skips the BSP leaves, so the level locale is traversed
+        // Client-driven BSP draw pass: the walk above handles mdl drawables
+        // and safely skips the BSP leaves, so the level graph is traversed
         // here with the BSP visitor after it.
-        if ( _levelLocale ) {
-            auto bspVisitor = tire::BspDrawVisitor{ renderScope.buffer(), _scene->camera()->projectionMatrix(),
-                                                    _scene->camera()->viewMatrix() };
+        if ( _level->isLevelActive() ) {
+            auto bspVisitor = tire::BspDrawVisitor{ renderScope.buffer(), _level->camera()->projectionMatrix(),
+                                                    _level->camera()->viewMatrix() };
 
-            _levelLocale->accept( bspVisitor );
+            _level->levelGraph()->accept( bspVisitor );
         }
 
         _console->drawCmd( renderScope.buffer(), pv_currentFrame );

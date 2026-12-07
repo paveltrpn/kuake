@@ -16,7 +16,7 @@ namespace tire {
 
 export struct StateGroup final : public Group {
 public:
-    StateGroup( std::unique_ptr<Pipeline> pipeline )
+    StateGroup( std::shared_ptr<Pipeline> pipeline )
         : _pipeline{ std::move( pipeline ) } {
         //
     }
@@ -40,7 +40,7 @@ public:
     }
 
 private:
-    std::unique_ptr<Pipeline> _pipeline{};
+    std::shared_ptr<Pipeline> _pipeline{};
 };
 
 }  // namespace tire

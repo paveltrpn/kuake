@@ -1,7 +1,6 @@
 module;
 
 export module graph;
-export import : scene;
 export import : node;
 export import : visitor;
 export import : drawvisitor;

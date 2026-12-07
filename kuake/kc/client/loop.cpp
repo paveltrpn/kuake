@@ -16,7 +16,6 @@ import transport;
 import protocol;
 
 import : client;
-import : testscene;
 
 namespace tire {
 
@@ -29,14 +28,13 @@ auto KuakeClient::preLoop() -> void {
     // session API.
     _session.startClient( std::string{ d_serverHost }, d_serverPort );
 
-    // Paks are loaded in the constructor, the bsp test scene is built
-    // from them before the render loop starts. The level locale is kept
-    // around for the client-driven BSP draw pass in updateScreen.
-    const auto bsp = bspScene( _paks );
+    // Paks are loaded in the constructor, the level graph is built from
+    // them before the render loop starts and drives every render pass.
+    _level->loadLevel( sproto::d_defaultMap );
 
-    attachScene( bsp._scene );
-
-    _levelLocale = bsp._levelLocale;
+    // Artificial test content: mdl models anchored alongside the player
+    // spawn spot.
+    _level->attachTestModels();
 }
 
 auto KuakeClient::loop() -> void {
@@ -91,13 +89,5 @@ auto KuakeClient::postLoop() -> void {
 
     windowShouldClose();
 };
-
-auto KuakeClient::attachScene( std::shared_ptr<tire::Scene> scene ) -> void {
-    if ( _scene.get() ) {
-        tire::log::fatal( "Can not attach scene twice!" );
-    }
-
-    _scene = std::move( scene );
-}
 
 }  // namespace tire

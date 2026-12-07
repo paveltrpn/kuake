@@ -15,7 +15,6 @@ export module client : client;
 import engcontrol;
 import common;
 import context;
-import graph;
 import log;
 import pak;
 import program;
@@ -44,11 +43,14 @@ export struct KuakeClient final
     auto operator=( KuakeClient&& other ) -> KuakeClient& = delete;
 
     KuakeClient( std::shared_ptr<tire::PakCollection> paks )
-        : _paks{ std::move( paks ) }
-        , _level{ std::make_shared<LevelClient>( _paks ) } {
+        : _paks{ std::move( paks ) } {
         //
         initWindowAndContext();
         initWindowCallbacks();
+
+        // Initialize the level. The pipelines are built here, the vulkan
+        // context must exist at this point.
+        _level = std::make_shared<LevelClient>( _paks );
 
         // Initialize Console object. At this point vulkan context
         // must exist.
@@ -97,7 +99,6 @@ export struct KuakeClient final
 
     ~KuakeClient() {
         _console.reset();
-        _scene.reset();
 
         tire::Context::instance().releaseContext();
 
@@ -122,7 +123,6 @@ private:
     auto preLoop() -> void override;
     auto updateScreen() -> void override;
     auto postLoop() -> void override;
-    auto attachScene( std::shared_ptr<tire::Scene> scene ) -> void override;
 
     // GLFW related.
     auto initWindowAndContext() -> void;
@@ -163,21 +163,14 @@ private:
     // Client state data.
     sproto::ClientState _clientState{};
 
-    // Scene.
-    std::shared_ptr<tire::Scene> _scene{};
-
-    // Level locale of the bsp test scene, drawn by the client-driven BSP
-    // draw pass in updateScreen; empty while no bsp scene is attached.
-    std::shared_ptr<tire::Locale> _levelLocale{};
+    // Pak files storage.
+    std::shared_ptr<tire::PakCollection> _paks{};
 
     // The loaded level.
     std::shared_ptr<LevelClient> _level{};
 
     // Console.
     std::shared_ptr<tire::Console> _console{};
-
-    // Pak files storage.
-    std::shared_ptr<tire::PakCollection> _paks{};
 };
 
 }  // namespace tire
