@@ -6,6 +6,14 @@
 - libuv coroutine based wrapper as network layer.  
 - Vulkan for rendering.  
 
+## Implemented by now
+  
+So far the engine implements a client/server architecture in two separate processes, parsing and loading of the game data and simple BSP + MDL rendering on top of it.  
+  
+- Client/server architecture: `kc` client and `ks` server as two separate processes, the client spawns the server, they communicate over TCP on localhost (libuv based transport) with a simple keepalive/signon/movement protocol, the server runs physics and player movement.  
+- Data parsing and loading: `pak` archives from the `id1` directory, `bsp` maps (geometry, textures, lightmaps, entities) and `mdl` alias models (skins, animation poses).  
+- Simple rendering: Vulkan scene graph with visitor traversal renders the BSP world (textured surfaces + lightmap atlas) and animated MDL models.  
+
 ## Dependencies
 
 - CMake >= 4.0.  
