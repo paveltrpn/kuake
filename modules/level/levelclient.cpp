@@ -15,9 +15,20 @@ namespace tire {
 export struct LevelClient final : Level {
     LevelClient() = delete;
 
-    LevelClient( std::vector<std::unique_ptr<Pak>> paks )
+    LevelClient( std::shared_ptr<tire::PakCollection> paks )
         : Level{ std::move( paks ) } {
         //
+        {
+            auto program = tire::Program{ tire::TextProgramSource( "mdl" ) };
+            _pipelineMdl = std::make_unique<tire::PipelineMdl>();
+            _pipelineMdl->buildPipeline( program );
+        }
+
+        {
+            auto program = tire::Program{ tire::TextProgramSource( "bsp" ) };
+            auto pipeline = std::make_unique<tire::PipelineBsp>();
+            pipeline->buildPipeline( program );
+        }
     }
 
     LevelClient( const LevelClient& other ) = delete;
@@ -40,6 +51,10 @@ export struct LevelClient final : Level {
     auto levelGraph() const -> std::shared_ptr<Locale> {
         //
         return _levelGraph;
+    }
+
+    auto attachTestModels() -> void {
+        //
     }
 
 private:

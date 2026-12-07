@@ -12,7 +12,7 @@ namespace tire {
 export struct LevelServer final : Level {
     LevelServer() = delete;
 
-    LevelServer( std::vector<std::unique_ptr<Pak>> paks )
+    LevelServer( std::shared_ptr<tire::PakCollection> paks )
         : Level{ std::move( paks ) } {
         //
     }

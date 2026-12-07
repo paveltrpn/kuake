@@ -25,7 +25,7 @@ export struct Level {
 public:
     Level() = delete;
 
-    Level( std::vector<std::unique_ptr<Pak>> paks )
+    Level( std::shared_ptr<tire::PakCollection> paks )
         : _paks{ std::move( paks ) } {
         //
     }
@@ -76,7 +76,7 @@ public:
     }
 
 protected:
-    std::vector<std::unique_ptr<Pak>> _paks{};
+    std::shared_ptr<tire::PakCollection> _paks{};
     std::unique_ptr<Bsp> _level{};
 
 private:

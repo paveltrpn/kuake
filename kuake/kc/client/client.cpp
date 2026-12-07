@@ -44,7 +44,9 @@ export struct KuakeClient final
     auto operator=( KuakeClient&& other ) -> KuakeClient& = delete;
 
     KuakeClient( std::shared_ptr<tire::PakCollection> paks )
-        : _paks{ std::move( paks ) } {
+        : _paks{ std::move( paks ) }
+        , _level{ std::make_shared<LevelClient>( _paks ) } {
+        //
         initWindowAndContext();
         initWindowCallbacks();
 
