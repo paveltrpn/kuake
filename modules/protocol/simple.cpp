@@ -50,15 +50,22 @@ export struct MoveIntentSct {
 };
 
 export enum SignonEnum {
-    //
+    // Client is alone, no server connected.
     ALONE = 1,
-    SENT,
-    SPAWNED
+    // Lobby, server connected but no map loaded.
+    LOBBY,
+    // Player spawned at some map.
+    SPAWNED,
+    // Ssome signon update sent.
+    SENT = 16
 };
 
 export constexpr auto d_sigonSpawnMe = uint32_t{ 1 };
 export constexpr auto d_sigonKickMe = uint32_t{ 2 };
 export constexpr auto d_sigonSpawnAccepted = uint32_t{ 3 };
+
+export constexpr auto d_sigonSpawnMap = uint32_t{ 4 };
+export constexpr auto d_sigonDropMap = uint32_t{ 5 };
 
 export enum GameMsgType : uint8_t {
     //
