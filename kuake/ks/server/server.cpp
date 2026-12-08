@@ -22,7 +22,6 @@ import time;
 import protocol;
 import level;
 import pak;
-import bsp;
 
 import : phys;
 
@@ -49,11 +48,12 @@ export struct KuakeServer final {
     // map or spawn failure throws, the exception is terminal for ks.
     explicit KuakeServer( std::shared_ptr<tire::PakCollection> paks, bool didicated, std::optional<std::string> execString )
         : _paks{ std::move( paks ) }
-        , _world{ buildWorld( _paks ) }
         , _didicated{ didicated } {
         _level = std::make_shared<LevelServer>( _paks );
 
-        const auto spot = _world._spawn;
+        _level->loadLevel( sproto::d_defaultMap );
+
+        const auto spot = _level->spawnPoint();
 
         if ( !spot.has_value() ) {
             throw std::runtime_error( std::format( "ks: no info_player_start found in {}", sproto::d_defaultMap ) );
@@ -128,19 +128,6 @@ export struct KuakeServer final {
     }
 
 private:
-    // Loads the default map from the id directory paks, parses it into a
-    // Bsp and takes its collision world, any failure is terminal (Quake
-    // Sys_Error parity).
-    static auto buildWorld( const std::shared_ptr<tire::PakCollection>& paks ) -> CollideWorld {
-        auto mapData = paks->getLump( sproto::d_defaultMap );
-
-        if ( !mapData.has_value() ) {
-            throw std::runtime_error( std::format( "ks: map entry {} not found in loaded paks", sproto::d_defaultMap ) );
-        }
-
-        return Bsp{ std::move( mapData.value() ) }.collideWorld();
-    }
-
     // Dispatches one drained message. Message driven, not status polled: a
     // fresh signon request is handled regardless of the state, because a
     // status poll can miss a fast disconnect and re-accept swap between
@@ -283,7 +270,7 @@ private:
 
                 // One physics step per received MOVE with the measured
                 // tick dt, never the inter-MOVE interval.
-                playerApplyUserCmd( _playerState, *cmd, tickDt, worldHull( _world ) );
+                playerApplyUserCmd( _playerState, *cmd, tickDt, _level->worldHull() );
 
                 const auto snapshot = sproto::SnapshotSct{
                     ._origin = { _playerState._origin[0], _playerState._origin[1], _playerState._origin[2] },
@@ -318,7 +305,7 @@ private:
 
     bool _didicated{};
 
-    // The loaded level.
+    // The loaded level, owns the collision world and spawn point.
     std::shared_ptr<LevelServer> _level{};
 
     // Network state of the current connection: game traffic is answered
@@ -330,10 +317,6 @@ private:
     float _lastKeepaliveTime{};
 
     size_t _keepaliveCount{ 0 };
-
-    // Collision world handed out by Bsp: planes, clipnodes, models and the
-    // spawn point, owned here so the hull spans stay valid.
-    CollideWorld _world;
 
     // Authoritative player state for the single accepted client, advanced
     // by one physics step per received MOVE.

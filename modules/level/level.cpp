@@ -50,6 +50,18 @@ public:
     }
 
 protected:
+    // Loads the named map from the paks and parses it into the shared Bsp,
+    // any missing lump or parse failure throws.
+    auto loadMapBsp( std::string_view levelName ) -> void {
+        auto data = _paks->getLump( levelName );
+
+        if ( !data.has_value() ) {
+            throw std::runtime_error( std::format( "level: entry {} not found in loaded paks", levelName ) );
+        }
+
+        _level = std::make_unique<Bsp>( std::move( *data ) );
+    }
+
     std::shared_ptr<tire::PakCollection> _paks{};
     std::unique_ptr<Bsp> _level{};
 

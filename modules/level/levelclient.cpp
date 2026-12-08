@@ -88,13 +88,9 @@ export struct LevelClient final : Level {
     // and build the level graph for the client render passes.
     auto loadLevel( std::string_view levelName ) -> void override {
         //
-        auto data = _paks->getLump( levelName );
+        loadMapBsp( levelName );
 
-        if ( !data.has_value() ) {
-            throw std::runtime_error( std::format( "levelclient: entry {} not found in loaded paks", levelName ) );
-        }
-
-        buildLevelGraph( std::move( *data ) );
+        buildLevelGraph();
     }
 
     // Drop the level graph and the parsed bsp map data.
@@ -232,10 +228,8 @@ private:
         _levelGraph->attachStateGroup( sg );
     }
 
-    auto buildLevelGraph( std::vector<std::byte> bspData ) -> void {
+    auto buildLevelGraph() -> void {
         //
-        _level = std::make_unique<Bsp>( std::move( bspData ) );
-
         // Quake palette from the loaded paks.
         const auto palette = loadPalette( _paks );
 

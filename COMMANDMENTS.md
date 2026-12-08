@@ -7,6 +7,7 @@ Follow it and all will be ok.
   
 ### How to deal with code base  
 - Each commitment must make sense.  
+- Strictly forbid to remove any user writed code! If you see some unused functions methods or data - treat is as user provided "skeletion" of implementation that you must follow!
 - If you introduce fresh source files do a `cmake ..` in build directory to update a cmake database.
 - Never run the project executeable.  
 - You can do build for test code correctness and read compiler output (typically build command is `ninja -j 10`).  
