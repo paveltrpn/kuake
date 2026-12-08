@@ -47,6 +47,7 @@ export constexpr auto d_maxMapPortals = int32_t{ 65536 };
 export constexpr auto d_maxKey = int32_t{ 32 };
 export constexpr auto d_maxValue = int32_t{ 1024 };
 
+// Quake 1 BSP format version.
 export constexpr auto d_bspVersion = int32_t{ 29 };
 
 // RMQ support (2PSB). 32bits instead of shorts for all but bbox sizes (which

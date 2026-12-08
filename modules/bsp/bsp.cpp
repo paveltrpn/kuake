@@ -574,7 +574,6 @@ private:
             return std::unexpected( BspParseError::DataTooSmall );
         }
 
-        // Little-endian host assumption.
         std::memcpy( &_bspHeader, _bspData.data(), sizeof( _bspHeader ) );
 
         if ( _bspHeader._version != d_bspVersion ) {
