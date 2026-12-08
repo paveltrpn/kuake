@@ -35,8 +35,11 @@ auto main( int argc, char** argv ) -> int {
     }
 
     auto paks = std::shared_ptr<tire::PakCollection>{};
+    auto server = std::shared_ptr<tire::KuakeServer>{};
 
-    const auto finalize = []() -> void {
+    const auto finalize = [&server]() -> void {
+        server.reset();
+
         // NOTE: Finalize other singletons?
 
         tire::Scheduler::ptr()->shutdown();
@@ -67,8 +70,9 @@ auto main( int argc, char** argv ) -> int {
     }
 
     // Obtain a pak path.
+    const auto pakPath = cmdOpt->pakPath();
+
     auto idPath = tire::EngControl::basePath() / "id1";
-    auto pakPath = std::optional<std::string>{};
     if ( pakPath.has_value() ) {
         idPath = std::filesystem::path{ pakPath.value() };
     }
@@ -85,9 +89,9 @@ auto main( int argc, char** argv ) -> int {
     }
 
     try {
-        auto server = tire::KuakeServer{ idPath, cmdOpt->svDidicated(), cmdOpt->execString() };
+        server = std::make_shared<tire::KuakeServer>( std::move( paks ), cmdOpt->svDidicated(), cmdOpt->execString() );
 
-        server.run();
+        server->run();
     } catch ( const std::exception& e ) {
         std::println( "Caught exception: {}!", e.what() );
         finalize();

@@ -3,8 +3,8 @@ module;
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <format>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -47,9 +47,12 @@ export struct KuakeServer final {
     // Builds the collision world from the default map found in the id
     // directory paks and spawns the player at its info_player_start. Any
     // map or spawn failure throws, the exception is terminal for ks.
-    explicit KuakeServer( const std::filesystem::path& idDir, bool didicated, std::optional<std::string> execString )
-        : _world{ buildWorld( idDir ) }
+    explicit KuakeServer( std::shared_ptr<tire::PakCollection> paks, bool didicated, std::optional<std::string> execString )
+        : _paks{ std::move( paks ) }
+        , _world{ buildWorld( _paks ) }
         , _didicated{ didicated } {
+        _level = std::make_shared<LevelServer>( _paks );
+
         const auto spot = _world._spawn;
 
         if ( !spot.has_value() ) {
@@ -128,14 +131,11 @@ private:
     // Loads the default map from the id directory paks, parses it into a
     // Bsp and takes its collision world, any failure is terminal (Quake
     // Sys_Error parity).
-    static auto buildWorld( const std::filesystem::path& idDir ) -> CollideWorld {
-        const auto paks = PakCollection{ idDir };
-
-        auto mapData = paks.getLump( sproto::d_defaultMap );
+    static auto buildWorld( const std::shared_ptr<tire::PakCollection>& paks ) -> CollideWorld {
+        auto mapData = paks->getLump( sproto::d_defaultMap );
 
         if ( !mapData.has_value() ) {
-            throw std::runtime_error(
-                std::format( "ks: map entry {} not found in paks at {}", sproto::d_defaultMap, idDir.string() ) );
+            throw std::runtime_error( std::format( "ks: map entry {} not found in loaded paks", sproto::d_defaultMap ) );
         }
 
         return Bsp{ std::move( mapData.value() ) }.collideWorld();
@@ -313,10 +313,13 @@ private:
     }
 
 private:
+    // Pak files storage.
+    std::shared_ptr<tire::PakCollection> _paks{};
+
     bool _didicated{};
 
     // The loaded level.
-    std::shared_ptr<LevelClient> _level{};
+    std::shared_ptr<LevelServer> _level{};
 
     // Network state of the current connection: game traffic is answered
     // only after the signon is done.
