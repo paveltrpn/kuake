@@ -35,9 +35,12 @@ constexpr auto d_bspVertexFloats = size_t{ 10 };
 // vertex stream, uploaded once at construction. Each face vertex fan is
 // triangulated as (v0, vi, vi+1); faces with fewer than 3 vertices and faces
 // skipped by the parser (missing miptex, trigger or clip textures) contribute
-// nothing. Vertex layout is one interleaved binding of 10 floats per vertex:
+// nothing.
+//
+// Vertex layout is one interleaved binding of 10 floats per vertex:
 // pos3 + normal3 + uv2 + lmuv2, where lmuv addresses a face lightmap block
 // packed into the 2048-wide RGBA atlas computed by Bsp::lightmapAtlas().
+//
 // Faces without a lightmap sample the shared white texel at atlas (0, 0),
 // which stays reserved by the shelf packer and is pre-filled with 255.
 export struct BspBuffer final {
