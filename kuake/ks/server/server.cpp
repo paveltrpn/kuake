@@ -43,10 +43,8 @@ export struct KuakeServer final {
 
     KuakeServer() = delete;
 
-    // Builds the collision world from the default map found in the id
-    // directory paks and spawns the player at its info_player_start. Any
-    // map or spawn failure throws, the exception is terminal for ks.
-    explicit KuakeServer( std::shared_ptr<tire::PakCollection> paks, bool didicated, std::optional<std::string> execString )
+    explicit KuakeServer( std::shared_ptr<tire::PakCollection> paks, bool didicated,
+                          std::optional<std::string> execString )
         : _paks{ std::move( paks ) }
         , _didicated{ didicated } {
         _level = std::make_shared<LevelServer>( _paks );
@@ -69,10 +67,6 @@ export struct KuakeServer final {
 
     ~KuakeServer() = default;
 
-    // Serves keepalives until the process is killed: accepts one client
-    // after another on the session and answers every received keepalive
-    // with its own time reading. Returns 1 only on a terminal session
-    // failure, for example a listen failure.
     auto run() -> int {
         _session.startServer( std::string{ d_serverHost }, d_serverPort );
 
@@ -81,9 +75,6 @@ export struct KuakeServer final {
         auto sessionError = 0;
 
         while ( true ) {
-            // Measured server tick dt: the physics step time base. A long
-            // stall must not teleport the player, hence the
-            // Host_AdvanceTime-style clamp.
             const auto now = Time::sysDoubleTime();
 
             auto tickDt = now - _lastTickTime;
