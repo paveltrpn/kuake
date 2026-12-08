@@ -7,3 +7,4 @@ export import : sendbuffer;
 export import : crc;
 export import : fnv;
 export import : converters;
+export import : cmdopt;
