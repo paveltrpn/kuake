@@ -93,13 +93,7 @@ Follow it and all will be ok.
 ### Project specific
 - This project is implementing a quake 1 like engine about.  
   
-- I place a engine related facts and descriptions in `spec` directory, you can watch it when you struggle at implementation.
-  
-- Specs files with prefix `q_` in thier names refer to original vanilla quake 1 or source ports (like ironvail) facts. This engine
-mechanics not mentioned in `q_` specs.
-
-- Specs files with prefix `k_` in thier names refer to this engine implementation and serves a documentation purposes in primary.
-Original vanilla quake 1 or source ports mechanics not mentioned in `k_` specs.
+- Do not comment too much, in fact, comment only if i explicetely ask for it.
   
 - Data types conventions:  
 char     = 8 bit signed integer  
