@@ -21,6 +21,8 @@ import algebra;
 import log;
 
 import : bspdef;
+import : bsplumps;
+import : bspheader;
 import : entities;
 
 namespace tire {
