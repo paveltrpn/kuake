@@ -34,6 +34,8 @@ auto main( int argc, char** argv ) -> int {
         }
     }
 
+    auto paks = std::shared_ptr<tire::PakCollection>{};
+
     const auto finalize = []() -> void {
         // NOTE: Finalize other singletons?
 
@@ -43,27 +45,19 @@ auto main( int argc, char** argv ) -> int {
         tire::Time::ptr()->shutdown();
     };
 
-    // Default id directory can only be resolved after EngControl init.
-    const auto defaultIdPath = tire::EngControl::basePath() / "id1";
-
-    // Pick the id directory from command line arguments if given.
-    auto idPath = defaultIdPath;
-
-    // The pak path must survive the parse scope.
-    auto pakPath = std::optional<std::string>{};
-
+    // Parse command line arguments, the pak path must survive the parse scope.
+    auto cmdOpt = std::shared_ptr<tire::CmdOpt>{};
     try {
-        const auto cmdOpt = tire::CmdOpt{ argc, argv };
+        cmdOpt = std::make_shared<tire::CmdOpt>( argc, argv );
 
-        if ( cmdOpt.helpNeeded() ) {
-            cmdOpt.help();
+        if ( cmdOpt->helpNeeded() ) {
+            cmdOpt->help();
 
             finalize();
 
             return 0;
         }
 
-        pakPath = cmdOpt.pakPath();
     } catch ( const std::exception& e ) {
         std::println( "Command line parse exception:\n{}!", e.what() );
 
@@ -72,18 +66,31 @@ auto main( int argc, char** argv ) -> int {
         return 1;
     }
 
+    // Obtain a pak path.
+    auto idPath = tire::EngControl::basePath() / "id1";
+    auto pakPath = std::optional<std::string>{};
     if ( pakPath.has_value() ) {
         idPath = std::filesystem::path{ pakPath.value() };
     }
 
+    // Read available pak files. If not exist then nothing to start.
+    {
+        try {
+            paks = std::make_shared<tire::PakCollection>( idPath );
+        } catch ( const std::exception& e ) {
+            std::println( "Pak initialization exception:\n{}!", e.what() );
+            finalize();
+            return 1;
+        }
+    }
+
     try {
         auto server = tire::KuakeServer{ idPath };
+
         server.run();
     } catch ( const std::exception& e ) {
         std::println( "Caught exception: {}!", e.what() );
-
         finalize();
-
         return 1;
     }
 

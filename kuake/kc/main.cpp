@@ -49,20 +49,18 @@ auto main( int argc, char** argv ) -> int {
     };
 
     // Parse command line arguments, the pak path must survive the parse scope.
-    auto pakPath = std::optional<std::string>{};
-
+    auto cmdOpt = std::shared_ptr<tire::CmdOpt>{};
     try {
-        const auto cmdOpt = tire::CmdOpt{ argc, argv };
+        cmdOpt = std::make_shared<tire::CmdOpt>( argc, argv );
 
-        if ( cmdOpt.helpNeeded() ) {
-            cmdOpt.help();
+        if ( cmdOpt->helpNeeded() ) {
+            cmdOpt->help();
 
             finalize();
 
             return 0;
         }
 
-        pakPath = cmdOpt.pakPath();
     } catch ( const std::exception& e ) {
         std::println( "Command line parse exception:\n{}!", e.what() );
 
@@ -71,8 +69,9 @@ auto main( int argc, char** argv ) -> int {
         return 1;
     }
 
-    const auto defaultIdPath = tire::EngControl::basePath() / "id1";
-    auto idPath = defaultIdPath;
+    // Obtain a pak path.
+    const auto pakPath = cmdOpt->pakPath();
+    auto idPath = tire::EngControl::basePath() / "id1";
     if ( pakPath.has_value() ) {
         idPath = std::filesystem::path{ pakPath.value() };
     }
@@ -101,8 +100,7 @@ auto main( int argc, char** argv ) -> int {
         try {
             serverProcess = std::make_shared<tire::Process>( tire::Scheduler::ptr() );
 
-            // The paks directory is passed quoted, a path with spaces must
-            // survive the whitespace tokenizer on the server side.
+            // The paks directory is passed quoted.
             serverProcess->start( path.string(), "--pakpath \"" + idPath.string() + "\"" );
         } catch ( const std::exception& e ) {
             std::println( "Server process start exception:\n{}!", e.what() );
