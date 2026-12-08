@@ -26,10 +26,11 @@ namespace tire::common {
 export struct SendBuffer final {
     SendBuffer() = default;
 
-    SendBuffer( const SendBuffer& ) = delete;
-    SendBuffer( SendBuffer&& ) = delete;
-    auto operator=( const SendBuffer& ) -> SendBuffer& = delete;
-    auto operator=( SendBuffer&& ) -> SendBuffer& = delete;
+    SendBuffer( const SendBuffer& ) = default;
+    SendBuffer( SendBuffer&& ) = default;
+
+    auto operator=( const SendBuffer& ) -> SendBuffer& = default;
+    auto operator=( SendBuffer&& ) -> SendBuffer& = default;
 
     ~SendBuffer() = default;
 
