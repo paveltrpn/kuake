@@ -6,49 +6,12 @@
 #include <string>
 
 import server;
+import common;
 import log;
 import engcontrol;
 import time;
 import pak;
 import io;
-
-auto printHelp() -> void {
-    std::println( "usage: ks [options]" );
-    std::println( "" );
-    std::println( "options:" );
-    std::println( "  --id_dir <path>  path to the id1 directory (default: <base_path>/id1)" );
-    std::println( "  --help           print this help and exit" );
-}
-
-auto parseCmdLineArgs( int argc, char** argv ) -> std::optional<std::filesystem::path> {
-    auto idPath = std::optional<std::filesystem::path>{};
-
-    for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
-        const auto arg = std::string{ argv[i] };
-
-        if ( arg == "--help" ) {
-            printHelp();
-
-            std::exit( 0 );
-        }
-
-        if ( arg == "--id_dir" ) {
-            if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
-                throw std::runtime_error( "server: --id_dir requires a path argument" );
-            }
-
-            ++i;
-
-            idPath = std::filesystem::path{ argv[i] };
-
-            continue;
-        }
-
-        tire::log::warning( "server: unknown command line argument \"{}\"", arg );
-    }
-
-    return idPath;
-}
 
 // ============================================================================
 // ============== Server ======================================================
@@ -86,18 +49,31 @@ auto main( int argc, char** argv ) -> int {
     // Pick the id directory from command line arguments if given.
     auto idPath = defaultIdPath;
 
-    try {
-        const auto cmdIdPath = parseCmdLineArgs( argc, argv );
+    // The pak path must survive the parse scope.
+    auto pakPath = std::optional<std::string>{};
 
-        if ( cmdIdPath.has_value() ) {
-            idPath = cmdIdPath.value();
+    try {
+        const auto cmdOpt = tire::CmdOpt{ argc, argv };
+
+        if ( cmdOpt.helpNeeded() ) {
+            cmdOpt.help();
+
+            finalize();
+
+            return 0;
         }
+
+        pakPath = cmdOpt.pakPath();
     } catch ( const std::exception& e ) {
         std::println( "Command line parse exception:\n{}!", e.what() );
 
         finalize();
 
         return 1;
+    }
+
+    if ( pakPath.has_value() ) {
+        idPath = std::filesystem::path{ pakPath.value() };
     }
 
     try {

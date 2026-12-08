@@ -1,7 +1,9 @@
 module;
 
-#include <string>
 #include <optional>
+#include <print>
+#include <stdexcept>
+#include <string>
 
 export module common : cmdopt;
 
@@ -11,7 +13,11 @@ export struct CmdOpt final {
     CmdOpt() = delete;
 
     CmdOpt( int argc, char** argv ) {
-        //
+        if ( argc > 0 && argv != nullptr && argv[0] != nullptr ) {
+            _programName = std::string{ argv[0] };
+        }
+
+        parseArgs( argc, argv );
     }
 
     CmdOpt( const CmdOpt& ) = default;
@@ -22,7 +28,90 @@ export struct CmdOpt final {
     ~CmdOpt() = default;
 
     auto help() const -> void {
+        std::println( "usage: {} [options]", _programName );
+        std::println( "" );
+        std::println( "options:" );
+        std::println( "  --pakpath <path>  path to the id1 directory (default: <base_path>/id1)" );
+        std::println( "  --alone           client starts the server process" );
+        std::println( "  --didicated       server runs alone beside the client" );
+        std::println( "  --exec <string>   string to execute" );
+        std::println( "  --help            print this help and exit" );
+    }
+
+    auto helpNeeded() const -> bool {
         //
+        return _helpNeeded;
+    }
+
+    auto pakPath() const -> std::optional<std::string> {
+        //
+        return _pakPath;
+    }
+
+    auto clAlone() const -> bool {
+        //
+        return _clAlone;
+    }
+
+    auto svDidicated() const -> bool {
+        //
+        return _svDidicated;
+    }
+
+    auto execString() const -> std::optional<std::string> {
+        //
+        return _execString;
+    }
+
+private:
+    auto parseArgs( int argc, char** argv ) -> void {
+        for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
+            const auto arg = std::string{ argv[i] };
+
+            if ( arg == "--help" ) {
+                _helpNeeded = true;
+
+                continue;
+            }
+
+            if ( arg == "--pakpath" ) {
+                if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
+                    throw std::runtime_error( "--pakpath requires a path argument" );
+                }
+
+                ++i;
+
+                _pakPath = std::string{ argv[i] };
+
+                continue;
+            }
+
+            if ( arg == "--alone" ) {
+                _clAlone = true;
+
+                continue;
+            }
+
+            if ( arg == "--didicated" ) {
+                _svDidicated = true;
+
+                continue;
+            }
+
+            if ( arg == "--exec" ) {
+                if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
+                    throw std::runtime_error( "--exec requires a string argument" );
+                }
+
+                ++i;
+
+                _execString = std::string{ argv[i] };
+
+                continue;
+            }
+
+            std::println( "unknown command line argument \"{}\"", arg );
+        }
     }
 
 private:
@@ -40,6 +129,9 @@ private:
 
     // String to execute (--exec "{some tokens; to execute;}").
     std::optional<std::string> _execString{};
+
+    // Program name for the help usage line, from argv[0].
+    std::string _programName{ "kuake" };
 };
 
 }  // namespace tire

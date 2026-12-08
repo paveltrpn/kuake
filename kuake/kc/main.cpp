@@ -6,49 +6,12 @@
 #include <optional>
 
 import client;
+import common;
 import log;
 import engcontrol;
 import io;
 import time;
 import pak;
-
-auto printHelp() -> void {
-    std::println( "usage: kc [options]" );
-    std::println( "" );
-    std::println( "options:" );
-    std::println( "  --id_dir <path>  path to the id1 directory (default: <base_path>/id1)" );
-    std::println( "  --help           print this help and exit" );
-}
-
-auto parseCmdLineArgs( int argc, char** argv ) -> std::optional<std::filesystem::path> {
-    auto idPath = std::optional<std::filesystem::path>{};
-
-    for ( size_t i{ 1 }; i < static_cast<size_t>( argc ); ++i ) {
-        const auto arg = std::string{ argv[i] };
-
-        if ( arg == "--help" ) {
-            printHelp();
-
-            std::exit( 0 );
-        }
-
-        if ( arg == "--id_dir" ) {
-            if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
-                throw std::runtime_error( "client: --id_dir requires a path argument" );
-            }
-
-            ++i;
-
-            idPath = std::filesystem::path{ argv[i] };
-
-            continue;
-        }
-
-        tire::log::warning( "client: unknown command line argument \"{}\"", arg );
-    }
-
-    return idPath;
-}
 
 // ============================================================================
 // ============== Client ======================================================
@@ -71,18 +34,6 @@ auto main( int argc, char** argv ) -> int {
         }
     }
 
-    // Default id directory can only be resolved after EngControl init.
-    const auto defaultIdPath = tire::EngControl::basePath() / "id1";
-
-    // Pick the id directory from command line arguments if given.
-    auto idPath = defaultIdPath;
-
-    const auto cmdIdPath = parseCmdLineArgs( argc, argv );
-
-    if ( cmdIdPath.has_value() ) {
-        idPath = cmdIdPath.value();
-    }
-
     auto paks = std::shared_ptr<tire::PakCollection>{};
     auto serverProcess = std::shared_ptr<tire::Process>{};
     auto client = std::shared_ptr<tire::KuakeClient>{};
@@ -96,6 +47,35 @@ auto main( int argc, char** argv ) -> int {
         tire::Logger::ptr()->flushAndStop();
         tire::Time::ptr()->shutdown();
     };
+
+    // Parse command line arguments, the pak path must survive the parse scope.
+    auto pakPath = std::optional<std::string>{};
+
+    try {
+        const auto cmdOpt = tire::CmdOpt{ argc, argv };
+
+        if ( cmdOpt.helpNeeded() ) {
+            cmdOpt.help();
+
+            finalize();
+
+            return 0;
+        }
+
+        pakPath = cmdOpt.pakPath();
+    } catch ( const std::exception& e ) {
+        std::println( "Command line parse exception:\n{}!", e.what() );
+
+        finalize();
+
+        return 1;
+    }
+
+    const auto defaultIdPath = tire::EngControl::basePath() / "id1";
+    auto idPath = defaultIdPath;
+    if ( pakPath.has_value() ) {
+        idPath = std::filesystem::path{ pakPath.value() };
+    }
 
     // Read available pak files. If not exist then nothing to start.
     {
@@ -123,7 +103,7 @@ auto main( int argc, char** argv ) -> int {
 
             // The paks directory is passed quoted, a path with spaces must
             // survive the whitespace tokenizer on the server side.
-            serverProcess->start( path.string(), "--id_dir \"" + idPath.string() + "\"" );
+            serverProcess->start( path.string(), "--pakpath \"" + idPath.string() + "\"" );
         } catch ( const std::exception& e ) {
             std::println( "Server process start exception:\n{}!", e.what() );
             finalize();
