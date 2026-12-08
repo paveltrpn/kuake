@@ -38,26 +38,31 @@ export struct CmdOpt final {
         std::println( "  --help            print this help and exit" );
     }
 
+    [[nodiscard]]
     auto helpNeeded() const -> bool {
         //
         return _helpNeeded;
     }
 
+    [[nodiscard]]
     auto pakPath() const -> std::optional<std::string> {
         //
         return _pakPath;
     }
 
+    [[nodiscard]]
     auto clAlone() const -> bool {
         //
         return _clAlone;
     }
 
+    [[nodiscard]]
     auto svDidicated() const -> bool {
         //
         return _svDidicated;
     }
 
+    [[nodiscard]]
     auto execString() const -> std::optional<std::string> {
         //
         return _execString;

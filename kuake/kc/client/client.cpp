@@ -42,8 +42,9 @@ export struct KuakeClient final
     auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
     auto operator=( KuakeClient&& other ) -> KuakeClient& = delete;
 
-    KuakeClient( std::shared_ptr<tire::PakCollection> paks )
-        : _paks{ std::move( paks ) } {
+    KuakeClient( std::shared_ptr<tire::PakCollection> paks, bool alone, std::optional<std::string> execString )
+        : _paks{ std::move( paks ) }
+        , _isImAlone{ alone } {
         //
         initWindowAndContext();
         initWindowCallbacks();
@@ -151,6 +152,8 @@ private:
 
 private:
     bool _isRun{ true };
+
+    bool _isImAlone{};
 
     GLFWwindow* _window{};
     GLFWmonitor* _monitor{};

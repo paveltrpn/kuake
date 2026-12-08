@@ -112,7 +112,7 @@ auto main( int argc, char** argv ) -> int {
     // Initialize client itself.
     {
         try {
-            client = std::make_shared<tire::KuakeClient>( std::move( paks ) );
+            client = std::make_shared<tire::KuakeClient>( std::move( paks ), cmdOpt->clAlone(), cmdOpt->execString() );
 
             // Start main loop.
             client->loop();

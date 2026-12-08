@@ -85,7 +85,7 @@ auto main( int argc, char** argv ) -> int {
     }
 
     try {
-        auto server = tire::KuakeServer{ idPath };
+        auto server = tire::KuakeServer{ idPath, cmdOpt->svDidicated(), cmdOpt->execString() };
 
         server.run();
     } catch ( const std::exception& e ) {
