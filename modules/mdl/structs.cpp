@@ -48,92 +48,104 @@ export enum class MdlFlag : int32_t {
     HOLEY = 0x4000,
 };
 
-// MDL header
-//
-// ident is the magic number of the file. It is used to identify the file type. ident must be equal to 1330660425 or to
-// the string “IDPO”. We can obtain this number with the expression (('2'<<24) + ('P'<<16) + ('D'<<8) + 'I').
-//
-// version is the version number of the file format and must be equal to 6.
-//
-// scale and translate are needed to obtain the real vertex coordinates of the model. scale is
-// a scale factor and translate a translation vector (or the origin of the model). You have to first multiply the
-// respective value of scale with the vertex coordinate and then, add the respective value of translate to the result:
-//
-// vreal[i] = (scale[i] * vertex[i]) + translate[i];
-// where i ranges from 0 ou 2 (x, y and z coordinates).
-//
-// boundingradius is the radius of a sphere in which the whole model can fit (used for collision detection for exemple).
-//
-// eyeposition is... eyes' position (if the model is for a monster or other NPC). Make what you want of it.
-//
-// num_skins is the number of textures present in the file. skinwidth and skinheight are respectively
-// the with and height of the textures. All textures must have the same size.
-//
-// num_verts is the number of vertices of one frame.
-// num_tris is the number of triangles of the model.
-// num_frames is the number of frames of the model.
 export struct MdlHeader {
-    int32_t _ident{};    // magic number: "IDPO"
-    int32_t _version{};  // version: 6
+    // magic number: "IDPO"
+    int32_t _ident{};
 
-    vector3f _scale{};      // scale factor
-    vector3f _translate{};  // translation vector
+    // version: 6
+    int32_t _version{};
+
+    // Scale and translate are needed to obtain the real vertex coordinates of the model. scale is
+    // a scale factor and translate a translation vector (or the origin of the model). You have to first multiply the
+    // respective value of scale with the vertex coordinate and then, add the respective value of translate to the result:
+    //
+    // vreal[i] = (scale[i] * vertex[i]) + translate[i];
+    // where i ranges from 0 ou 2 (x, y and z coordinates).
+    vector3f _scale{};
+    vector3f _translate{};
+
     float _boundingRadius{};
-    vector3f _eyePosition{};  // eyes' position
+    vector3f _eyePosition{};
 
-    int32_t _numSkins{};    // number of textures
-    int32_t _skinWidth{};   // texture width
-    int32_t _skinHeight{};  // texture height
+    int32_t _numSkins{};
+    int32_t _skinWidth{};
+    int32_t _skinHeight{};
 
-    int32_t _numVerts{};   // number of vertices
-    int32_t _numTris{};    // number of triangles
-    int32_t _numFrames{};  // number of frames
+    int32_t _numVerts{};
+    int32_t _numTris{};
+    int32_t _numFrames{};
 
-    MdlSyncType _syncType{};  // 0 = synchron, 1 = random
-    int32_t _flags{};         // state flag
+    // 0 = synchron, 1 = random
+    MdlSyncType _syncType{};
+
+    // state flag
+    int32_t _flags{};
     float _size{};
 };
 
 // Skin entry: single image or animated group of images, each image is
 // skinWidth * skinHeight palette indices.
 export struct MdlSkin {
-    MdlSkinType _type{};                            // SINGLE, or GROUP (any non-zero raw type)
-    std::vector<float> _intervals{};                // cumulative end times, GROUP only
-    std::vector<std::vector<std::byte>> _images{};  // 1 image SINGLE, n images GROUP
+    // SINGLE, or GROUP (any non-zero raw type)
+    MdlSkinType _type{};
+
+    // cumulative end times, GROUP only
+    std::vector<float> _intervals{};
+
+    // 1 image SINGLE, n images GROUP
+    std::vector<std::vector<std::byte>> _images{};
 };
 
 export struct MdlTexCoord {
-    int32_t _onseam{};  // vertex lies on the texture seam
-    int32_t _s{};       // s coordinate, 0 to skinwidth
-    int32_t _t{};       // t coordinate, 0 to skinheight
+    // vertex lies on the texture seam
+    int32_t _onseam{};
+
+    // 0 to skinwidth
+    int32_t _s{};
+
+    // 0 to skinheight
+    int32_t _t{};
 };
 
 export struct MdlTriangle {
-    int32_t _facesFront{};  // 0 = backface, 1 = frontface
-    vector3i _vertex{};     // vertex indices
+    // 0 = backface, 1 = frontface
+    int32_t _facesFront{};
+    vector3i _vertex{};
 };
 
 // Compressed vertex.
 export struct MdlVertex {
-    vector3u8 _v{};          // vertex position, packed
-    uint8_t _normalIndex{};  // index into the normal table
+    // vertex position, packed
+    vector3u8 _v{};
+
+    // index into the normal table
+    uint8_t _normalIndex{};
 };
 
 // Simple frame.
 export struct MdlSimpleFrame {
-    MdlVertex _bboxMin{};                     // bounding box min
-    MdlVertex _bboxMax{};                     // bounding box max
-    std::array<char, d_mdlNameSize> _name{};  // frame name
-    std::vector<MdlVertex> _verts{};          // vertex list of the frame
+    MdlVertex _bboxMin{};
+    MdlVertex _bboxMax{};
+
+    // frame name
+    std::array<char, d_mdlNameSize> _name{};
+
+    // vertex list of the frame
+    std::vector<MdlVertex> _verts{};
 };
 
 // Frame entry: single pose or animated group of poses.
 export struct MdlFrame {
-    MdlFrameType _type{};                   // SIMPLE, or GROUP (any non-zero raw type)
-    MdlVertex _min{};                       // group-level bbox min, GROUP only
-    MdlVertex _max{};                       // group-level bbox max, GROUP only
-    std::vector<float> _intervals{};        // cumulative end times, GROUP only
-    std::vector<MdlSimpleFrame> _frames{};  // 1 pose SIMPLE, n poses GROUP
+    // SIMPLE, or GROUP (any non-zero raw type)
+    MdlFrameType _type{};
+
+    // GROUP only
+    MdlVertex _min{};
+    MdlVertex _max{};
+    std::vector<float> _intervals{};
+
+    // 1 pose SIMPLE, n poses GROUP
+    std::vector<MdlSimpleFrame> _frames{};
 };
 
 }  // namespace tire
