@@ -30,7 +30,7 @@ export struct DVertex {
 export struct DPlane {
     vector3f _normal{};
     float _dist{};
-    int32_t _type{};  // d_planeX - d_planeAnyZ ?remove? trivial to regenerate
+    int32_t _type{};
 };
 
 // Face, 16-bit fields.
@@ -39,13 +39,17 @@ export struct DsFace {
     int16_t _planeNum{};
     int16_t _side{};
 
-    int32_t _firstEdge{};  // we must support > 64k edges
+    // we must support > 64k edges
+    int32_t _firstEdge{};
+
     int16_t _numEdges{};
     int16_t _texInfo{};
 
     // lighting info
     std::array<uint8_t, d_maxLightmaps> _styles{};
-    int32_t _lightOffset{};  // start of [numstyles*surfsize] samples
+
+    // start of [numstyles*surfsize] samples
+    int32_t _lightOffset{};
 };
 
 // Face, 32-bit fields.
@@ -53,13 +57,17 @@ export struct DlFace {
     int32_t _planeNum{};
     int32_t _side{};
 
-    int32_t _firstEdge{};  // we must support > 64k edges
+    // we must support > 64k edges
+    int32_t _firstEdge{};
+
     int32_t _numEdges{};
     int32_t _texInfo{};
 
     // lighting info
     std::array<uint8_t, d_maxLightmaps> _styles{};
-    int32_t _lightOffset{};  // start of [numstyles*surfsize] samples
+
+    // start of [numstyles*surfsize] samples
+    int32_t _lightOffset{};
 };
 
 // Sub-model with its own BSP tree, bounds and hull roots.
@@ -69,7 +77,10 @@ export struct DModel {
     vector3f _maxs{};
     vector3f _origin{};
     std::array<int32_t, d_maxMapHulls> _headnode{};
-    int32_t _visLeafs{};  // not including the solid leaf 0
+
+    // not including the solid leaf 0
+    int32_t _visLeafs{};
+
     int32_t _firstFace{};
     int32_t _numFaces{};
 };
@@ -77,13 +88,17 @@ export struct DModel {
 // Texture lump directory, offsets to miptex structs.
 export struct DMiptexLump {
     int32_t _numMiptex{};
-    std::array<int32_t, 4> _dataOfs{};  // [nummiptex]
+
+    // [nummiptex]
+    std::array<int32_t, 4> _dataOfs{};
 };
 
 // Texture mapping info for a face.
 // Size 40 bytes, alignment 4, trivially copyable.
 export struct TexInfo {
-    std::array<vector4f, 2> _vecs{};  // [s/t][xyz offset]
+    // [s/t][xyz offset]
+    std::array<vector4f, 2> _vecs{};
+
     int32_t _miptex{};
     int32_t _flags{};
 };
@@ -94,63 +109,91 @@ export struct Miptex {
     std::array<char, 16> _name{};
     uint32_t _width{};
     uint32_t _height{};
-    std::array<uint32_t, d_mipLevels> _offsets{};  // four mip maps stored
+
+    // four mip maps stored
+    std::array<uint32_t, d_mipLevels> _offsets{};
 };
 
 // BSP tree node, 16-bit fields.
 // Size 24 bytes, alignment 4, trivially copyable.
 export struct DsNode {
     int32_t _planeNum{};
-    std::array<int16_t, 2> _children{};  // negative numbers are -(leafs+1), not nodes
-    std::array<int16_t, 3> _mins{};      // for sphere culling
+
+    // negative numbers are -(leafs+1), not nodes
+    std::array<int16_t, 2> _children{};
+
+    // for sphere culling
+    std::array<int16_t, 3> _mins{};
     std::array<int16_t, 3> _maxs{};
+
     uint16_t _firstFace{};
-    uint16_t _numFaces{};  // counting both sides
+
+    // counting both sides
+    uint16_t _numFaces{};
 };
 
 // BSP tree node, 32-bit indices and counts.
 export struct Dl1Node {
     int32_t _planeNum{};
-    std::array<int32_t, 2> _children{};  // negative numbers are -(leafs+1), not nodes
-    std::array<int16_t, 3> _mins{};      // for sphere culling
+
+    // negative numbers are -(leafs+1), not nodes
+    std::array<int32_t, 2> _children{};
+
+    // for sphere culling
+    std::array<int16_t, 3> _mins{};
     std::array<int16_t, 3> _maxs{};
+
     uint32_t _firstFace{};
-    uint32_t _numFaces{};  // counting both sides
+
+    // counting both sides
+    uint32_t _numFaces{};
 };
 
 // BSP tree node, 32-bit indices and counts, float bounds.
 export struct Dl2Node {
     int32_t _planeNum{};
-    std::array<int32_t, 2> _children{};  // negative numbers are -(leafs+1), not nodes
-    vector3f _mins{};                    // for sphere culling
+
+    // negative numbers are -(leafs+1), not nodes
+    std::array<int32_t, 2> _children{};
+
+    // for sphere culling
+    vector3f _mins{};
     vector3f _maxs{};
     uint32_t _firstFace{};
-    uint32_t _numFaces{};  // counting both sides
+
+    // counting both sides
+    uint32_t _numFaces{};
 };
 
 // Clip tree node, 16-bit children.
 // Size 8 bytes, alignment 4, trivially copyable.
 export struct DsClipNode {
     int32_t _planeNum{};
-    std::array<int16_t, 2> _children{};  // negative numbers are contents
+
+    // negative numbers are contents
+    std::array<int16_t, 2> _children{};
 };
 
 // Clip tree node, 32-bit children.
 export struct DlClipNode {
     int32_t _planeNum{};
-    std::array<int32_t, 2> _children{};  // negative numbers are contents
+
+    // negative numbers are contents
+    std::array<int32_t, 2> _children{};
 };
 
 // Edge, 16-bit vertex pair. Edge 0 is never used, because negative edge nums
 // are used for counterclockwise use of the edge in a face.
 // Size 4 bytes, alignment 2, trivially copyable.
 export struct DsEdge {
-    std::array<uint16_t, 2> _v{};  // vertex numbers
+    // vertex numbers
+    std::array<uint16_t, 2> _v{};
 };
 
 // Edge, 32-bit vertex pair.
 export struct DlEdge {
-    std::array<uint32_t, 2> _v{};  // vertex numbers
+    // vertex numbers
+    std::array<uint32_t, 2> _v{};
 };
 
 // Leaf 0 is the generic CONTENTS_SOLID leaf, used for all solid areas, all
@@ -158,9 +201,12 @@ export struct DlEdge {
 // Size 28 bytes, alignment 4, trivially copyable.
 export struct DsLeaf {
     int32_t _contents{};
-    int32_t _visOffset{};  // -1 = no visibility info
 
-    std::array<int16_t, 3> _mins{};  // for frustum culling
+    // -1 = no visibility info
+    int32_t _visOffset{};
+
+    // for frustum culling
+    std::array<int16_t, 3> _mins{};
     std::array<int16_t, 3> _maxs{};
 
     uint16_t _firstMarkSurface{};
@@ -172,9 +218,12 @@ export struct DsLeaf {
 // BSP tree leaf, 32-bit indices.
 export struct Dl1Leaf {
     int32_t _contents{};
-    int32_t _visOffset{};  // -1 = no visibility info
 
-    std::array<int16_t, 3> _mins{};  // for frustum culling
+    // -1 = no visibility info
+    int32_t _visOffset{};
+
+    // for frustum culling
+    std::array<int16_t, 3> _mins{};
     std::array<int16_t, 3> _maxs{};
 
     uint32_t _firstMarkSurface{};
@@ -186,9 +235,12 @@ export struct Dl1Leaf {
 // BSP tree leaf, 32-bit indices, float bounds.
 export struct Dl2Leaf {
     int32_t _contents{};
-    int32_t _visOffset{};  // -1 = no visibility info
 
-    vector3f _mins{};  // for frustum culling
+    // -1 = no visibility info
+    int32_t _visOffset{};
+
+    // for frustum culling
+    vector3f _mins{};
     vector3f _maxs{};
 
     uint32_t _firstMarkSurface{};
