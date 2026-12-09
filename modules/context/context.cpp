@@ -95,57 +95,68 @@ export struct Context final {
         return _vkSurface->get();
     }
 
-    [[nodiscard]] auto device() const -> VkDevice {
+    [[nodiscard]]
+    auto device() const -> VkDevice {
         //
         return _vkDevice->get();
     }
 
-    [[nodiscard]] auto swapchain() const -> VkSwapchainKHR {
+    [[nodiscard]]
+    auto swapchain() const -> VkSwapchainKHR {
         //
         return _swapchain;
     }
 
-    [[nodiscard]] auto surfaceFormat() const -> const VkSurfaceFormatKHR& {
+    [[nodiscard]]
+    auto surfaceFormat() const -> const VkSurfaceFormatKHR& {
         //
         return _vkSurface->surfaceFormat();
     };
 
-    [[nodiscard]] auto graphicsQueue() const -> VkQueue {
+    [[nodiscard]]
+    auto graphicsQueue() const -> VkQueue {
         //
         return _vkDevice->graphicsQueue();
     }
 
-    [[nodiscard]] auto presentQueue() const -> VkQueue {
+    [[nodiscard]]
+    auto presentQueue() const -> VkQueue {
         //
         return _vkDevice->presentQueue();
     }
 
-    [[nodiscard]] auto graphicsFamilyQueueId() const -> uint32_t {
+    [[nodiscard]]
+    auto graphicsFamilyQueueId() const -> uint32_t {
         //
         return _vkDevice->graphicsFamilyQueueId();
     }
 
-    [[nodiscard]] auto presentSupportQueueId() const -> uint32_t {
+    [[nodiscard]]
+    auto presentSupportQueueId() const -> uint32_t {
         //
         return _vkDevice->presentSupportQueueId();
     }
 
-    [[nodiscard]] auto physicalDevice() const -> VkPhysicalDevice {
+    [[nodiscard]]
+    auto physicalDevice() const -> VkPhysicalDevice {
         //
         return _vkDevice->physicalDevice();
     }
 
-    [[nodiscard]] auto currentExtent() const -> const VkExtent2D& {
+    [[nodiscard]]
+    auto currentExtent() const -> const VkExtent2D& {
         //
         return _vkSurface->currentExtent();
     };
 
-    [[nodiscard]] auto viewportSize() -> std::tuple<uint32_t, uint32_t> const {
+    [[nodiscard]]
+    auto viewportSize() -> std::tuple<uint32_t, uint32_t> const {
         //
         return { _width, _height };
     }
 
-    [[nodiscard]] auto presentMode() const -> VkPresentModeKHR {
+    [[nodiscard]]
+    auto presentMode() const -> VkPresentModeKHR {
         //
         return _vkSurface->presentMode();
     }
@@ -156,18 +167,22 @@ export struct Context final {
         return _vkSurface->surfaceCapabilities();
     }
 
-    [[nodiscard]] auto memoryRequirements( uint32_t typeFilter, VkMemoryPropertyFlags properties ) const
-        -> std::optional<uint32_t>;
+    [[nodiscard]]
+    auto memoryRequirements( uint32_t typeFilter, VkMemoryPropertyFlags properties ) const -> std::optional<uint32_t>;
 
-    [[nodiscard]] auto findSupportedFormat( const std::vector<VkFormat>& candidates, VkImageTiling tiling,
-                                            VkFormatFeatureFlags features ) const -> std::optional<VkFormat>;
+    [[nodiscard]]
+    auto findSupportedFormat( const std::vector<VkFormat>& candidates, VkImageTiling tiling,
+                              VkFormatFeatureFlags features ) const -> std::optional<VkFormat>;
 
-    [[nodiscard]] auto allocator() const -> VmaAllocator {
+    [[nodiscard]]
+    auto allocator() const -> VmaAllocator {
         //
         return _allocator->get();
     }
 
-    [[nodiscard]] auto getFrameSyncSet( size_t id ) -> std::tuple<VkSemaphore, VkSemaphore, VkFence, VkCommandBuffer> {
+    [[nodiscard]]
+    auto getFrameSyncSet( size_t id ) -> std::tuple<VkSemaphore, VkSemaphore, VkFence, VkCommandBuffer> {
+        //
         return { _frames[id]._imageAvailableSemaphore, _frames[id]._renderFinishedSemaphore, _frames[id]._inFlightFence,
                  _frames[id]._cbPrimary };
     }
@@ -181,36 +196,47 @@ export struct Context final {
     // (image is acquired and must be presented) but marks swapchain outdated.
     auto acquireImage( uint32_t frameId ) -> bool;
 
-    [[nodiscard]] auto getDrawCommandBuffer( size_t id ) const -> VkCommandBuffer {
+    [[nodiscard]]
+    auto getDrawCommandBuffer( size_t id ) const -> VkCommandBuffer {
         //
         return _frames[id]._cbPrimary;
     }
 
-    [[nodiscard]] auto framesCount() const -> uint32_t {
+    [[nodiscard]]
+    auto framesCount() const -> uint32_t {
         //
         return _framesCount;
     };
 
-    [[nodiscard]] auto commandPool() const -> VkCommandPool {
+    [[nodiscard]]
+    auto commandPool() const -> VkCommandPool {
         //
         return _contextPools->commandPool();
     };
 
-    [[nodiscard]] auto descriptorPool() const -> VkDescriptorPool {
+    [[nodiscard]]
+    auto descriptorPool() const -> VkDescriptorPool {
         //
         return _contextPools->descriptorPool();
     };
 
-    [[nodiscard]] auto uploadCommandScope( uint32_t frameId ) -> CommandScope<AsyncScopeData>;
-    [[nodiscard]] auto renderCommandScope( uint32_t frameId, VkSemaphore uploadFinishedSemaphore )
-        -> CommandScope<BlockingScopeData>;
-    [[nodiscard]] auto blockingCommandScope() const -> CommandScope<BlockingScopeData>;
+    [[nodiscard]]
+    auto uploadCommandScope( uint32_t frameId ) -> CommandScope<AsyncScopeData>;
+
+    [[nodiscard]]
+    auto renderCommandScope( uint32_t frameId, VkSemaphore uploadFinishedSemaphore ) -> CommandScope<BlockingScopeData>;
+
+    [[nodiscard]]
+    auto blockingCommandScope() const -> CommandScope<BlockingScopeData>;
 
     // Recreate swapchain and swapchain-dependent resources.
     // width/height == 0 means: re-query surface capabilities and use currentExtent.
     // Returns false if the target extent is zero (minimized) — nothing recreated.
     auto recreateSwapchain( uint32_t width = 0, uint32_t height = 0 ) -> bool;
-    [[nodiscard]] auto swapchainOutdated() const -> bool;
+
+    [[nodiscard]]
+    auto swapchainOutdated() const -> bool;
+
     auto markSwapchainOutdated() -> void;
 
     // Destroy all Vulkan context here.
