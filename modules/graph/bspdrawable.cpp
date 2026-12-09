@@ -22,6 +22,8 @@ import : leaf;
 
 namespace tire {
 
+constexpr auto d_defaultBspDrawableTexIndex = size_t{};
+
 // ============================================================================
 // ============================== BspDrawable =================================
 // ============================================================================
@@ -46,20 +48,8 @@ public:
         auto atlas = bsp->lightmapAtlas();
 
         // Single base texture MVP: pick the first miptex with pixel data.
-        const auto textures = bsp->textures();
-
-        auto miptexIndex = size_t{};
-
-        while ( ( miptexIndex < textures.size() ) && textures[miptexIndex]._pixels[0].empty() ) {
-            ++miptexIndex;
-        }
-
-        if ( miptexIndex >= textures.size() ) {
-            log::fatal( "BspDrawable no miptex with pixel data found, {} textures available",
-                        textures.size() );
-        }
-
-        const auto& texture = textures[miptexIndex];
+        const auto& textures = bsp->textures();
+        const auto& texture = textures[d_defaultBspDrawableTexIndex];
 
         // Texture names on disk are not guaranteed to be NUL terminated,
         // bound the name to the first NUL or the full 16 bytes.
@@ -70,7 +60,7 @@ public:
 
         const auto textureName = std::string_view{ texture._name.data(), nameLength };
 
-        log::info( "BspDrawable base texture index {} \"{}\"", miptexIndex, textureName );
+        log::info( "BspDrawable base texture index {} \"{}\"", d_defaultBspDrawableTexIndex, textureName );
 
         const auto masked = textureName.starts_with( "{" );
 
