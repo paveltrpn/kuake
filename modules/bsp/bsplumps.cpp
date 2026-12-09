@@ -31,42 +31,6 @@ export struct DPlane {
     int32_t _type{};
 };
 
-// Face, 16-bit fields.
-export struct DsFace {
-    int16_t _planeNum{};
-    int16_t _side{};
-
-    // we must support > 64k edges
-    int32_t _firstEdge{};
-
-    int16_t _numEdges{};
-    int16_t _texInfo{};
-
-    // lighting info
-    std::array<uint8_t, d_maxLightmaps> _styles{};
-
-    // start of [numstyles*surfsize] samples
-    int32_t _lightOffset{};
-};
-
-// Face, 32-bit fields.
-export struct DlFace {
-    int32_t _planeNum{};
-    int32_t _side{};
-
-    // we must support > 64k edges
-    int32_t _firstEdge{};
-
-    int32_t _numEdges{};
-    int32_t _texInfo{};
-
-    // lighting info
-    std::array<uint8_t, d_maxLightmaps> _styles{};
-
-    // start of [numstyles*surfsize] samples
-    int32_t _lightOffset{};
-};
-
 // Sub-model with its own BSP tree, bounds and hull roots.
 export struct DModel {
     vector3f _mins{};
@@ -108,56 +72,29 @@ export struct Miptex {
     std::array<uint32_t, d_mipLevels> _offsets{};
 };
 
-// BSP tree node, 16-bit fields.
-// Size 24 bytes, alignment 4, trivially copyable.
-export struct DsNode {
-    int32_t _planeNum{};
+// Face.
+template <typename IT>
+struct BspFace {
+    IT _planeNum{};
+    IT _side{};
 
-    // negative numbers are -(leafs+1), not nodes
-    std::array<int16_t, 2> _children{};
+    // we must support > 64k edges
+    int32_t _firstEdge{};
 
-    // for sphere culling
-    std::array<int16_t, 3> _mins{};
-    std::array<int16_t, 3> _maxs{};
+    IT _numEdges{};
+    IT _texInfo{};
 
-    uint16_t _firstFace{};
+    // lighting info
+    std::array<uint8_t, d_maxLightmaps> _styles{};
 
-    // counting both sides
-    uint16_t _numFaces{};
+    // start of [numstyles*surfsize] samples
+    int32_t _lightOffset{};
 };
 
-// BSP tree node, 32-bit indices and counts.
-export struct Dl1Node {
-    int32_t _planeNum{};
-
-    // negative numbers are -(leafs+1), not nodes
-    std::array<int32_t, 2> _children{};
-
-    // for sphere culling
-    std::array<int16_t, 3> _mins{};
-    std::array<int16_t, 3> _maxs{};
-
-    uint32_t _firstFace{};
-
-    // counting both sides
-    uint32_t _numFaces{};
-};
-
-// BSP tree node, 32-bit indices and counts, float bounds.
-export struct Dl2Node {
-    int32_t _planeNum{};
-
-    // negative numbers are -(leafs+1), not nodes
-    std::array<int32_t, 2> _children{};
-
-    // for sphere culling
-    vector3f _mins{};
-    vector3f _maxs{};
-    uint32_t _firstFace{};
-
-    // counting both sides
-    uint32_t _numFaces{};
-};
+// Vanilla 16-bit fields.
+export using BspFaceShort = BspFace<int16_t>;
+// 32-bit fields.
+export using BspFaceInt = BspFace<int32_t>;
 
 // Clip tree node.
 template <typename IT>
@@ -211,6 +148,31 @@ export using BspLeafShort = BspLeaf<int16_t, vector3i16>;
 export using BspLeafInt = BspLeaf<int32_t, vector3i16>;
 // BSP tree leaf, 32-bit indices, float bounds.
 export using BspLeafIntFloat = BspLeaf<int32_t, vector3f>;
+
+// BSP tree node.
+template <typename IT, typename BT>
+struct BspNode {
+    int32_t _planeNum{};
+
+    // negative numbers are -(leafs+1), not nodes
+    std::array<IT, 2> _children{};
+
+    // for sphere culling
+    BT _mins{};
+    BT _maxs{};
+
+    IT _firstFace{};
+
+    // counting both sides
+    IT _numFaces{};
+};
+
+// Vanilla.
+export using BspNodeShort = BspNode<int16_t, vector3i16>;
+// BSP tree node, 32-bit indices and counts.
+export using BspNodeInt = BspNode<int32_t, vector3i16>;
+// BSP tree node, 32-bit indices and counts, float bounds.
+export using BspNodeIntFloat = BspNode<int32_t, vector3f>;
 
 // Parse failure reasons of the Bsp blob loader, reported through
 // bspParseErrorMessage.

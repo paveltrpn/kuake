@@ -146,9 +146,9 @@ export struct BspVertex {
     vector3f _normal{};
 };
 
-// Expanded face geometry, index aligned with the parsed DsFace array, faces
-// that are skipped keep an empty vertex list.
-export struct BspFace {
+// Expanded face geometry, index aligned with the parsed BspFaceShort array,
+// faces that are skipped keep an empty vertex list.
+export struct BspFaceGeometry {
     std::vector<BspVertex> _vertices{};
     int32_t _texInfo{};
 };

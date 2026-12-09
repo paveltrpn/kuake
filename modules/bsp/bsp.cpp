@@ -93,7 +93,7 @@ public:
     }
 
     [[nodiscard]]
-    auto faces() const -> std::vector<DsFace> {
+    auto faces() const -> std::vector<BspFaceShort> {
         //
         return _faces;
     }
@@ -117,7 +117,7 @@ public:
     }
 
     [[nodiscard]]
-    auto faceGeometry() const -> std::vector<BspFace> {
+    auto faceGeometry() const -> std::vector<BspFaceGeometry> {
         //
         return _faceGeometry;
     }
@@ -437,7 +437,7 @@ private:
         return {};
     }
 
-    // Expands every DsFace into render ready vertices. Positions are kept in
+    // Expands every BspFaceShort into render ready vertices. Positions are kept in
     // raw quake orientation: the engine world convention is Z-up (fly camera
     // zenith, server snapshot origins and mdl geometry all use it), so a GL
     // orientation flip here would lay the map on its side. Normals come from
@@ -445,7 +445,7 @@ private:
     // ignored. Reference validation is all or nothing, one out of range
     // index fails the whole parse.
     auto buildFaceGeometry() -> std::expected<void, BspParseError> {
-        auto geometry = std::vector<BspFace>{};
+        auto geometry = std::vector<BspFaceGeometry>{};
         geometry.reserve( _faces.size() );
 
         for ( size_t i{ 0 }; i < _faces.size(); ++i ) {
@@ -470,7 +470,7 @@ private:
                 return std::unexpected( BspParseError::BadReference );
             }
 
-            auto face = BspFace{ ._texInfo = bspFace._texInfo };
+            auto face = BspFaceGeometry{ ._texInfo = bspFace._texInfo };
 
             const auto& texInfo = _texInfo[static_cast<size_t>( bspFace._texInfo )];
             const auto& plane = _planes[static_cast<size_t>( bspFace._planeNum )];
@@ -604,7 +604,7 @@ private:
 
         _texInfo = std::move( texInfo.value() );
 
-        auto faces = readLump<DsFace>( _bspData, _bspHeader._faces );
+        auto faces = readLump<BspFaceShort>( _bspData, _bspHeader._faces );
 
         if ( !faces.has_value() ) {
             return std::unexpected( faces.error() );
@@ -677,7 +677,7 @@ private:
 
         _visibility = std::move( visibility.value() );
 
-        auto nodes = readLump<DsNode>( _bspData, _bspHeader._nodes );
+        auto nodes = readLump<BspNodeShort>( _bspData, _bspHeader._nodes );
 
         if ( !nodes.has_value() ) {
             return std::unexpected( nodes.error() );
@@ -759,16 +759,16 @@ private:
     std::vector<DPlane> _planes{};
     std::vector<DVertex> _vertices{};
     std::vector<TexInfo> _texInfo{};
-    std::vector<DsFace> _faces{};
+    std::vector<BspFaceShort> _faces{};
     std::vector<BspEdgeShort> _edges{};
     std::vector<int32_t> _surfEdges{};
     std::vector<BspTexture> _textures{};
-    std::vector<BspFace> _faceGeometry{};
+    std::vector<BspFaceGeometry> _faceGeometry{};
     std::vector<std::byte> _lightData{};
 
     std::vector<EntityRawData> _entities{};
     std::vector<std::byte> _visibility{};
-    std::vector<DsNode> _nodes{};
+    std::vector<BspNodeShort> _nodes{};
     std::vector<BspClipNodeShort> _clipNodes{};
     std::vector<BspLeafShort> _leaves{};
     std::vector<uint16_t> _markFaces{};
