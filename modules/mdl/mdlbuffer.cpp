@@ -36,11 +36,11 @@ namespace tire {
 //
 // Frame index == pose index (GROUP frame entries contribute every pose of their _frames list).
 //
-// Buffer layout mirrors UiGeometryBuffer sectioning:
-//   section A (per-pose): pos3 + normal3 interleaved, frameVertexCount
-//                         vertices per pose, normals taken from the anorms
-//                         table via the pose vertex normal index;
-//   section B (constant): uv per triangle corner, frame-invariant.
+// VkBuffer
+// ┌─────────────┬─────────────┬ ... ┬─────────────┬──────────┐
+// │ pos+nrm v0  │ pos+nrm v1  │     │ pos+nrm vN  │  uv      │
+// └─────────────┴─────────────┴ ... ┴─────────────┴──────────┘
+//   binding 0, offset = i * variantStride           binding 1
 //
 export struct MdlBuffer final {
     explicit MdlBuffer( std::shared_ptr<Mdl> mdl ) {
@@ -134,9 +134,6 @@ export struct MdlBuffer final {
         for ( size_t poseIndex{ 0 }; poseIndex < poseCount; ++poseIndex ) {
             const auto& pose = poses[poseIndex];
 
-            // DEAR AGENT: Why so complicated buffer memory layout? Maybe simplify somehow?
-            // Also - very strange code - it wierd pointer arothmetic with cast... arghhhh, very wierd,
-            // make it more human readble sometime later.
             auto* poseData = static_cast<char*>( stagingMapped ) + poseIndex * _frameBytes;
 
             for ( size_t triIndex{ 0 }; triIndex < numTris; ++triIndex ) {
@@ -203,15 +200,13 @@ export struct MdlBuffer final {
                                 triIndex, corner, vertexIndex, numVerts );
                 }
 
-                const auto& texCoord = texCoords[vertexIndex];
-
-                auto s = texCoord._s;
+                auto texCoord = texCoords[vertexIndex];
 
                 if ( ( triangle._facesFront == 0 ) && ( texCoord._onseam != 0 ) ) {
-                    s += header._skinWidth / 2;
+                    texCoord._s += header._skinWidth / 2;
                 }
 
-                uvData[( triIndex * 3 + corner ) * 2 + 0] = ( static_cast<float>( s ) + 0.5f ) / skinWidth;
+                uvData[( triIndex * 3 + corner ) * 2 + 0] = ( static_cast<float>( texCoord._s ) + 0.5f ) / skinWidth;
                 uvData[( triIndex * 3 + corner ) * 2 + 1] = ( static_cast<float>( texCoord._t ) + 0.5f ) / skinHeight;
             }
         }
