@@ -41,24 +41,6 @@ struct TexInfo {
     int32_t _flags{};
 };
 
-// Texture with four mip levels.
-struct Miptex {
-    std::array<char, 16> _name{};
-    uint32_t _width{};
-    uint32_t _height{};
-
-    // four mip maps stored
-    std::array<uint32_t, d_mipLevels> _offsets{};
-};
-
-// Texture lump directory, offsets to miptex structs.
-struct BspMiptexLump {
-    int32_t _numMiptex{};
-
-    // [nummiptex]
-    std::array<int32_t, 4> _dataOfs{};
-};
-
 // Raw palettized texture data, all four mip levels are kept.
 export struct BspTexture {
     // Masked '{' prefix stripped.

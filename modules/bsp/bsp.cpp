@@ -194,6 +194,29 @@ private:
         return std::nullopt;
     }
 
+    // Texture with four mip levels.
+    struct Miptex {
+        std::array<char, 16> _name{};
+        uint32_t _width{};
+        uint32_t _height{};
+        std::array<uint32_t, d_mipLevels> _offsets{};
+    };
+
+    // Texture lump directory, offsets to miptex structs.
+    //
+    // On disk the lump starts with the count of Miptex entries followed by
+    // nummiptex int32 offsets from the lump start to each Miptex struct.
+    //
+    //  A -1 offset marks a missing texture whose slot stays empty so TexInfo::_miptex
+    // indexing remains valid.
+    //
+    // _dataOfs materializes that variable length
+    // directory at parse time.
+    struct BspMiptexLump {
+        int32_t _numMiptex{};
+        std::vector<int32_t> _dataOfs{};
+    };
+
     // Parses the miptex lump, texture offsets are relative to the lump start
     // and slots with a -1 offset keep an empty entry so miptex indexing stays
     // valid.
@@ -215,27 +238,30 @@ private:
             return std::unexpected( BspParseError::TRUNCATED_DATA );
         }
 
-        auto count = int32_t{};
-        std::memcpy( &count, _bspData.data() + lumpOffset, sizeof( count ) );
+        auto directory = BspMiptexLump{};
+        std::memcpy( &directory._numMiptex, _bspData.data() + lumpOffset, sizeof( directory._numMiptex ) );
 
-        if ( ( count < 0 ) || ( count > d_maxMapTextures ) ) {
+        if ( ( directory._numMiptex < 0 ) || ( directory._numMiptex > d_maxMapTextures ) ) {
             return std::unexpected( BspParseError::BAD_REFERENCE );
         }
 
-        const auto offsetsSize = static_cast<size_t>( count ) * sizeof( int32_t );
+        const auto offsetsSize = static_cast<size_t>( directory._numMiptex ) * sizeof( int32_t );
 
         if ( ( sizeof( int32_t ) + offsetsSize ) > lumpSize ) {
             return std::unexpected( BspParseError::TRUNCATED_DATA );
         }
 
+        directory._dataOfs.resize( static_cast<size_t>( directory._numMiptex ) );
+
+        if ( offsetsSize > 0 ) {
+            std::memcpy( directory._dataOfs.data(), _bspData.data() + lumpOffset + sizeof( int32_t ), offsetsSize );
+        }
+
         auto textures = std::vector<BspTexture>{};
-        textures.resize( static_cast<size_t>( count ) );
+        textures.resize( directory._dataOfs.size() );
 
         for ( size_t i{ 0 }; i < textures.size(); ++i ) {
-            const auto directoryOffset = lumpOffset + sizeof( int32_t ) + ( i * sizeof( int32_t ) );
-
-            auto slotOffset = int32_t{};
-            std::memcpy( &slotOffset, _bspData.data() + directoryOffset, sizeof( slotOffset ) );
+            const auto slotOffset = directory._dataOfs[i];
 
             // Slot offset -1 marks a missing texture, the slot keeps an empty
             // entry so miptex indexing stays valid.
