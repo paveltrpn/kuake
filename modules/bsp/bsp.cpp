@@ -235,10 +235,12 @@ public:
 
     // Lightmap atlas built at parse time: per-face luxel extents, shelf
     // packing into the fixed width atlas and expansion of the style 0
-    // lightmap samples to RGBA. Faces skipped by the parser, degenerate
-    // faces and faces without a lightmap keep an unlit block and sample the
-    // shared white texel at atlas (0, 0), which the shelf packer reserves
-    // and the pre-fill keeps fullbright.
+    // lightmap samples to RGBA.
+    //
+    // Faces skipped by the parser, degenerate faces and faces without
+    // a lightmap keep an unlit block and sample the shared white texel
+    // at atlas (0, 0), which the shelf packer reserves and the pre-fill
+    // keeps fullbright.
     [[nodiscard]]
     auto lightmapAtlas() const -> BspLightmapAtlas {
         //
