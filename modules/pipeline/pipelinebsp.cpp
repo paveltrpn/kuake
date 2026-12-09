@@ -18,20 +18,27 @@ import : pipeline;
 
 namespace tire {
 
+// Size of the bindless base texture array, the GLSL side hardcodes the same
+// number since GLSL cannot import C++ constants.
+constexpr auto d_bspBindlessTextures = size_t{ 512 };
+
 // ============================================================================
 // ============================== PipelineBsp =================================
 // ============================================================================
 
 // Fixed-function pipeline for BSP map geometry rendered by BspDrawVisitor.
 // Vertex input matches the one-buffer draw contract of
-// BspBuffer::recordDrawCmd: a single interleaved binding of 10 floats per
-// vertex (pos3 + normal3 + uv2 + lmuv2, 40 bytes). No culling: the winding
-// of the fan-expanded faces combined with the GL orientation flip is
-// unverified, culling is a follow-up. Layout holds one descriptor set (set
-// 0) with two combined image samplers, binding 0 = base texture and
-// binding 1 = lightmap atlas, plus vertex-stage push constants holding
-// projection + view + model (three mat4 = 192 bytes). There is no lights
-// UBO and no lights descriptor set, lightmaps light the map.
+// BspBuffer::recordDrawCmd: a single interleaved binding of 11 floats per
+// vertex (pos3 + normal3 + uv2 + lmuv2 + texidx, 44 bytes), the raw tail
+// uint carries the per-face texture index into the bindless array. No
+// culling: the winding of the fan-expanded faces combined with the GL
+// orientation flip is unverified, culling is a follow-up. Layout holds one
+// descriptor set (set 0) with two combined image sampler bindings, binding 0
+// = a 512-slot bindless base texture array flagged PARTIALLY_BOUND (BspDrawable
+// writes only the used slots at construction) and binding 1 = lightmap atlas,
+// plus vertex-stage push constants holding projection + view + model (three
+// mat4 = 192 bytes). There is no lights UBO and no lights descriptor set,
+// lightmaps light the map.
 export struct PipelineBsp final : Pipeline {
     PipelineBsp() = default;
 
@@ -48,14 +55,14 @@ export struct PipelineBsp final : Pipeline {
 
         // ===========================================================================
         // Vertex input state - matches BspBuffer::recordDrawCmd: binding 0 is the
-        // interleaved triangle list of pos3 + normal3 + uv2 + lmuv2, stride 40
-        // bytes.
+        // interleaved triangle list of pos3 + normal3 + uv2 + lmuv2 + texidx,
+        // stride 44 bytes, the texidx tail is a raw R32_UINT texture index.
         // ===========================================================================
 
         const auto interleavedBinding = VkVertexInputBindingDescription{
             //
             .binding = 0,
-            .stride = sizeof( float ) * 10,
+            .stride = sizeof( float ) * 11,
             .inputRate = VK_VERTEX_INPUT_RATE_VERTEX,
         };
 
@@ -93,8 +100,16 @@ export struct PipelineBsp final : Pipeline {
             .offset = sizeof( float ) * 8,
         };
 
-        const auto attributeDescriptions = std::array<VkVertexInputAttributeDescription, 4>{
-            positionAttribute, normalAttribute, texCoordAttribute, lmTexCoordAttribute
+        const auto texIndexAttribute = VkVertexInputAttributeDescription{
+            //
+            .location = 4,
+            .binding = 0,
+            .format = VK_FORMAT_R32_UINT,
+            .offset = sizeof( float ) * 10,
+        };
+
+        const auto attributeDescriptions = std::array<VkVertexInputAttributeDescription, 5>{
+            positionAttribute, normalAttribute, texCoordAttribute, lmTexCoordAttribute, texIndexAttribute
         };
 
         const auto vertexInput = VkPipelineVertexInputStateCreateInfo{
@@ -210,7 +225,9 @@ export struct PipelineBsp final : Pipeline {
 
         // ===========================================================================
         // Pipeline layout - one texture descriptor set (set 0, owned per
-        // BspDrawable) with two combined image sampler bindings, and push
+        // BspDrawable) with two combined image sampler bindings, binding 0 is
+        // the d_bspBindlessTextures sized base texture array flagged
+        // PARTIALLY_BOUND and binding 1 is the lightmap atlas, plus push
         // constants holding projection + view + model matrices (three mat4 = 192
         // bytes, vertex stage).
         // ===========================================================================
@@ -220,7 +237,7 @@ export struct PipelineBsp final : Pipeline {
                 //
                 .binding = 0,
                 .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                .descriptorCount = 1,
+                .descriptorCount = static_cast<uint32_t>( d_bspBindlessTextures ),
                 .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
             },
             VkDescriptorSetLayoutBinding{
@@ -232,10 +249,24 @@ export struct PipelineBsp final : Pipeline {
             },
         };
 
+        // Only the bindless array is partially bound, the unwritten tail slots
+        // are never dynamically sampled.
+        const auto bindingFlags = std::array<VkDescriptorBindingFlags, 2>{
+            VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT, 0
+        };
+
+        const auto bindingFlagsInfo = VkDescriptorSetLayoutBindingFlagsCreateInfo{
+            //
+            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO,
+            .pNext = nullptr,
+            .bindingCount = static_cast<uint32_t>( bindingFlags.size() ),
+            .pBindingFlags = bindingFlags.data(),
+        };
+
         const auto textureDescSetCreateInfo = VkDescriptorSetLayoutCreateInfo{
             //
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-            .pNext = nullptr,
+            .pNext = &bindingFlagsInfo,
             .flags = 0,
             .bindingCount = static_cast<uint32_t>( bindings.size() ),
             .pBindings = bindings.data(),

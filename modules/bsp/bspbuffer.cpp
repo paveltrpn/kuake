@@ -1,6 +1,7 @@
 module;
 
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -22,8 +23,8 @@ import log;
 
 namespace tire {
 
-// Expanded vertex stride in floats: pos3 + normal3 + uv2 + lmuv2.
-constexpr auto d_bspVertexFloats = size_t{ 10 };
+// Expanded vertex stride in floats: pos3 + normal3 + uv2 + lmuv2 + texidx.
+constexpr auto d_bspVertexFloats = size_t{ 11 };
 
 // ============================================================================
 // ============================== BspBuffer ===================================
@@ -36,8 +37,9 @@ constexpr auto d_bspVertexFloats = size_t{ 10 };
 // consecutive vertices per triangle, with lightmap coordinates already baked
 // into each vertex. Faces skipped by the parser contribute nothing.
 //
-// Vertex layout is one interleaved binding of 10 floats per vertex:
-// pos3 + normal3 + uv2 + lmuv2.
+// Vertex layout is one interleaved binding of 11 floats per vertex:
+// pos3 + normal3 + uv2 + lmuv2 + texidx (44 bytes, the texidx tail is a raw
+// R32_UINT texture index bit-cast into the float stream).
 export struct BspBuffer final {
     explicit BspBuffer( const std::vector<BspFaceGeometry>& geometry ) {
         auto vertexCount = size_t{ 0 };
@@ -64,6 +66,8 @@ export struct BspBuffer final {
 
                 vertices.push_back( vertex._lmCoord[0] );
                 vertices.push_back( vertex._lmCoord[1] );
+
+                vertices.push_back( std::bit_cast<float>( vertex._textureIndex ) );
             }
         }
 

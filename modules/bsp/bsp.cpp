@@ -874,6 +874,8 @@ private:
                                         ( position[2] * texInfo._vecs[1][2] ) + texInfo._vecs[1][3] ) /
                                       heightDivisor;
 
+                vertex._textureIndex = static_cast<uint32_t>( texInfo._miptex );
+
                 face._vertices.push_back( vertex );
             }
 

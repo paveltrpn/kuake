@@ -33,11 +33,23 @@ public:
     BspDrawable( const Bsp* bsp, const std::array<std::byte, 768>& palette, VkDescriptorSetLayout setLayout ) {
         auto atlas = bsp->lightmapAtlas();
 
-        // TODO: pick the first miptex with pixel data.
-        const auto& textures = bsp->textures();
-        const auto& texture = textures[d_defaultBspDrawableTexIndex];
+        // Shared magenta fallback for missing or empty miptex slots, every
+        // referenced slot of the bindless array must hold a valid descriptor.
+        auto fallbackImage = Image{ 1, 1, Colori{ "#FF00FF" } };
 
-        _baseTexture = std::make_unique<BspTextureImage>( texture, palette );
+        _fallbackTexture = std::make_unique<TextureImage>( fallbackImage );
+
+        const auto& textures = bsp->textures();
+
+        _baseTextures.reserve( textures.size() );
+
+        for ( const auto& texture : textures ) {
+            if ( ( texture._width > 0 ) && ( texture._height > 0 ) ) {
+                _baseTextures.emplace_back( std::make_unique<BspTextureImage>( texture, palette ) );
+            } else {
+                _baseTextures.emplace_back( nullptr );
+            }
+        }
 
         // Lightmap atlas built by Bsp at parse time, uploaded as its own
         // texture.
@@ -141,13 +153,6 @@ private:
             log::fatal( "BspDrawable descriptor set allocation failed: {}", string_VkResult( err ) );
         }
 
-        const auto baseImageInfo = VkDescriptorImageInfo{
-            //
-            .sampler = _baseSampler,
-            .imageView = _baseTexture->view(),
-            .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-        };
-
         const auto lightmapImageInfo = VkDescriptorImageInfo{
             //
             .sampler = _lightmapSampler,
@@ -155,30 +160,57 @@ private:
             .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
         };
 
-        const auto writes = std::array<VkWriteDescriptorSet, 2>{
-            VkWriteDescriptorSet{
+        // One image info per miptex slot, empty slots alias the fallback
+        // view so every descriptor of the written range stays valid.
+        auto baseImageInfos = std::vector<VkDescriptorImageInfo>{};
+        baseImageInfos.reserve( _baseTextures.size() );
+
+        for ( const auto& texture : _baseTextures ) {
+            auto imageView = VkImageView{ VK_NULL_HANDLE };
+
+            if ( texture != nullptr ) {
+                imageView = texture->view();
+            } else {
+                imageView = _fallbackTexture->view();
+            }
+
+            baseImageInfos.emplace_back( VkDescriptorImageInfo{
+                //
+                .sampler = _baseSampler,
+                .imageView = imageView,
+                .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            } );
+        }
+
+        auto writes = std::vector<VkWriteDescriptorSet>{};
+
+        // Zero-texture maps write nothing to binding 0, legal under
+        // PARTIALLY_BOUND since no face references any slot.
+        if ( !baseImageInfos.empty() ) {
+            writes.push_back( VkWriteDescriptorSet{
                 //
                 .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
                 .pNext = nullptr,
                 .dstSet = _descSet,
                 .dstBinding = 0,
                 .dstArrayElement = 0,
-                .descriptorCount = 1,
+                .descriptorCount = static_cast<uint32_t>( baseImageInfos.size() ),
                 .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                .pImageInfo = &baseImageInfo,
-            },
-            VkWriteDescriptorSet{
-                //
-                .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-                .pNext = nullptr,
-                .dstSet = _descSet,
-                .dstBinding = 1,
-                .dstArrayElement = 0,
-                .descriptorCount = 1,
-                .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                .pImageInfo = &lightmapImageInfo,
-            },
-        };
+                .pImageInfo = baseImageInfos.data(),
+            } );
+        }
+
+        writes.push_back( VkWriteDescriptorSet{
+            //
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .pNext = nullptr,
+            .dstSet = _descSet,
+            .dstBinding = 1,
+            .dstArrayElement = 0,
+            .descriptorCount = 1,
+            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .pImageInfo = &lightmapImageInfo,
+        } );
 
         vkUpdateDescriptorSets( Context::instance().device(), static_cast<uint32_t>( writes.size() ), writes.data(), 0,
                                 nullptr );
@@ -187,7 +219,11 @@ private:
 private:
     std::unique_ptr<BspBuffer> _buffer{};
 
-    std::unique_ptr<BspTextureImage> _baseTexture{};
+    // One texture per miptex slot, nullptr marks a missing or empty slot
+    // whose descriptor aliases the fallback texture view.
+    std::vector<std::unique_ptr<BspTextureImage>> _baseTextures{};
+    std::unique_ptr<TextureImage> _fallbackTexture{};
+
     std::unique_ptr<TextureImage> _lightmapTexture{};
 
     VkSampler _baseSampler{ VK_NULL_HANDLE };

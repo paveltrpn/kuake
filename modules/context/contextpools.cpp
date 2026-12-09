@@ -70,7 +70,9 @@ auto ContextPools::createDescriptorPool() -> void {
         { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 10 },
         { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 10 },
         { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 10 },
-        { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 64 },
+        // 512 slots for the BSP bindless base texture array plus the
+        // existing mdl / ui / console usage.
+        { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 640 },
     };
 
     const auto poolInfo = VkDescriptorPoolCreateInfo{

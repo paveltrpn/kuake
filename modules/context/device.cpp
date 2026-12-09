@@ -289,6 +289,7 @@ auto VKDevice::createDevice() -> void {
             VK_KHR_SWAPCHAIN_MUTABLE_FORMAT_EXTENSION_NAME,
             VK_KHR_SPIRV_1_4_EXTENSION_NAME,
             VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME,
+            VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME,
         };
         std::ranges::for_each(
             ext, [&desiredExtensionsList]( auto e ) -> void { desiredExtensionsList.emplace_back( e ); } );
@@ -313,6 +314,21 @@ auto VKDevice::createDevice() -> void {
     loadBaseExt();
 
     loadRTExt( EngControl::cvar()->_vk_raytracing.asBoolean() );
+
+    // The base and RT loaders may both list the same extension name, skip
+    // duplicates before the name list reaches vkCreateDevice.
+    auto uniqueExtensionsList = std::vector<const char*>{};
+
+    for ( const auto* extension : desiredExtensionsList ) {
+        const auto alreadyListed =
+            std::ranges::find( uniqueExtensionsList, extension ) != uniqueExtensionsList.end();
+
+        if ( !alreadyListed ) {
+            uniqueExtensionsList.emplace_back( extension );
+        }
+    }
+
+    desiredExtensionsList = std::move( uniqueExtensionsList );
 
     // If the physical device exposes VK_KHR_portability_subset (portability
     // platforms, e.g. MoltenVK), the spec requires it to be enabled.
