@@ -2,6 +2,6 @@ module;
 
 export module mdl;
 export import : mdl;
-export import : structs;
-export import : buffer;
+export import : mdldef;
+export import : mdlbuffer;
 export import : anorms;

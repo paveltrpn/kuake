@@ -13,10 +13,10 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-export module mdl : buffer;
+export module mdl : mdlbuffer;
 
 import algebra;
-import : structs;
+import : mdldef;
 import : anorms;
 import : mdl;
 
@@ -149,7 +149,7 @@ export struct MdlBuffer final {
 
                     if ( vertexIndex >= numVerts ) {
                         log::fatal( "MdlBuffer triangle {} corner {} vertex index {} out of range, numVerts is {}",
-                                      triIndex, corner, vertexIndex, numVerts );
+                                    triIndex, corner, vertexIndex, numVerts );
                     }
 
                     const auto& packed = pose._verts[vertexIndex];
@@ -169,8 +169,9 @@ export struct MdlBuffer final {
                     const auto normalIndex = static_cast<size_t>( packed._normalIndex );
 
                     if ( normalIndex >= d_mdlAnorms.size() ) {
-                        log::warning( "MdlBuffer triangle {} corner {} normal index {} out of range, anorms table size is {}",
-                                        triIndex, corner, normalIndex, d_mdlAnorms.size() );
+                        log::warning(
+                            "MdlBuffer triangle {} corner {} normal index {} out of range, anorms table size is {}",
+                            triIndex, corner, normalIndex, d_mdlAnorms.size() );
 
                         vertexData[corner * 6 + 3] = 0.0f;
                         vertexData[corner * 6 + 4] = 0.0f;
@@ -197,7 +198,7 @@ export struct MdlBuffer final {
 
                 if ( vertexIndex >= numVerts ) {
                     log::fatal( "MdlBuffer triangle {} corner {} vertex index {} out of range, numVerts is {}",
-                                  triIndex, corner, vertexIndex, numVerts );
+                                triIndex, corner, vertexIndex, numVerts );
                 }
 
                 const auto& texCoord = texCoords[vertexIndex];

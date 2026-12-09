@@ -15,7 +15,7 @@ module;
 
 export module mdl : mdl;
 
-import : structs;
+import : mdldef;
 
 namespace tire {
 
