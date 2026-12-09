@@ -414,21 +414,28 @@ private:
             auto miptex = Miptex{};
             std::memcpy( &miptex, _bspData.data() + miptexOffset, sizeof( miptex ) );
 
-            const auto pixelsOffset = miptexOffset + static_cast<size_t>( miptex._offsets[0] );
-            const auto pixelCount = static_cast<size_t>( miptex._width ) * static_cast<size_t>( miptex._height );
-
-            if ( ( pixelsOffset > _bspData.size() ) || ( pixelCount > _bspData.size() - pixelsOffset ) ) {
-                return std::unexpected( BspParseError::TRUNCATED_DATA );
-            }
-
             auto& texture = textures[i];
             texture._name = miptex._name;
             texture._width = miptex._width;
             texture._height = miptex._height;
-            texture._pixels.resize( pixelCount );
 
-            if ( pixelCount > 0 ) {
-                std::memcpy( texture._pixels.data(), _bspData.data() + pixelsOffset, pixelCount );
+            // Level i lives at miptexOffset + offsets[i], its dimensions are
+            // the level 0 ones halved i times, floored at one texel.
+            for ( size_t level{ 0 }; level < static_cast<size_t>( d_mipLevels ); ++level ) {
+                const auto levelOffset = miptexOffset + static_cast<size_t>( miptex._offsets[level] );
+                const auto levelWidth = std::max( miptex._width >> level, 1u );
+                const auto levelHeight = std::max( miptex._height >> level, 1u );
+                const auto levelCount = static_cast<size_t>( levelWidth ) * static_cast<size_t>( levelHeight );
+
+                if ( ( levelOffset > _bspData.size() ) || ( levelCount > _bspData.size() - levelOffset ) ) {
+                    return std::unexpected( BspParseError::TRUNCATED_DATA );
+                }
+
+                texture._pixels[level].resize( levelCount );
+
+                if ( levelCount > 0 ) {
+                    std::memcpy( texture._pixels[level].data(), _bspData.data() + levelOffset, levelCount );
+                }
             }
         }
 

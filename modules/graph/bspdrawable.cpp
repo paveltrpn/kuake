@@ -27,8 +27,8 @@ namespace tire {
 // ============================================================================
 
 // Scene-graph leaf node wrapping a parsed Quake 1 BSP map. Builds a BspBuffer
-// at construction, expands the chosen miptex level 0 pixels through the Quake
-// palette into an own base TextureImage (masked when the 16-char name starts
+// at construction, expands the chosen miptex mip levels through the Quake
+// palette into an own base BspTextureImage (masked when the 16-char name starts
 // with '{'), uploads the lightmap atlas computed by Bsp as a second
 // TextureImage and owns both samplers plus the two-binding combined image
 // sampler descriptor set used by PipelineBsp (set 0 binding 0 = base texture,
@@ -55,7 +55,7 @@ public:
 
         const auto& texture = textures[miptexIndex];
 
-        if ( texture._pixels.empty() ) {
+        if ( texture._pixels[0].empty() ) {
             log::fatal( "BspDrawable texture index {} has no pixel data", miptexIndex );
         }
 
@@ -70,10 +70,7 @@ public:
 
         const auto masked = textureName.starts_with( "{" );
 
-        auto skin = QImage{ static_cast<int32_t>( texture._width ), static_cast<int32_t>( texture._height ),
-                            texture._pixels, palette, masked };
-
-        _baseTexture = std::make_unique<TextureImage>( skin );
+        _baseTexture = std::make_unique<BspTextureImage>( texture, palette, masked );
 
         // Lightmap atlas built by Bsp, uploaded as its own texture.
         auto atlasImage = Image{ static_cast<int32_t>( atlas._width ), static_cast<int32_t>( atlas._height ),
@@ -230,7 +227,7 @@ private:
 private:
     std::unique_ptr<BspBuffer> _buffer{};
 
-    std::unique_ptr<TextureImage> _baseTexture{};
+    std::unique_ptr<BspTextureImage> _baseTexture{};
     std::unique_ptr<TextureImage> _lightmapTexture{};
 
     VkSampler _baseSampler{ VK_NULL_HANDLE };

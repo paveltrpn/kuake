@@ -242,7 +242,7 @@ private:
 
         auto miptexIndex = size_t{};
 
-        while ( ( miptexIndex < textures.size() ) && textures[miptexIndex]._pixels.empty() ) {
+        while ( ( miptexIndex < textures.size() ) && textures[miptexIndex]._pixels[0].empty() ) {
             ++miptexIndex;
         }
 

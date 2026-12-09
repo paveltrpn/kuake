@@ -112,6 +112,7 @@ kuake_module(program      BASE_DIR modules
 kuake_module(vkresources  BASE_DIR modules
                           DEPS context
                           image
+                          bsp
 )
 
 kuake_module(pipeline     BASE_DIR modules
@@ -151,12 +152,9 @@ kuake_module(mdl          BASE_DIR modules
 
 kuake_module(bsp BASE_DIR modules
                           DEPS log
-                          pak
-                          graph
                           engcontrol
                           context
                           image
-                          vkresources
                           pipeline
 )
 
