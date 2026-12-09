@@ -19,6 +19,45 @@ namespace tire {
 
 using namespace algebra;
 
+// === Texture related data ===
+
+// Texture mapping info for a face.
+export struct TexInfo {
+    // [s/t][xyz offset]
+    std::array<vector4f, 2> _vecs{};
+
+    int32_t _miptex{};
+    int32_t _flags{};
+};
+
+// Texture with four mip levels.
+export struct Miptex {
+    std::array<char, 16> _name{};
+    uint32_t _width{};
+    uint32_t _height{};
+
+    // four mip maps stored
+    std::array<uint32_t, d_mipLevels> _offsets{};
+};
+
+// Texture lump directory, offsets to miptex structs.
+export struct BspMiptexLump {
+    int32_t _numMiptex{};
+
+    // [nummiptex]
+    std::array<int32_t, 4> _dataOfs{};
+};
+
+// Raw palettized texture, only the level 0 mip bytes are kept.
+export struct BspTexture {
+    std::array<char, 16> _name{};
+    uint32_t _width{};
+    uint32_t _height{};
+    std::vector<std::byte> _pixels{};
+};
+
+// === Geometry related data ===
+
 // Vertex position.
 export struct BspVertex {
     vector3f _point{};
@@ -43,33 +82,6 @@ export struct BspModel {
 
     int32_t _firstFace{};
     int32_t _numFaces{};
-};
-
-// Texture lump directory, offsets to miptex structs.
-export struct BspMiptexLump {
-    int32_t _numMiptex{};
-
-    // [nummiptex]
-    std::array<int32_t, 4> _dataOfs{};
-};
-
-// Texture mapping info for a face.
-export struct TexInfo {
-    // [s/t][xyz offset]
-    std::array<vector4f, 2> _vecs{};
-
-    int32_t _miptex{};
-    int32_t _flags{};
-};
-
-// Texture with four mip levels.
-export struct Miptex {
-    std::array<char, 16> _name{};
-    uint32_t _width{};
-    uint32_t _height{};
-
-    // four mip maps stored
-    std::array<uint32_t, d_mipLevels> _offsets{};
 };
 
 template <typename IT>

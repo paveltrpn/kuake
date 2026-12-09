@@ -153,14 +153,6 @@ export struct BspFaceGeometry {
     int32_t _texInfo{};
 };
 
-// Raw palettized texture, only the level 0 mip bytes are kept.
-export struct BspTexture {
-    std::array<char, 16> _name{};
-    uint32_t _width{};
-    uint32_t _height{};
-    std::vector<std::byte> _pixels{};
-};
-
 // Per-face lightmap block placement inside the shared lightmap atlas, index
 // aligned with the expanded face geometry; entries with _lit == false use
 // the shared white texel.

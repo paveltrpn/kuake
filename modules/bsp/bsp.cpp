@@ -547,8 +547,8 @@ private:
                 const auto& position = _vertices[vertIndex]._point;
 
                 auto vertex = BspFaceVertex{ //
-                                         ._position = position,
-                                         ._normal = plane._normal };
+                                             ._position = position,
+                                             ._normal = plane._normal };
 
                 // Texture coordinates are computed on the raw quake position.
                 vertex._texCoord[0] = ( ( position[0] * texInfo._vecs[0][0] ) + ( position[1] * texInfo._vecs[0][1] ) +
@@ -754,18 +754,17 @@ private:
     // Binary BSP data blob.
     std::vector<std::byte> _bspData{};
 
+    // The header itself.
     BspHeader _bspHeader{};
 
+    // Decoded bsp lumps, as it presents in file.
     std::vector<BspPlane> _planes{};
     std::vector<BspVertex> _vertices{};
     std::vector<TexInfo> _texInfo{};
     std::vector<BspFaceShort> _faces{};
     std::vector<BspEdgeShort> _edges{};
     std::vector<int32_t> _surfEdges{};
-    std::vector<BspTexture> _textures{};
-    std::vector<BspFaceGeometry> _faceGeometry{};
     std::vector<std::byte> _lightData{};
-
     std::vector<EntityRawData> _entities{};
     std::vector<std::byte> _visibility{};
     std::vector<BspNodeShort> _nodes{};
@@ -773,6 +772,10 @@ private:
     std::vector<BspLeafShort> _leaves{};
     std::vector<uint16_t> _markFaces{};
     std::vector<BspModel> _models{};
+
+    // Decoded and placed in more convinient layout bsp data.
+    std::vector<BspTexture> _textures{};
+    std::vector<BspFaceGeometry> _faceGeometry{};
 };
 
 }  // namespace tire
