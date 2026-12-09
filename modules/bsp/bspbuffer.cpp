@@ -91,7 +91,7 @@ export struct BspBuffer final {
             }
 
             auto pushVertex = [&vertices, &block, widthDivisor, heightDivisor,
-                               &atlas]( const BspVertex& vertex ) -> void {
+                               &atlas]( const BspFaceVertex& vertex ) -> void {
                 vertices.push_back( vertex._position[0] );
                 vertices.push_back( vertex._position[1] );
                 vertices.push_back( vertex._position[2] );

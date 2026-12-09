@@ -140,7 +140,7 @@ export constexpr auto d_mipLevels = int32_t{ 4 };
 
 // Vertex of an expanded face, position is transformed to GL orientation and
 // texture coordinates are mapped from the raw quake position.
-export struct BspVertex {
+export struct BspFaceVertex {
     vector3f _position{};
     vector2f _texCoord{};
     vector3f _normal{};
@@ -149,7 +149,7 @@ export struct BspVertex {
 // Expanded face geometry, index aligned with the parsed BspFaceShort array,
 // faces that are skipped keep an empty vertex list.
 export struct BspFaceGeometry {
-    std::vector<BspVertex> _vertices{};
+    std::vector<BspFaceVertex> _vertices{};
     int32_t _texInfo{};
 };
 

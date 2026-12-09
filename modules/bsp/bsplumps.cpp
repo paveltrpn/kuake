@@ -20,19 +20,19 @@ namespace tire {
 using namespace algebra;
 
 // Vertex position.
-export struct DVertex {
+export struct BspVertex {
     vector3f _point{};
 };
 
 // Plane definition.
-export struct DPlane {
+export struct BspPlane {
     vector3f _normal{};
     float _dist{};
     int32_t _type{};
 };
 
 // Sub-model with its own BSP tree, bounds and hull roots.
-export struct DModel {
+export struct BspModel {
     vector3f _mins{};
     vector3f _maxs{};
     vector3f _origin{};
@@ -46,7 +46,7 @@ export struct DModel {
 };
 
 // Texture lump directory, offsets to miptex structs.
-export struct DMiptexLump {
+export struct BspMiptexLump {
     int32_t _numMiptex{};
 
     // [nummiptex]
@@ -72,7 +72,6 @@ export struct Miptex {
     std::array<uint32_t, d_mipLevels> _offsets{};
 };
 
-// Face.
 template <typename IT>
 struct BspFace {
     IT _planeNum{};
@@ -96,7 +95,6 @@ export using BspFaceShort = BspFace<int16_t>;
 // 32-bit fields.
 export using BspFaceInt = BspFace<int32_t>;
 
-// Clip tree node.
 template <typename IT>
 struct BspClipNode {
     int32_t _planeNum{};
@@ -178,12 +176,12 @@ export using BspNodeIntFloat = BspNode<int32_t, vector3f>;
 // bspParseErrorMessage.
 export enum class BspParseError {
     //
-    Success = 0,
-    DataTooSmall,
-    BadVersion,
-    TruncatedData,
-    BadLumpSize,
-    BadReference,
+    SUCCESS = 0,
+    DATA_TOO_SMALL,
+    BAD_VERSION,
+    TRUNCATED_DATA,
+    BAD_LUMP_SIZE,
+    BAD_REFERENCE,
 };
 
 // Reads one lump of T elements out of the raw BSP data blob: bounds are
@@ -193,18 +191,18 @@ export template <typename T>
 auto readLump( std::span<const std::byte> data, const BspLumpEntry& entry )
     -> std::expected<std::vector<T>, BspParseError> {
     if ( ( entry._offset < 0 ) || ( entry._size < 0 ) ) {
-        return std::unexpected( BspParseError::TruncatedData );
+        return std::unexpected( BspParseError::TRUNCATED_DATA );
     }
 
     const auto offset = static_cast<size_t>( entry._offset );
     const auto size = static_cast<size_t>( entry._size );
 
     if ( ( offset > data.size() ) || ( size > data.size() - offset ) ) {
-        return std::unexpected( BspParseError::TruncatedData );
+        return std::unexpected( BspParseError::TRUNCATED_DATA );
     }
 
     if ( ( size % sizeof( T ) ) != 0 ) {
-        return std::unexpected( BspParseError::BadLumpSize );
+        return std::unexpected( BspParseError::BAD_LUMP_SIZE );
     }
 
     auto elements = std::vector<T>{};
@@ -225,23 +223,23 @@ auto readLump( std::span<const std::byte> data, const BspLumpEntry& entry )
 // the parsed header version for the version mismatch case.
 export auto bspParseErrorMessage( BspParseError error, int32_t version ) -> std::string {
     switch ( error ) {
-        case BspParseError::DataTooSmall: {
+        case BspParseError::DATA_TOO_SMALL: {
             return std::format( "bsp: data too small: header requires {} bytes", sizeof( BspHeader ) );
         }
 
-        case BspParseError::BadVersion: {
+        case BspParseError::BAD_VERSION: {
             return std::format( "bsp: unsupported version: {}, expected {}", version, d_bspVersion );
         }
 
-        case BspParseError::TruncatedData: {
+        case BspParseError::TRUNCATED_DATA: {
             return std::format( "bsp: truncated data, lump or texture data exceeds file bounds" );
         }
 
-        case BspParseError::BadLumpSize: {
+        case BspParseError::BAD_LUMP_SIZE: {
             return std::format( "bsp: lump size is not a multiple of the element size" );
         }
 
-        case BspParseError::BadReference: {
+        case BspParseError::BAD_REFERENCE: {
             return std::format( "bsp: index reference out of range" );
         }
 
