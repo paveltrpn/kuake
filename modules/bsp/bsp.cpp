@@ -462,7 +462,7 @@ private:
         return {};
     }
 
-    // Expands every BspFaceShort into render ready vertices. Positions are kept in
+    // Expands every BspFace into render ready vertices. Positions are kept in
     // raw quake orientation: the engine world convention is Z-up (fly camera
     // zenith, server snapshot origins and mdl geometry all use it), so a GL
     // orientation flip here would lay the map on its side. Normals come from

@@ -49,10 +49,9 @@ struct BspMiptexLump {
     std::array<int32_t, 4> _dataOfs{};
 };
 
-// Raw palettized texture, only the level 0 mip bytes are kept. The name is
-// the NUL-bounded miptex name with the masked '{' prefix stripped, _masked
-// marks Quake transparent textures.
+// Raw palettized texture, all four mip levels are kept.
 export struct BspTexture {
+    // Masked '{' prefix stripped.
     std::string _name{};
 
     bool _masked{};
