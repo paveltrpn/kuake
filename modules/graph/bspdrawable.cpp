@@ -27,37 +27,39 @@ namespace tire {
 // ============================================================================
 
 // Scene-graph leaf node wrapping a parsed Quake 1 BSP map. Builds a BspBuffer
-// at construction, expands the chosen miptex mip levels through the Quake
-// palette into an own base BspTextureImage (masked when the 16-char name starts
-// with '{'), uploads the lightmap atlas computed by Bsp as a second
-// TextureImage and owns both samplers plus the two-binding combined image
-// sampler descriptor set used by PipelineBsp (set 0 binding 0 = base texture,
-// binding 1 = lightmap atlas). Accepts visitors as a plain Leaf so the level
-// module stays free of any graph -> level import; the paired BspDrawVisitor
-// downcasts to BspDrawable to bind the descriptor set and record this draw
-// command.
+// at construction, expands the first miptex with pixel data, all its mip
+// levels, through the Quake palette into an own base BspTextureImage (masked
+// when the 16-char name starts with '{'), uploads the lightmap atlas computed
+// by Bsp as a second TextureImage and owns both samplers plus the two-binding
+// combined image sampler descriptor set used by PipelineBsp (set 0 binding 0 =
+// base texture, binding 1 = lightmap atlas). Accepts visitors as a plain Leaf
+// so the level module stays free of any graph -> level import; the paired
+// BspDrawVisitor downcasts to BspDrawable to bind the descriptor set and
+// record this draw command.
 //
 // NOLINTNEXTLINE(cppcoreguidelines-virtual-class-destructor)
 export struct BspDrawable final : public Leaf {
 public:
-    BspDrawable( const Bsp* bsp, const size_t miptexIndex, const std::array<std::byte, 768>& palette,
-                 VkDescriptorSetLayout setLayout ) {
+    BspDrawable( const Bsp* bsp, const std::array<std::byte, 768>& palette, VkDescriptorSetLayout setLayout ) {
         // Lightmap atlas computed by Bsp, uploaded below as its own texture
         // and passed to the buffer for block placement only.
         auto atlas = bsp->lightmapAtlas();
 
+        // Single base texture MVP: pick the first miptex with pixel data.
         const auto textures = bsp->textures();
 
+        auto miptexIndex = size_t{};
+
+        while ( ( miptexIndex < textures.size() ) && textures[miptexIndex]._pixels[0].empty() ) {
+            ++miptexIndex;
+        }
+
         if ( miptexIndex >= textures.size() ) {
-            log::fatal( "BspDrawable texture index {} out of range, {} textures available", miptexIndex,
+            log::fatal( "BspDrawable no miptex with pixel data found, {} textures available",
                         textures.size() );
         }
 
         const auto& texture = textures[miptexIndex];
-
-        if ( texture._pixels[0].empty() ) {
-            log::fatal( "BspDrawable texture index {} has no pixel data", miptexIndex );
-        }
 
         // Texture names on disk are not guaranteed to be NUL terminated,
         // bound the name to the first NUL or the full 16 bytes.
@@ -67,6 +69,8 @@ public:
         }
 
         const auto textureName = std::string_view{ texture._name.data(), nameLength };
+
+        log::info( "BspDrawable base texture index {} \"{}\"", miptexIndex, textureName );
 
         const auto masked = textureName.starts_with( "{" );
 

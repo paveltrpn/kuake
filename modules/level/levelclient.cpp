@@ -237,32 +237,7 @@ private:
 
         auto sg = std::make_shared<StateGroup>( _pipelineBsp );
 
-        // Single base texture MVP: pick the first miptex with pixel data.
-        const auto textures = _level->textures();
-
-        auto miptexIndex = size_t{};
-
-        while ( ( miptexIndex < textures.size() ) && textures[miptexIndex]._pixels[0].empty() ) {
-            ++miptexIndex;
-        }
-
-        if ( miptexIndex >= textures.size() ) {
-            throw std::runtime_error( "bsp: no textured miptex found in loaded level" );
-        }
-
-        // Texture names on disk are not guaranteed to be NUL terminated, bound
-        // the name to the first NUL or the full 16 bytes for the log line.
-        size_t nameLength{ 0 };
-        while ( ( nameLength < textures[miptexIndex]._name.size() ) &&
-                ( textures[miptexIndex]._name[nameLength] != '\0' ) ) {
-            ++nameLength;
-        }
-
-        const auto textureName = std::string_view{ textures[miptexIndex]._name.data(), nameLength };
-
-        log::info( "bsp: base texture index {} \"{}\"", miptexIndex, textureName );
-
-        auto drawable = std::make_shared<BspDrawable>( _level.get(), miptexIndex, palette, setLayout );
+        auto drawable = std::make_shared<BspDrawable>( _level.get(), palette, setLayout );
 
         auto tg = std::make_shared<TransformGroup>();
         tg->attach( drawable );
