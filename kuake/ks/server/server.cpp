@@ -222,14 +222,16 @@ private:
     }
 
 private:
+    tire::NetSession _session{};
+
     bool _isRun{ true };
 
     int _sessionError{ 0 };
 
+    bool _didicated{};
+
     // Pak files storage.
     std::shared_ptr<tire::PakCollection> _paks{};
-
-    bool _didicated{};
 
     // The loaded level, owns the collision world and spawn point.
     std::shared_ptr<LevelServer> _level{};
@@ -261,8 +263,6 @@ private:
     // Persistent outgoing message buffer: reused for every send, no
     // per-send payload allocation on the game plane.
     common::SendBuffer _sendBuffer{};
-
-    tire::NetSession _session{};
 };
 
 }  // namespace tire
