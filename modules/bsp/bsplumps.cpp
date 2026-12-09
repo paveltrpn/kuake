@@ -216,57 +216,6 @@ export using BspLeafInt = BspLeaf<int32_t, vector3i16>;
 // BSP tree leaf, 32-bit indices, float bounds.
 export using BspLeafIntFloat = BspLeaf<int32_t, vector3f>;
 
-// Size 28 bytes, alignment 4, trivially copyable.
-export struct DsLeaf {
-    int32_t _contents{};
-
-    // -1 = no visibility info
-    int32_t _visOffset{};
-
-    // for frustum culling
-    std::array<int16_t, 3> _mins{};
-    std::array<int16_t, 3> _maxs{};
-
-    uint16_t _firstMarkSurface{};
-    uint16_t _numMarkSurfaces{};
-
-    std::array<uint8_t, d_numAmbients> _ambientLevel{};
-};
-
-// BSP tree leaf, 32-bit indices.
-export struct Dl1Leaf {
-    int32_t _contents{};
-
-    // -1 = no visibility info
-    int32_t _visOffset{};
-
-    // for frustum culling
-    std::array<int16_t, 3> _mins{};
-    std::array<int16_t, 3> _maxs{};
-
-    uint32_t _firstMarkSurface{};
-    uint32_t _numMarkSurfaces{};
-
-    std::array<uint8_t, d_numAmbients> _ambientLevel{};
-};
-
-// BSP tree leaf, 32-bit indices, float bounds.
-export struct Dl2Leaf {
-    int32_t _contents{};
-
-    // -1 = no visibility info
-    int32_t _visOffset{};
-
-    // for frustum culling
-    vector3f _mins{};
-    vector3f _maxs{};
-
-    uint32_t _firstMarkSurface{};
-    uint32_t _numMarkSurfaces{};
-
-    std::array<uint8_t, d_numAmbients> _ambientLevel{};
-};
-
 // Parse failure reasons of the Bsp blob loader, reported through
 // bspParseErrorMessage.
 export enum class BspParseError {

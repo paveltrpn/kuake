@@ -708,7 +708,7 @@ private:
             }
         }
 
-        auto leaves = readLump<DsLeaf>( _bspData, _bspHeader._leaves );
+        auto leaves = readLump<BspLeafShort>( _bspData, _bspHeader._leaves );
 
         if ( !leaves.has_value() ) {
             return std::unexpected( leaves.error() );
@@ -770,7 +770,7 @@ private:
     std::vector<std::byte> _visibility{};
     std::vector<DsNode> _nodes{};
     std::vector<DsClipNode> _clipNodes{};
-    std::vector<DsLeaf> _leaves{};
+    std::vector<BspLeafShort> _leaves{};
     std::vector<uint16_t> _markFaces{};
     std::vector<DModel> _models{};
 };
