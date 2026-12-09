@@ -39,13 +39,14 @@ public:
 
         _baseTexture = std::make_unique<BspTextureImage>( texture, palette );
 
-        // Lightmap atlas built by Bsp, uploaded as its own texture.
+        // Lightmap atlas built by Bsp at parse time, uploaded as its own
+        // texture.
         auto atlasImage = Image{ static_cast<int32_t>( atlas._width ), static_cast<int32_t>( atlas._height ),
                                  std::move( atlas._pixels ) };
 
         _lightmapTexture = std::make_unique<TextureImage>( atlasImage );
 
-        _buffer = std::make_unique<BspBuffer>( bsp, atlas );
+        _buffer = std::make_unique<BspBuffer>( bsp->faceGeometry() );
 
         initSamplers();
         initDescriptorSet( setLayout );

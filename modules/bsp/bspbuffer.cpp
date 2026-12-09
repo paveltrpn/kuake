@@ -16,7 +16,6 @@ module;
 export module bsp : bspbuffer;
 
 import : bspdef;
-import : bsp;
 
 import context;
 import log;
@@ -32,66 +31,26 @@ constexpr auto d_bspVertexFloats = size_t{ 10 };
 
 // Vulkan vertex buffer for a parsed Quake 1 BSP map. All renderable faces are
 // stored in ONE device-local buffer as an expanded (non-indexed) triangle-list
-// vertex stream, uploaded once at construction. Each face vertex fan is
-// triangulated as (v0, vi, vi+1); faces with fewer than 3 vertices and faces
-// skipped by the parser (missing miptex, trigger or clip textures) contribute
-// nothing.
+// vertex stream, uploaded once at construction. The input is the processed
+// face geometry of Bsp::faceGeometry(): flat triangle lists, three
+// consecutive vertices per triangle, with lightmap coordinates already baked
+// into each vertex. Faces skipped by the parser contribute nothing.
 //
 // Vertex layout is one interleaved binding of 10 floats per vertex:
-// pos3 + normal3 + uv2 + lmuv2, where lmuv addresses a face lightmap block
-// packed into the 2048-wide RGBA atlas computed by Bsp::lightmapAtlas().
-//
-// Faces without a lightmap sample the shared white texel at atlas (0, 0),
-// which stays reserved by the shelf packer and is pre-filled with 255.
+// pos3 + normal3 + uv2 + lmuv2.
 export struct BspBuffer final {
-    explicit BspBuffer( const Bsp* bsp, const BspLightmapAtlas& atlas ) {
-        // Block placement and atlas dimensions come from Bsp, the atlas
-        // pixel bytes are owned by the drawable and are not read here.
-        const auto faceGeometry = bsp->faceGeometry();
-        const auto texInfos = bsp->texInfo();
-        const auto textures = bsp->textures();
-
-        // Pass three: build the expanded triangle list. Per-face lightmap
-        // coordinates map each vertex raw texcoord into the face atlas
-        // block with a half texel inset; unlit faces sample the center of
-        // the shared white texel at (0, 0).
+    explicit BspBuffer( const std::vector<BspFaceGeometry>& geometry ) {
         auto vertexCount = size_t{ 0 };
 
-        for ( const auto& face : faceGeometry ) {
-            if ( face._vertices.size() < 3 ) {
-                continue;
-            }
-
-            vertexCount += ( face._vertices.size() - 2 ) * 3;
+        for ( const auto& face : geometry ) {
+            vertexCount += face._vertices.size();
         }
 
         auto vertices = std::vector<float>{};
         vertices.reserve( vertexCount * d_bspVertexFloats );
 
-        for ( size_t i{ 0 }; i < faceGeometry.size(); ++i ) {
-            const auto& face = faceGeometry[i];
-
-            if ( face._vertices.size() < 3 ) {
-                continue;
-            }
-
-            const auto& block = atlas._blocks[i];
-            const auto& texInfo = texInfos[static_cast<size_t>( face._texInfo )];
-            const auto& texture = textures[static_cast<size_t>( texInfo._miptex )];
-
-            auto widthDivisor{ 1.0f };
-            auto heightDivisor{ 1.0f };
-
-            if ( texture._width != 0 ) {
-                widthDivisor = static_cast<float>( texture._width );
-            }
-
-            if ( texture._height != 0 ) {
-                heightDivisor = static_cast<float>( texture._height );
-            }
-
-            auto pushVertex = [&vertices, &block, widthDivisor, heightDivisor,
-                               &atlas]( const BspFaceVertex& vertex ) -> void {
+        for ( const auto& face : geometry ) {
+            for ( const auto& vertex : face._vertices ) {
                 vertices.push_back( vertex._position[0] );
                 vertices.push_back( vertex._position[1] );
                 vertices.push_back( vertex._position[2] );
@@ -103,32 +62,8 @@ export struct BspBuffer final {
                 vertices.push_back( vertex._texCoord[0] );
                 vertices.push_back( vertex._texCoord[1] );
 
-                if ( block._lit ) {
-                    const auto rawS = vertex._texCoord[0] * widthDivisor;
-                    const auto rawT = vertex._texCoord[1] * heightDivisor;
-
-                    const auto lmU =
-                        ( static_cast<float>( block._atlasX ) + ( rawS - block._minsS ) / d_bspLuxelSize + 0.5f ) /
-                        static_cast<float>( atlas._width );
-                    const auto lmV =
-                        ( static_cast<float>( block._atlasY ) + ( rawT - block._minsT ) / d_bspLuxelSize + 0.5f ) /
-                        static_cast<float>( atlas._height );
-
-                    vertices.push_back( lmU );
-                    vertices.push_back( lmV );
-                } else {
-                    vertices.push_back( 0.5f / static_cast<float>( atlas._width ) );
-                    vertices.push_back( 0.5f / static_cast<float>( atlas._height ) );
-                }
-            };
-
-            const auto& faceVertices = face._vertices;
-
-            // Fan triangulation: (v0, vi, vi+1) for vi in [1, count - 2].
-            for ( size_t fan{ 1 }; ( fan + 1 ) < faceVertices.size(); ++fan ) {
-                pushVertex( faceVertices[0] );
-                pushVertex( faceVertices[fan] );
-                pushVertex( faceVertices[fan + 1] );
+                vertices.push_back( vertex._lmCoord[0] );
+                vertices.push_back( vertex._lmCoord[1] );
             }
         }
 

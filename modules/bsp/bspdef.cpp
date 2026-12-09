@@ -139,17 +139,23 @@ export constexpr auto d_numAmbients = int32_t{ 4 };
 export constexpr auto d_mipLevels = int32_t{ 4 };
 
 // Vertex of an expanded face, position is transformed to GL orientation and
-// texture coordinates are mapped from the raw quake position.
+// texture coordinates are mapped from the raw quake position, lightmap
+// coordinates address the face lightmap block in the shared atlas.
 export struct BspFaceVertex {
     vector3f _position{};
     vector2f _texCoord{};
     vector3f _normal{};
+    vector2f _lmCoord{};
 };
 
-// Expanded face geometry, index aligned with the parsed BspFaceShort array,
-// faces that are skipped keep an empty vertex list.
+// Expanded face geometry baked at parse time, index aligned with the parsed
+// BspFaceShort array; _vertices is a processed flat triangle list, three
+// consecutive vertices per triangle, faces skipped by the parser keep an
+// empty list.
 export struct BspFaceGeometry {
     std::vector<BspFaceVertex> _vertices{};
+
+    // Index into TexInfo array.
     int32_t _texInfo{};
 };
 
