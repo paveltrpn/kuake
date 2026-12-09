@@ -31,12 +31,41 @@ export struct VKDevice final {
 
     ~VKDevice();
 
-    [[nodiscard]] auto get() const -> VkDevice;
-    [[nodiscard]] auto presentQueue() const -> VkQueue;
-    [[nodiscard]] auto graphicsQueue() const -> VkQueue;
-    [[nodiscard]] auto physicalDevice() const -> VkPhysicalDevice;
-    [[nodiscard]] auto graphicsFamilyQueueId() const -> uint32_t;
-    [[nodiscard]] auto presentSupportQueueId() const -> uint32_t;
+    [[nodiscard]]
+    auto get() const -> VkDevice {
+        //
+        return device_;
+    }
+
+    [[nodiscard]]
+    auto presentQueue() const -> VkQueue {
+        //
+        return presentQueue_;
+    }
+
+    [[nodiscard]]
+    auto graphicsQueue() const -> VkQueue {
+        //
+        return graphicsQueue_;
+    }
+
+    [[nodiscard]]
+    auto physicalDevice() const -> VkPhysicalDevice {
+        //
+        return physicalDevice_;
+    }
+
+    [[nodiscard]]
+    auto graphicsFamilyQueueId() const -> uint32_t {
+        //
+        return graphicsFamilyQueueId_;
+    }
+
+    [[nodiscard]]
+    auto presentSupportQueueId() const -> uint32_t {
+        //
+        return presentSupportQueueId_;
+    }
 
 private:
     struct PhysicalDevice final {
@@ -309,11 +338,38 @@ auto VKDevice::createDevice() -> void {
         .synchronization2 = VK_TRUE,
     };
 
+    // Descriptor indexing (bindless rendering) feature.
+    auto descriptorIndexingFeatures = VkPhysicalDeviceDescriptorIndexingFeatures{
+        //
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES,
+        .pNext = &sync2Features,
+        .shaderInputAttachmentArrayDynamicIndexing = VK_TRUE,
+        .shaderUniformTexelBufferArrayDynamicIndexing = VK_TRUE,
+        .shaderStorageTexelBufferArrayDynamicIndexing = VK_TRUE,
+        .shaderUniformBufferArrayNonUniformIndexing = VK_TRUE,
+        .shaderSampledImageArrayNonUniformIndexing = VK_TRUE,
+        .shaderStorageBufferArrayNonUniformIndexing = VK_TRUE,
+        .shaderStorageImageArrayNonUniformIndexing = VK_TRUE,
+        .shaderInputAttachmentArrayNonUniformIndexing = VK_TRUE,
+        .shaderUniformTexelBufferArrayNonUniformIndexing = VK_TRUE,
+        .shaderStorageTexelBufferArrayNonUniformIndexing = VK_TRUE,
+        .descriptorBindingUniformBufferUpdateAfterBind = VK_TRUE,
+        .descriptorBindingSampledImageUpdateAfterBind = VK_TRUE,
+        .descriptorBindingStorageImageUpdateAfterBind = VK_TRUE,
+        .descriptorBindingStorageBufferUpdateAfterBind = VK_TRUE,
+        .descriptorBindingUniformTexelBufferUpdateAfterBind = VK_TRUE,
+        .descriptorBindingStorageTexelBufferUpdateAfterBind = VK_TRUE,
+        .descriptorBindingUpdateUnusedWhilePending = VK_TRUE,
+        .descriptorBindingPartiallyBound = VK_TRUE,
+        .descriptorBindingVariableDescriptorCount = VK_TRUE,
+        .runtimeDescriptorArray = VK_TRUE,
+    };
+
     // Dynamic rendering feature.
     auto dynamicRenderingFeatures = VkPhysicalDeviceDynamicRenderingFeaturesKHR{
         //
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR,
-        .pNext = &sync2Features,
+        .pNext = &descriptorIndexingFeatures,
         .dynamicRendering = VK_TRUE };
 
     auto features2 = VkPhysicalDeviceFeatures2{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
@@ -346,30 +402,6 @@ auto VKDevice::createDevice() -> void {
     // Graphic and present queue id
     vkGetDeviceQueue( device_, graphicsFamilyQueueId_, 0, &graphicsQueue_ );
     vkGetDeviceQueue( device_, presentSupportQueueId_, 0, &presentQueue_ );
-}
-
-auto VKDevice::get() const -> VkDevice {
-    return device_;
-}
-
-auto VKDevice::presentQueue() const -> VkQueue {
-    return presentQueue_;
-}
-
-auto VKDevice::graphicsQueue() const -> VkQueue {
-    return graphicsQueue_;
-}
-
-auto VKDevice::physicalDevice() const -> VkPhysicalDevice {
-    return physicalDevice_;
-}
-
-auto VKDevice::graphicsFamilyQueueId() const -> uint32_t {
-    return graphicsFamilyQueueId_;
-}
-
-auto VKDevice::presentSupportQueueId() const -> uint32_t {
-    return presentSupportQueueId_;
 }
 
 }  // namespace tire
