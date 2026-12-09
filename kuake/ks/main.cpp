@@ -91,7 +91,7 @@ auto main( int argc, char** argv ) -> int {
     try {
         server = std::make_shared<tire::KuakeServer>( std::move( paks ), cmdOpt->svDidicated(), cmdOpt->execString() );
 
-        server->run();
+        server->loop();
     } catch ( const std::exception& e ) {
         std::println( "Caught exception: {}!", e.what() );
         finalize();

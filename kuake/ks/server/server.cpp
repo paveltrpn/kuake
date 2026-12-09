@@ -30,6 +30,7 @@ namespace tire {
 constexpr auto d_serverHost = std::string_view{ "127.0.0.1" };
 constexpr auto d_serverPort = uint16_t{ 45454 };
 constexpr auto d_serverTickMilliseconds = double{ 16.0 };
+constexpr auto d_serverKeepaliveTimeoutSeconds = double{ 5.0 };
 
 // ============================================================================
 // ============== KuakeServer =================================================
@@ -67,21 +68,21 @@ export struct KuakeServer final {
 
     ~KuakeServer() = default;
 
-    auto run() -> int {
+    auto loop() -> int {
         _session.startServer( std::string{ d_serverHost }, d_serverPort );
 
         _lastTickTime = Time::sysDoubleTime();
 
-        auto sessionError = 0;
+        // The keepalive deadline is armed at start, so a detached server
+        // without a client dies after the timeout.
+        _lastKeepaliveReceivedTime = Time::sysDoubleTime();
 
-        while ( true ) {
+        while ( _isRun ) {
             const auto now = Time::sysDoubleTime();
 
-            auto tickDt = now - _lastTickTime;
+            const auto tickDt = std::clamp( now - _lastTickTime, 0.0, 0.2 );
 
             _lastTickTime = now;
-
-            tickDt = std::clamp( tickDt, 0.0, 0.2 );
 
             // Drain every queued incoming frame; UV_EAGAIN (alive and
             // empty) and UV_ENOTCONN (no client between accepts) are the
@@ -99,23 +100,21 @@ export struct KuakeServer final {
                 }
 
                 if ( message._status != 0 ) {
-                    sessionError = message._status;
+                    _sessionError = message._status;
                     break;
                 }
 
                 handleMessage( message._payload, static_cast<float>( tickDt ) );
             }
 
-            // A terminal tryPop status carries the session error; log it
-            // once and give up, listen and accept failures are terminal.
-            if ( sessionError != 0 && _session.status() == NetSessionStatus::FAILED ) {
-                log::error( "ks: network session failed: {}", uv_strerror( sessionError ) );
+            checkSessionError();
 
-                return 1;
-            }
+            checkKeepAlive();
 
             Time::sysSleep( d_serverTickMilliseconds );
         }
+
+        return 0;
     }
 
 private:
@@ -208,44 +207,15 @@ private:
                     break;
                 }
 
-                if ( *mark != sproto::d_keepaliveMark ) {
-                    // A real game snapshot, decoded by the future movement code.
-                    break;
-                }
+                switch ( *mark ) {
+                    case sproto::d_keepaliveMark: {
+                        serveKeepAlive( payload );
+                        break;
+                    }
 
-                const auto keepalive = msgcodec::readFloat( payload, 5 );
-
-                if ( !keepalive ) {
-                    log::warning( "ks: unexpected keepalive message" );
-                    break;
-                }
-
-                _lastKeepaliveTime = *keepalive;
-
-                const auto age = Time::sysDoubleTime() - static_cast<double>( *keepalive );
-
-                log::info( "ks: keepalive received, time = {:.3f} s, age = {:.3f} s", *keepalive, age );
-
-                // The reply carries the server's own time reading, not the
-                // received one. A UV_ENOTCONN send is silent, there is no
-                // client between accepts.
-                const auto now = static_cast<float>( Time::sysDoubleTime() );
-
-                _sendBuffer.flush();
-
-                // Build keepalive msg: [SNAPSHOT][keepalive mark][SERVER NOW]
-                _sendBuffer.writeByte( sproto::GameMsgType::SNAPSHOT );
-                _sendBuffer.writeUint32( sproto::d_keepaliveMark );
-                _sendBuffer.writeFloat( now );
-
-                const auto sendStatus = _session.trySend( _sendBuffer.data() );
-
-                if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
-                    log::warning( "ks: keepalive send failed: {}", uv_strerror( sendStatus ) );
-                } else if ( sendStatus == 0 ) {
-                    ++_keepaliveCount;
-
-                    log::info( "ks: keepalive #{} sent, time = {:.3f} s", _keepaliveCount, now );
+                    default: {
+                        break;
+                    }
                 }
 
                 break;
@@ -291,6 +261,67 @@ private:
     }
 
 private:
+    auto checkSessionError() -> void {
+        // A terminal tryPop status carries the session error; log it
+        // once and give up, listen and accept failures are terminal.
+        if ( _sessionError != 0 && _session.status() == NetSessionStatus::FAILED ) {
+            log::error( "ks: network session failed: {}", uv_strerror( _sessionError ) );
+            _isRun = false;
+        }
+    }
+
+    auto checkKeepAlive() -> void {
+        const auto delay = _lastTickTime - _lastKeepaliveReceivedTime;
+
+        if ( delay > d_serverKeepaliveTimeoutSeconds ) {
+            log::info( "ks: no keepalive for {:.3f} s, shutting down", delay );
+            _isRun = false;
+        }
+    }
+
+    auto serveKeepAlive( std::span<std::byte> payload ) -> void {
+        const auto keepalive = msgcodec::readFloat( payload, 5 );
+
+        if ( !keepalive ) {
+            log::warning( "Unexpected keepalive message" );
+            return;
+        }
+
+        _lastKeepaliveTime = *keepalive;
+
+        _lastKeepaliveReceivedTime = Time::sysDoubleTime();
+
+        const auto age = Time::sysDoubleTime() - static_cast<double>( *keepalive );
+
+        log::info( "Kkeepalive received, time = {:.3f} s, age = {:.3f} s", *keepalive, age );
+
+        // The reply carries the server's own time reading, not the
+        // received one. A UV_ENOTCONN send is silent, there is no
+        // client between accepts.
+        const auto now = static_cast<float>( Time::sysDoubleTime() );
+
+        _sendBuffer.flush();
+
+        // Build keepalive msg: [SNAPSHOT][keepalive mark][SERVER NOW]
+        _sendBuffer.writeByte( sproto::GameMsgType::SNAPSHOT );
+        _sendBuffer.writeUint32( sproto::d_keepaliveMark );
+        _sendBuffer.writeFloat( now );
+
+        const auto sendStatus = _session.trySend( _sendBuffer.data() );
+
+        if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
+            log::warning( "Keepalive send failed: {}", uv_strerror( sendStatus ) );
+        } else if ( sendStatus == 0 ) {
+            ++_keepaliveCount;
+            log::info( "Keepalive #{} sent, time = {:.3f} s", _keepaliveCount, now );
+        }
+    }
+
+private:
+    bool _isRun{ true };
+
+    int _sessionError{ 0 };
+
     // Pak files storage.
     std::shared_ptr<tire::PakCollection> _paks{};
 
@@ -304,10 +335,16 @@ private:
     sproto::SignonEnum _signonState{ sproto::SignonEnum::ALONE };
 
     // Time reading of the last keepalive received from the client (senttime
-    // parity); written by the server loop thread.
+    // parity).
+    // Written by the server loop thread.
     float _lastKeepaliveTime{};
-
     size_t _keepaliveCount{ 0 };
+
+    // Server clock reading of the last keepalive receive, armed at server
+    // start.
+    // The run loop shuts the server down once it ages past the
+    // keepalive timeout.
+    double _lastKeepaliveReceivedTime{};
 
     // Authoritative player state for the single accepted client, advanced
     // by one physics step per received MOVE.
