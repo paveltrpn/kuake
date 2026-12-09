@@ -2,11 +2,8 @@ module;
 
 #include <cstdint>
 #include <array>
-#include <expected>
 #include <string>
 #include <vector>
-#include <span>
-#include <cstring>
 
 export module bsp : bsplumps;
 

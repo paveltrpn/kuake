@@ -257,7 +257,71 @@ public:
     }
 
 private:
+    // Texture with four mip levels.
+    struct Miptex {
+        std::array<char, 16> _name{};
+        uint32_t _width{};
+        uint32_t _height{};
+        std::array<uint32_t, d_mipLevels> _offsets{};
+    };
+
+    // Texture lump directory, offsets to miptex structs.
+    //
+    // On disk the lump starts with the count of Miptex entries followed by
+    // nummiptex int32 offsets from the lump start to each Miptex struct.
+    //
+    //  A -1 offset marks a missing texture whose slot stays empty so TexInfo::_miptex
+    // indexing remains valid.
+    //
+    // _dataOfs materializes that variable length
+    // directory at parse time.
+    struct BspMiptexLump {
+        int32_t _numMiptex{};
+        std::vector<int32_t> _dataOfs{};
+    };
+
+private:
     auto parse() -> std::expected<void, BspParseError> {
+        const auto header = readHeader();
+
+        if ( !header.has_value() ) {
+            return std::unexpected( header.error() );
+        }
+
+        const auto rawLumps = readRawLumps();
+
+        // The world hull root must address a clipnode or a leaf contents.
+        const auto worldRoot = _models.front()._headnode[1];
+
+        if ( ( worldRoot >= 0 ) && ( static_cast<size_t>( worldRoot ) >= _clipNodes.size() ) ) {
+            return std::unexpected( BspParseError::BAD_REFERENCE );
+        }
+
+        if ( !rawLumps.has_value() ) {
+            return std::unexpected( rawLumps.error() );
+        }
+
+        const auto textures = readTextures();
+
+        if ( !textures.has_value() ) {
+            return std::unexpected( textures.error() );
+        }
+
+        const auto geometry = buildFaceGeometry();
+
+        if ( !geometry.has_value() ) {
+            return std::unexpected( geometry.error() );
+        }
+
+        _lightmapAtlas = buildLightmapAtlas();
+
+        processFaceGeometry();
+
+        return {};
+    }
+
+    // Reads the bsp header blob and validates the data size and version.
+    auto readHeader() -> std::expected<void, BspParseError> {
         if ( _bspData.size() < sizeof( BspHeader ) ) {
             return std::unexpected( BspParseError::DATA_TOO_SMALL );
         }
@@ -268,6 +332,12 @@ private:
             return std::unexpected( BspParseError::BAD_VERSION );
         }
 
+        return {};
+    }
+
+    // Reads every raw lump of the bsp blob into the decoded lump members and
+    // validates node, clipnode and model references on the way.
+    auto readRawLumps() -> std::expected<void, BspParseError> {
         auto planes = readLump<BspPlane>( _bspData, _bspHeader._planes );
 
         if ( !planes.has_value() ) {
@@ -323,22 +393,6 @@ private:
         }
 
         _lightData = std::move( lightData.value() );
-
-        const auto textures = readTextures();
-
-        if ( !textures.has_value() ) {
-            return std::unexpected( textures.error() );
-        }
-
-        const auto geometry = buildFaceGeometry();
-
-        if ( !geometry.has_value() ) {
-            return std::unexpected( geometry.error() );
-        }
-
-        _lightmapAtlas = buildLightmapAtlas();
-
-        processFaceGeometry();
 
         const auto entitiesLump = readLump<std::byte>( _bspData, _bspHeader._entities );
 
@@ -429,38 +483,8 @@ private:
             return std::unexpected( BspParseError::BAD_REFERENCE );
         }
 
-        // The world hull root must address a clipnode or a leaf contents.
-        const auto worldRoot = _models.front()._headnode[1];
-
-        if ( ( worldRoot >= 0 ) && ( static_cast<size_t>( worldRoot ) >= _clipNodes.size() ) ) {
-            return std::unexpected( BspParseError::BAD_REFERENCE );
-        }
-
         return {};
     }
-
-    // Texture with four mip levels.
-    struct Miptex {
-        std::array<char, 16> _name{};
-        uint32_t _width{};
-        uint32_t _height{};
-        std::array<uint32_t, d_mipLevels> _offsets{};
-    };
-
-    // Texture lump directory, offsets to miptex structs.
-    //
-    // On disk the lump starts with the count of Miptex entries followed by
-    // nummiptex int32 offsets from the lump start to each Miptex struct.
-    //
-    //  A -1 offset marks a missing texture whose slot stays empty so TexInfo::_miptex
-    // indexing remains valid.
-    //
-    // _dataOfs materializes that variable length
-    // directory at parse time.
-    struct BspMiptexLump {
-        int32_t _numMiptex{};
-        std::vector<int32_t> _dataOfs{};
-    };
 
     // Parses the miptex lump, texture offsets are relative to the lump start
     // and slots with a -1 offset keep an empty entry so miptex indexing stays
