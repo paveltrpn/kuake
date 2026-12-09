@@ -29,17 +29,19 @@ namespace tire {
 // ============================== MdlBuffer ===================================
 // ============================================================================
 
-// DEAR AGENT: Deal something with memory layout of this buffer?
-
-// Vulkan vertex buffer for a parsed MDL model. All animation frames are
-// stored consecutively in ONE device-local buffer as an expanded
+// Vulkan vertex buffer for a parsed MDL model.
+//
+// All animation frames are stored consecutively in ONE device-local buffer as an expanded
 // (non-indexed) triangle-list vertex stream, uploaded once at construction.
-// Frame index == pose index (GROUP frame entries contribute every pose of
-// their _frames list). Buffer layout mirrors UiGeometryBuffer sectioning:
+//
+// Frame index == pose index (GROUP frame entries contribute every pose of their _frames list).
+//
+// Buffer layout mirrors UiGeometryBuffer sectioning:
 //   section A (per-pose): pos3 + normal3 interleaved, frameVertexCount
 //                         vertices per pose, normals taken from the anorms
 //                         table via the pose vertex normal index;
 //   section B (constant): uv per triangle corner, frame-invariant.
+//
 export struct MdlBuffer final {
     explicit MdlBuffer( std::shared_ptr<Mdl> mdl ) {
         const auto header = mdl->header();
@@ -50,7 +52,7 @@ export struct MdlBuffer final {
         const auto skinHeight = static_cast<float>( header._skinHeight );
 
         // Flatten all poses of all frames into a single pose list.
-        const auto frames = mdl->frames();
+        const auto& frames = mdl->frames();
 
         auto poses = std::vector<MdlSimpleFrame>{};
 
