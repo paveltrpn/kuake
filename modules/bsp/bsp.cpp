@@ -415,7 +415,25 @@ private:
             std::memcpy( &miptex, _bspData.data() + miptexOffset, sizeof( miptex ) );
 
             auto& texture = textures[i];
-            texture._name = miptex._name;
+
+            // Texture names on disk are not guaranteed to be NUL terminated,
+            // bound the name to the first NUL or the full 16 bytes.
+            size_t nameLength{ 0 };
+            while ( ( nameLength < miptex._name.size() ) && ( miptex._name[nameLength] != '\0' ) ) {
+                ++nameLength;
+            }
+
+            texture._name = std::string{ miptex._name.data(), nameLength };
+
+            // A leading '{' marks a Quake masked (transparent) texture, the
+            // flag is stored and the prefix stripped from the name.
+            if ( texture._name.starts_with( "{" ) ) {
+                texture._masked = true;
+                texture._name = texture._name.substr( 1 );
+            } else {
+                texture._masked = false;
+            }
+
             texture._width = miptex._width;
             texture._height = miptex._height;
 
@@ -491,16 +509,7 @@ private:
 
             const auto& texture = _textures[static_cast<size_t>( texInfo._miptex )];
 
-            // Texture names on disk are not guaranteed to be NUL terminated,
-            // bound the name to the first NUL or the full 16 bytes.
-            size_t nameLength{ 0 };
-            while ( ( nameLength < texture._name.size() ) && ( texture._name[nameLength] != '\0' ) ) {
-                ++nameLength;
-            }
-
-            const auto textureName = std::string_view{ texture._name.data(), nameLength };
-
-            if ( ( textureName == "trigger" ) || ( textureName == "clip" ) ) {
+            if ( ( texture._name == "trigger" ) || ( texture._name == "clip" ) ) {
                 geometry.push_back( std::move( face ) );
                 continue;
             }

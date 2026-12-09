@@ -3,6 +3,7 @@ module;
 #include <cstdint>
 #include <array>
 #include <expected>
+#include <string>
 #include <vector>
 #include <format>
 #include <span>
@@ -48,9 +49,13 @@ struct BspMiptexLump {
     std::array<int32_t, 4> _dataOfs{};
 };
 
-// Raw palettized texture, only the level 0 mip bytes are kept.
+// Raw palettized texture, only the level 0 mip bytes are kept. The name is
+// the NUL-bounded miptex name with the masked '{' prefix stripped, _masked
+// marks Quake transparent textures.
 export struct BspTexture {
-    std::array<char, 16> _name{};
+    std::string _name{};
+
+    bool _masked{};
 
     // Size of level 0 mip level.
     uint32_t _width{};

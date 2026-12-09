@@ -3,7 +3,6 @@ module;
 #include <array>
 #include <cstddef>
 #include <memory>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -31,7 +30,7 @@ constexpr auto d_defaultBspDrawableTexIndex = size_t{};
 // Scene-graph leaf node wrapping a parsed Quake 1 BSP map. Builds a BspBuffer
 // at construction, expands the first miptex with pixel data, all its mip
 // levels, through the Quake palette into an own base BspTextureImage (masked
-// when the 16-char name starts with '{'), uploads the lightmap atlas computed
+// per the parsed BspTexture::_masked flag), uploads the lightmap atlas computed
 // by Bsp as a second TextureImage and owns both samplers plus the two-binding
 // combined image sampler descriptor set used by PipelineBsp (set 0 binding 0 =
 // base texture, binding 1 = lightmap atlas). Accepts visitors as a plain Leaf
@@ -51,20 +50,7 @@ public:
         const auto& textures = bsp->textures();
         const auto& texture = textures[d_defaultBspDrawableTexIndex];
 
-        // Texture names on disk are not guaranteed to be NUL terminated,
-        // bound the name to the first NUL or the full 16 bytes.
-        size_t nameLength{ 0 };
-        while ( ( nameLength < texture._name.size() ) && ( texture._name[nameLength] != '\0' ) ) {
-            ++nameLength;
-        }
-
-        const auto textureName = std::string_view{ texture._name.data(), nameLength };
-
-        log::info( "BspDrawable base texture index {} \"{}\"", d_defaultBspDrawableTexIndex, textureName );
-
-        const auto masked = textureName.starts_with( "{" );
-
-        _baseTexture = std::make_unique<BspTextureImage>( texture, palette, masked );
+        _baseTexture = std::make_unique<BspTextureImage>( texture, palette );
 
         // Lightmap atlas built by Bsp, uploaded as its own texture.
         auto atlasImage = Image{ static_cast<int32_t>( atlas._width ), static_cast<int32_t>( atlas._height ),

@@ -56,7 +56,7 @@ export struct BspTextureImage final {
     // Construct from a parsed BspTexture: every palette-indexed mip level is
     // expanded through the Quake palette into RGBA and uploaded as-is, no
     // mipmap generation.
-    BspTextureImage( const BspTexture& texture, const std::array<std::byte, 768>& palette, const bool masked )
+    BspTextureImage( const BspTexture& texture, const std::array<std::byte, 768>& palette )
         : _imageFormat{ VK_FORMAT_R8G8B8A8_SRGB } {
         //
         _mipLevels = static_cast<uint32_t>( d_mipLevels );
@@ -71,7 +71,7 @@ export struct BspTextureImage final {
         const auto stagingSize = computeStagingSize( texture );
 
         initBuffer( stagingSize );
-        fillBuffer( texture, palette, masked );
+        fillBuffer( texture, palette );
 
         initImage();
         initImageView();
@@ -172,7 +172,7 @@ private:
 
     // Expands every mip level through QImage and copies the RGBA bytes into
     // the staging buffer, one level after another at a running offset.
-    auto fillBuffer( const BspTexture& texture, const std::array<std::byte, 768>& palette, const bool masked ) -> void {
+    auto fillBuffer( const BspTexture& texture, const std::array<std::byte, 768>& palette ) -> void {
         void* mappedPtr{};
         vmaMapMemory( Context::instance().allocator(), _bufferAllocation, &mappedPtr );
 
@@ -183,7 +183,7 @@ private:
             const auto levelHeight = std::max( texture._height >> i, 1u );
 
             auto levelImage = QImage{ static_cast<int32_t>( levelWidth ), static_cast<int32_t>( levelHeight ),
-                                      texture._pixels[i], palette, masked };
+                                      texture._pixels[i], palette, texture._masked };
 
             const auto levelSize = static_cast<VkDeviceSize>( levelWidth ) * static_cast<VkDeviceSize>( levelHeight ) *
                                    static_cast<VkDeviceSize>( d_bytesPerTexel );
