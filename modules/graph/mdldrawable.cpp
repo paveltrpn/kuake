@@ -135,8 +135,8 @@ private:
 
 private:
     std::unique_ptr<MdlBuffer> _buffer{};
-
     std::unique_ptr<TextureImage> _texture{};
+
     VkSampler _sampler{ VK_NULL_HANDLE };
     VkDescriptorSet _descSet{ VK_NULL_HANDLE };
 

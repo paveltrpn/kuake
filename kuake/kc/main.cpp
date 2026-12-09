@@ -98,10 +98,8 @@ auto main( int argc, char** argv ) -> int {
         }
 
         try {
-            serverProcess = std::make_shared<tire::Process>( tire::Scheduler::ptr() );
-
             // The paks directory is passed quoted.
-            serverProcess->start( path.string(), "--pakpath \"" + idPath.string() + "\"" );
+            serverProcess = std::make_shared<tire::Process>( path.string(), "--pakpath \"" + idPath.string() + "\"" );
         } catch ( const std::exception& e ) {
             std::println( "Server process start exception:\n{}!", e.what() );
             finalize();
