@@ -197,7 +197,7 @@ private:
 
         const auto age = Time::sysDoubleTime() - static_cast<double>( *keepalive );
 
-        log::info( "Kkeepalive received, time = {:.3f} s, age = {:.3f} s", *keepalive, age );
+        // log::info( "Kkeepalive received, time = {:.3f} s, age = {:.3f} s", *keepalive, age );
 
         // The reply carries the server's own time reading, not the
         // received one. A UV_ENOTCONN send is silent, there is no
@@ -217,7 +217,8 @@ private:
             log::warning( "Keepalive send failed: {}", uv_strerror( sendStatus ) );
         } else if ( sendStatus == 0 ) {
             ++_keepaliveCount;
-            log::info( "Keepalive #{} sent, time = {:.3f} s", _keepaliveCount, now );
+
+            // log::info( "Keepalive #{} sent, time = {:.3f} s", _keepaliveCount, now );
         }
     }
 
