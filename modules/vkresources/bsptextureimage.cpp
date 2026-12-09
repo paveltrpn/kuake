@@ -336,6 +336,7 @@ private:
 
 private:
     uint32_t _mipLevels{ d_mipLevels };
+
     VkFormat _imageFormat{};
     VkExtent3D _imageExtent{};
 
