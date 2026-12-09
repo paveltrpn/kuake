@@ -14,6 +14,7 @@ module;
 #include <string_view>
 #include <utility>
 #include <vector>
+#include <format>
 
 export module bsp : bsp;
 
@@ -41,6 +42,81 @@ export struct CollideWorld {
     std::vector<BspModel> _models{};
     std::optional<SpawnPointSct> _spawn{};
 };
+
+// Parse failure reasons of the Bsp blob loader, reported through
+// bspParseErrorMessage.
+export enum class BspParseError {
+    //
+    SUCCESS = 0,
+    DATA_TOO_SMALL,
+    BAD_VERSION,
+    TRUNCATED_DATA,
+    BAD_LUMP_SIZE,
+    BAD_REFERENCE,
+};
+
+// Reads one lump of T elements out of the raw BSP data blob: bounds are
+// checked against the data size, the lump size must be a multiple of the
+// element size and the bytes are copied into a fresh vector.
+export template <typename T>
+auto readLump( std::span<const std::byte> data, const BspLumpEntry& entry )
+    -> std::expected<std::vector<T>, BspParseError> {
+    if ( ( entry._offset < 0 ) || ( entry._size < 0 ) ) {
+        return std::unexpected( BspParseError::TRUNCATED_DATA );
+    }
+
+    const auto offset = static_cast<size_t>( entry._offset );
+    const auto size = static_cast<size_t>( entry._size );
+
+    if ( ( offset > data.size() ) || ( size > data.size() - offset ) ) {
+        return std::unexpected( BspParseError::TRUNCATED_DATA );
+    }
+
+    if ( ( size % sizeof( T ) ) != 0 ) {
+        return std::unexpected( BspParseError::BAD_LUMP_SIZE );
+    }
+
+    auto elements = std::vector<T>{};
+
+    // Приёмник — живой и выровненный. elements.resize(...) value-инициализирует
+    // элементы, время жизни объектов уже началось. memcpy в уже созданный trivially copyable объект — легальный
+    // способ присвоить ему значение по битам.
+    elements.resize( size / sizeof( T ) );
+
+    if ( size > 0 ) {
+        std::memcpy( elements.data(), data.data() + offset, size );
+    }
+
+    return elements;
+}
+
+export auto bspParseErrorMessage( BspParseError error, int32_t version ) -> std::string {
+    switch ( error ) {
+        case BspParseError::DATA_TOO_SMALL: {
+            return std::format( "bsp: data too small: header requires {} bytes", sizeof( BspHeader ) );
+        }
+
+        case BspParseError::BAD_VERSION: {
+            return std::format( "bsp: unsupported version: {}, expected {}", version, d_bspVersion );
+        }
+
+        case BspParseError::TRUNCATED_DATA: {
+            return std::format( "bsp: truncated data, lump or texture data exceeds file bounds" );
+        }
+
+        case BspParseError::BAD_LUMP_SIZE: {
+            return std::format( "bsp: lump size is not a multiple of the element size" );
+        }
+
+        case BspParseError::BAD_REFERENCE: {
+            return std::format( "bsp: index reference out of range" );
+        }
+
+        default: {
+            return std::format( "bsp: unknown parsing error" );
+        }
+    }
+}
 
 // ============================================================================
 // ============== Bsp =========================================================
