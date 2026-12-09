@@ -316,6 +316,8 @@ export using vector3i = vector3<int32_t>;
 // Quake 1 packed version.
 export using vector3u8 = vector3<uint8_t>;
 
+export using vector3i16 = vector3<int16_t>;
+
 // Free functions.
 
 export template <typename T>

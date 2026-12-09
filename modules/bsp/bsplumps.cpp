@@ -20,13 +20,11 @@ namespace tire {
 using namespace algebra;
 
 // Vertex position.
-// Size 12 bytes, alignment 4, trivially copyable.
 export struct DVertex {
     vector3f _point{};
 };
 
 // Plane definition.
-// Size 20 bytes, alignment 4, trivially copyable.
 export struct DPlane {
     vector3f _normal{};
     float _dist{};
@@ -34,7 +32,6 @@ export struct DPlane {
 };
 
 // Face, 16-bit fields.
-// Size 20 bytes, alignment 4, trivially copyable.
 export struct DsFace {
     int16_t _planeNum{};
     int16_t _side{};
@@ -71,7 +68,6 @@ export struct DlFace {
 };
 
 // Sub-model with its own BSP tree, bounds and hull roots.
-// Size 64 bytes, alignment 4, trivially copyable.
 export struct DModel {
     vector3f _mins{};
     vector3f _maxs{};
@@ -94,7 +90,6 @@ export struct DMiptexLump {
 };
 
 // Texture mapping info for a face.
-// Size 40 bytes, alignment 4, trivially copyable.
 export struct TexInfo {
     // [s/t][xyz offset]
     std::array<vector4f, 2> _vecs{};
@@ -104,7 +99,6 @@ export struct TexInfo {
 };
 
 // Texture with four mip levels.
-// Size 40 bytes, alignment 4, trivially copyable.
 export struct Miptex {
     std::array<char, 16> _name{};
     uint32_t _width{};
@@ -198,6 +192,30 @@ export struct DlEdge {
 
 // Leaf 0 is the generic CONTENTS_SOLID leaf, used for all solid areas, all
 // other leafs need visibility info.
+template <typename IT, typename BT>
+struct BspLeaf {
+    int32_t _contents{};
+
+    // -1 = no visibility info
+    int32_t _visOffset{};
+
+    // for frustum culling
+    BT _mins{};
+    BT _maxs{};
+
+    IT _firstMarkSurface{};
+    IT _numMarkSurfaces{};
+
+    std::array<uint8_t, d_numAmbients> _ambientLevel{};
+};
+
+// Vanilla.
+export using BspLeafShort = BspLeaf<int16_t, vector3i16>;
+// BSP tree leaf, 32-bit indices.
+export using BspLeafInt = BspLeaf<int32_t, vector3i16>;
+// BSP tree leaf, 32-bit indices, float bounds.
+export using BspLeafIntFloat = BspLeaf<int32_t, vector3f>;
+
 // Size 28 bytes, alignment 4, trivially copyable.
 export struct DsLeaf {
     int32_t _contents{};

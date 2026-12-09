@@ -273,6 +273,8 @@ export using vector2l = vector2<long long>;
 export using vector2f = vector2<float>;
 export using vector2d = vector2<double>;
 
+export using vector2i16 = vector2<int16_t>;
+
 // Free functions.
 
 export template <typename T>
