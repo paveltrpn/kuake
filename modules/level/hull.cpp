@@ -9,6 +9,8 @@ export module level : hull;
 import algebra;
 import bsp;
 
+import : collideworld;
+
 namespace tire {
 
 using namespace algebra;

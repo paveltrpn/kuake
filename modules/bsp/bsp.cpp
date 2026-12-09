@@ -33,16 +33,6 @@ using namespace algebra;
 // Atlas texture width in texels, one texel holds one 16x16 luxel sample.
 constexpr auto d_bspAtlasWidth = uint32_t{ 2048 };
 
-// Plain collision data cut of a parsed BSP map: planes, clipnode trees,
-// models and the spawn spot found in the parsed entities, built and handed
-// out by Bsp.
-export struct CollideWorld {
-    std::vector<BspPlane> _planes{};
-    std::vector<BspClipNodeShort> _clipNodes{};
-    std::vector<BspModel> _models{};
-    std::optional<SpawnPointSct> _spawn{};
-};
-
 // Parse failure reasons of the Bsp blob loader, reported through
 // bspParseErrorMessage.
 export enum class BspParseError {
@@ -157,6 +147,18 @@ public:
     }
 
     [[nodiscard]]
+    auto clipNodes() const -> std::vector<BspClipNodeShort> {
+        //
+        return _clipNodes;
+    }
+
+    [[nodiscard]]
+    auto models() const -> std::vector<BspModel> {
+        //
+        return _models;
+    }
+
+    [[nodiscard]]
     auto vertices() const -> std::vector<BspVertex> {
         //
         return _vertices;
@@ -229,19 +231,6 @@ public:
     auto targetnameGet( std::string_view name ) const -> std::optional<EntityRawData> {
         //
         return findEntity( "targetname", name );
-    }
-
-    // Collision data cut of the parsed map: planes, clipnode trees, models
-    // and the spawn spot found in the entities, copied out for headless
-    // consumers like the server.
-    [[nodiscard]]
-    auto collideWorld() const -> CollideWorld {
-        return CollideWorld{
-            ._planes = _planes,
-            ._clipNodes = _clipNodes,
-            ._models = _models,
-            ._spawn = findSpawnPoint( _entities ),
-        };
     }
 
     // Lightmap atlas built at parse time: per-face luxel extents, shelf

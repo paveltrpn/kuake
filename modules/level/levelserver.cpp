@@ -9,6 +9,7 @@ export module level : levelserver;
 
 import : level;
 import : hull;
+import : collideworld;
 import bsp;
 
 namespace tire {
@@ -38,7 +39,11 @@ export struct LevelServer final : Level {
         //
         loadMapBsp( levelName );
 
-        _world = _level->collideWorld();
+        _world = CollideWorld{};
+        _world._planes = _level->planes();
+        _world._clipNodes = _level->clipNodes();
+        _world._models = _level->models();
+        _world._spawn = findSpawnPoint( _level->entities() );
     }
 
     // Drops the collision world and the parsed bsp map data.
