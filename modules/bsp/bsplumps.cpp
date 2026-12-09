@@ -114,9 +114,9 @@ struct BspClipNode {
 };
 
 // Vanilla 16-bit children.
-export using BspClipNodeShort = BspClipNode<uint16_t>;
+export using BspClipNodeShort = BspClipNode<int16_t>;
 // 32-bit children.
-export using BspClipNodeInt = BspClipNode<uint32_t>;
+export using BspClipNodeInt = BspClipNode<int32_t>;
 
 // Edge, a vertex pair. Edge 0 is never used, because negative edge nums
 // are used for counterclockwise use of the edge in a face.

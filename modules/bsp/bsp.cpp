@@ -438,10 +438,17 @@ private:
         _clipNodes = std::move( clipNodes.value() );
 
         // Every clipnode plane reference must land inside the planes lump,
-        // negative children are leaf contents and stay unchecked.
+        // non-negative children must land inside the clipnodes lump, negative
+        // children are leaf contents and stay unchecked.
         for ( const auto& clipNode : _clipNodes ) {
             if ( ( clipNode._planeNum < 0 ) || ( static_cast<size_t>( clipNode._planeNum ) >= _planes.size() ) ) {
                 return std::unexpected( BspParseError::BAD_REFERENCE );
+            }
+
+            for ( const auto child : clipNode._children ) {
+                if ( ( child >= 0 ) && ( static_cast<size_t>( child ) >= _clipNodes.size() ) ) {
+                    return std::unexpected( BspParseError::BAD_REFERENCE );
+                }
             }
         }
 
