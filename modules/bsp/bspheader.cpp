@@ -6,33 +6,62 @@ export module bsp : bspheader;
 
 namespace tire {
 
-// Directory entry.
-// Size 8 bytes, alignment 4, trivially copyable.
-export struct DEntry {
-    int32_t _offset{};  // Offset to entry, in bytes, from start of file
-    int32_t _size{};    // Size of entry in file, in bytes
+export struct BspLumpEntry {
+    // Offset to entry, in bytes, from start of file
+    int32_t _offset{};
+
+    // Size of entry in file, in bytes
+    int32_t _size{};
 };
 
-// BSP file header.
-// Size 124 bytes, alignment 4, trivially copyable.
-export struct DHeader {
-    int32_t _version{};  // Model version, must be 0x17 (23)
+export struct BspHeader {
+    // Model version, must be (29)
+    int32_t _version{};
 
-    DEntry _entities{};   // List of Entities
-    DEntry _planes{};     // Map Planes. numplanes = size/sizeof(Plane)
-    DEntry _miptex{};     // Wall Textures
-    DEntry _vertices{};   // Map Vertices. numvertices = size/sizeof(Vertex)
-    DEntry _visilist{};   // Leaves Visibility lists
-    DEntry _nodes{};      // BSP Nodes. numnodes = size/sizeof(Node)
-    DEntry _texinfo{};    // Texture Info for faces. numtexinfo = size/sizeof(TexInfo)
-    DEntry _faces{};      // Faces of each surface. numfaces = size/sizeof(Face)
-    DEntry _lightmaps{};  // Wall Light Maps
-    DEntry _clipnodes{};  // Clip nodes, for Models. numclips = size/sizeof(ClipNode)
-    DEntry _leaves{};     // BSP Leaves. numleaves = size/sizeof(Leaf)
-    DEntry _lface{};      // List of Faces
-    DEntry _edges{};      // Edges of faces. numedges = size/sizeof(Edge)
-    DEntry _ledges{};     // List of Edges
-    DEntry _models{};     // List of Models. nummodels = size/sizeof(Model)
+    // List of Entities
+    BspLumpEntry _entities{};
+
+    // Map Planes. numplanes = size/sizeof(Plane)
+    BspLumpEntry _planes{};
+
+    // Wall Textures
+    BspLumpEntry _miptex{};
+
+    // Map Vertices. numvertices = size/sizeof(Vertex)
+    BspLumpEntry _vertices{};
+
+    // Leaves Visibility lists
+    BspLumpEntry _visilist{};
+
+    // BSP Nodes. numnodes = size/sizeof(Node)
+    BspLumpEntry _nodes{};
+
+    // Texture Info for faces. numtexinfo = size/sizeof(TexInfo)
+    BspLumpEntry _texinfo{};
+
+    // Faces of each surface. numfaces = size/sizeof(Face)
+    BspLumpEntry _faces{};
+
+    // Wall Light Maps
+    BspLumpEntry _lightmaps{};
+
+    // Clip nodes, for Models. numclips = size/sizeof(ClipNode)
+    BspLumpEntry _clipnodes{};
+
+    // BSP Leaves. numleaves = size/sizeof(Leaf)
+    BspLumpEntry _leaves{};
+
+    // List of Faces
+    BspLumpEntry _lface{};
+
+    // Edges of faces. numedges = size/sizeof(Edge)
+    BspLumpEntry _edges{};
+
+    // List of Edges
+    BspLumpEntry _ledges{};
+
+    // List of Models. nummodels = size/sizeof(Model)
+    BspLumpEntry _models{};
 };
 
 }  // namespace tire

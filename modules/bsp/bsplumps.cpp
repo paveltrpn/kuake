@@ -265,7 +265,8 @@ export enum class BspParseError {
 // checked against the data size, the lump size must be a multiple of the
 // element size and the bytes are copied into a fresh vector.
 export template <typename T>
-auto readLump( std::span<const std::byte> data, const DEntry& entry ) -> std::expected<std::vector<T>, BspParseError> {
+auto readLump( std::span<const std::byte> data, const BspLumpEntry& entry )
+    -> std::expected<std::vector<T>, BspParseError> {
     if ( ( entry._offset < 0 ) || ( entry._size < 0 ) ) {
         return std::unexpected( BspParseError::TruncatedData );
     }
@@ -300,7 +301,7 @@ auto readLump( std::span<const std::byte> data, const DEntry& entry ) -> std::ex
 export auto bspParseErrorMessage( BspParseError error, int32_t version ) -> std::string {
     switch ( error ) {
         case BspParseError::DataTooSmall: {
-            return std::format( "bsp: data too small: header requires {} bytes", sizeof( DHeader ) );
+            return std::format( "bsp: data too small: header requires {} bytes", sizeof( BspHeader ) );
         }
 
         case BspParseError::BadVersion: {

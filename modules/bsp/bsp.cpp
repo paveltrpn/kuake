@@ -69,7 +69,7 @@ public:
     ~Bsp() = default;
 
     [[nodiscard]]
-    auto header() const -> DHeader {
+    auto header() const -> BspHeader {
         //
         return _bspHeader;
     }
@@ -570,7 +570,7 @@ private:
     }
 
     auto parse() -> std::expected<void, BspParseError> {
-        if ( _bspData.size() < sizeof( DHeader ) ) {
+        if ( _bspData.size() < sizeof( BspHeader ) ) {
             return std::unexpected( BspParseError::DataTooSmall );
         }
 
@@ -754,7 +754,7 @@ private:
     // Binary BSP data blob.
     std::vector<std::byte> _bspData{};
 
-    DHeader _bspHeader{};
+    BspHeader _bspHeader{};
 
     std::vector<DPlane> _planes{};
     std::vector<DVertex> _vertices{};
