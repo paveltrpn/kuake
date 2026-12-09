@@ -24,10 +24,20 @@ using namespace algebra;
 
 // Texture mapping info for a face.
 struct TexInfo {
-    // [s/t][xyz offset]
+    // Two vector4f rows ([s/t][xyz offset]): texture axes.
+    // Each row is the texture's S or T unit vector in world space.
+    // The 4th component is the projection offset.
+    // So:
+    // u = dot(vertex, s_vec) + s_offset,
+    // v = dot(vertex, t_vec) + t_offset
+    // gives texture coordinates.
     std::array<vector4f, 2> _vecs{};
 
+    // Index into the miptex lump (the texture directory),
+    // identifying which Miptex (name, size, mip offsets) this face uses.
     int32_t _miptex{};
+
+    // surface/texture flags (e.g. sky, liquid, turbulence — engine-specific semantics).
     int32_t _flags{};
 };
 
@@ -49,14 +59,17 @@ struct BspMiptexLump {
     std::array<int32_t, 4> _dataOfs{};
 };
 
-// Raw palettized texture, all four mip levels are kept.
+// Raw palettized texture data, all four mip levels are kept.
 export struct BspTexture {
     // Masked '{' prefix stripped.
     std::string _name{};
 
+    // True when the original name had that { prefix.
+    // Such textures use the palette's last entry as transparent.
     bool _masked{};
 
-    // Size of level 0 mip level.
+    // Dimensions of mip level 0.
+    // Each deeper mip level is quarter the pixels of the previous one.
     uint32_t _width{};
     uint32_t _height{};
 
