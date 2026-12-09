@@ -20,70 +20,71 @@ import : mdldef;
 namespace tire {
 
 enum class MdlParseError {
-    Success = 0,
-    DataTooSmall,
-    BadMagic,
-    UnsupportedVersion,
-    NoSkins,
-    InvalidSkinDimensions,
-    NoVertices,
-    NoTriangles,
-    NoFrames,
-    TruncatedData,
-    InvalidSkinGroupCount,
-    InvalidFrameGroupCount,
-    TrailingBytes
+    //
+    SUCCESS = 0,
+    DATA_TOO_SMALL,
+    BAD_MAGIC,
+    UNSUPPORTED_VERSION,
+    NO_SKINS,
+    INVALID_SKIN_DIMENSIONS,
+    NO_VERTICES,
+    NO_TRIANGLES,
+    NO_FRAMES,
+    TRUNCATED_DATA,
+    INVALID_SKIN_GROUP_COUNT,
+    INVALID_FRAME_GROUP_COUNT,
+    TRAILING_BYTES,
 };
 
 static auto mdlParseErrorMessage( MdlParseError error, const MdlHeader& hdr, size_t dataSize, size_t offset )
     -> std::string {
     switch ( error ) {
-        case MdlParseError::DataTooSmall: {
+        case MdlParseError::DATA_TOO_SMALL: {
             return std::format( "mdl: data too small: {} bytes, header requires {} bytes", dataSize,
                                 sizeof( MdlHeader ) );
         }
 
-        case MdlParseError::BadMagic: {
+        case MdlParseError::BAD_MAGIC: {
             return std::format( "mdl: bad magic, not an MDL file: {}", hdr._ident );
         }
 
-        case MdlParseError::UnsupportedVersion: {
+        case MdlParseError::UNSUPPORTED_VERSION: {
             return std::format( "mdl: unsupported version: {}", hdr._version );
         }
 
-        case MdlParseError::NoSkins: {
+        case MdlParseError::NO_SKINS: {
             return std::format( "mdl: model has no skins" );
         }
 
-        case MdlParseError::InvalidSkinDimensions: {
+        case MdlParseError::INVALID_SKIN_DIMENSIONS: {
             return std::format( "mdl: invalid skin dimensions {}x{}", hdr._skinWidth, hdr._skinHeight );
         }
 
-        case MdlParseError::NoVertices: {
+        case MdlParseError::NO_VERTICES: {
             return std::format( "mdl: model has no vertices" );
         }
 
-        case MdlParseError::NoTriangles: {
+        case MdlParseError::NO_TRIANGLES: {
             return std::format( "mdl: model has no triangles" );
         }
 
-        case MdlParseError::NoFrames: {
+        case MdlParseError::NO_FRAMES: {
             return std::format( "mdl: model has no frames" );
         }
 
-        case MdlParseError::TruncatedData: {
+        case MdlParseError::TRUNCATED_DATA: {
             return std::format( "mdl: truncated data: needed more bytes at offset {}, {} available", offset, dataSize );
         }
 
-        case MdlParseError::InvalidSkinGroupCount: {
+        case MdlParseError::INVALID_SKIN_GROUP_COUNT: {
             return std::format( "mdl: skin group has < 1 images, at least 1 required" );
         }
 
-        case MdlParseError::InvalidFrameGroupCount: {
+        case MdlParseError::INVALID_FRAME_GROUP_COUNT: {
             return std::format( "mdl: frame group has < 1 poses, at least 1 required" );
         }
 
-        case MdlParseError::TrailingBytes: {
+        case MdlParseError::TRAILING_BYTES: {
             return std::format( "mdl: trailing bytes after frames: {} extra", dataSize - offset );
         }
 
@@ -217,7 +218,7 @@ private:
 
     auto require( size_t count ) const -> std::expected<void, MdlParseError> {
         if ( ( _offset + count ) > _data.size() ) {
-            return std::unexpected( MdlParseError::TruncatedData );
+            return std::unexpected( MdlParseError::TRUNCATED_DATA );
         }
 
         return {};
@@ -261,7 +262,7 @@ private:
                 }
 
                 if ( count.value() < 1 ) {
-                    return std::unexpected( MdlParseError::InvalidSkinGroupCount );
+                    return std::unexpected( MdlParseError::INVALID_SKIN_GROUP_COUNT );
                 }
 
                 const auto images = static_cast<size_t>( count.value() );
@@ -441,7 +442,7 @@ private:
                 }
 
                 if ( count.value() < 1 ) {
-                    return std::unexpected( MdlParseError::InvalidFrameGroupCount );
+                    return std::unexpected( MdlParseError::INVALID_FRAME_GROUP_COUNT );
                 }
 
                 const auto poses = static_cast<size_t>( count.value() );
@@ -492,37 +493,37 @@ private:
     // and checks for trailing bytes, propagating the first inner error.
     auto parse() -> std::expected<void, MdlParseError> {
         if ( _data.size() < sizeof( MdlHeader ) ) {
-            return std::unexpected( MdlParseError::DataTooSmall );
+            return std::unexpected( MdlParseError::DATA_TOO_SMALL );
         }
 
         std::memcpy( &_mdlHeader, _data.data(), sizeof( MdlHeader ) );
 
         if ( _mdlHeader._ident != d_mdlMagic ) {
-            return std::unexpected( MdlParseError::BadMagic );
+            return std::unexpected( MdlParseError::BAD_MAGIC );
         }
 
         if ( _mdlHeader._version != 6 ) {
-            return std::unexpected( MdlParseError::UnsupportedVersion );
+            return std::unexpected( MdlParseError::UNSUPPORTED_VERSION );
         }
 
         if ( _mdlHeader._numSkins < 1 ) {
-            return std::unexpected( MdlParseError::NoSkins );
+            return std::unexpected( MdlParseError::NO_SKINS );
         }
 
         if ( ( _mdlHeader._skinWidth < 1 ) || ( _mdlHeader._skinHeight < 1 ) ) {
-            return std::unexpected( MdlParseError::InvalidSkinDimensions );
+            return std::unexpected( MdlParseError::INVALID_SKIN_DIMENSIONS );
         }
 
         if ( _mdlHeader._numVerts < 1 ) {
-            return std::unexpected( MdlParseError::NoVertices );
+            return std::unexpected( MdlParseError::NO_VERTICES );
         }
 
         if ( _mdlHeader._numTris < 1 ) {
-            return std::unexpected( MdlParseError::NoTriangles );
+            return std::unexpected( MdlParseError::NO_TRIANGLES );
         }
 
         if ( _mdlHeader._numFrames < 1 ) {
-            return std::unexpected( MdlParseError::NoFrames );
+            return std::unexpected( MdlParseError::NO_FRAMES );
         }
 
         const auto headerSkipped = skip( sizeof( MdlHeader ) );
@@ -531,25 +532,25 @@ private:
             return std::unexpected( headerSkipped.error() );
         }
 
-        const auto skins = parseSkins( _mdlHeader._numSkins, _mdlHeader._skinWidth, _mdlHeader._skinHeight );
+        auto skins = parseSkins( _mdlHeader._numSkins, _mdlHeader._skinWidth, _mdlHeader._skinHeight );
 
         if ( !skins.has_value() ) {
             return std::unexpected( skins.error() );
         }
 
-        const auto texCoords = parseTexCoords( _mdlHeader._numVerts );
+        auto texCoords = parseTexCoords( _mdlHeader._numVerts );
 
         if ( !texCoords.has_value() ) {
             return std::unexpected( texCoords.error() );
         }
 
-        const auto triangles = parseTriangles( _mdlHeader._numTris );
+        auto triangles = parseTriangles( _mdlHeader._numTris );
 
         if ( !triangles.has_value() ) {
             return std::unexpected( triangles.error() );
         }
 
-        const auto frames = parseFrames( _mdlHeader._numVerts, _mdlHeader._numFrames );
+        auto frames = parseFrames( _mdlHeader._numVerts, _mdlHeader._numFrames );
 
         if ( !frames.has_value() ) {
             return std::unexpected( frames.error() );
@@ -561,7 +562,7 @@ private:
         _frames = std::move( frames.value() );
 
         if ( _offset != _data.size() ) {
-            return std::unexpected( MdlParseError::TrailingBytes );
+            return std::unexpected( MdlParseError::TRAILING_BYTES );
         }
 
         return {};
