@@ -159,22 +159,19 @@ export struct Dl2Node {
     uint32_t _numFaces{};
 };
 
-// Clip tree node, 16-bit children.
-// Size 8 bytes, alignment 4, trivially copyable.
-export struct DsClipNode {
+// Clip tree node.
+template <typename IT>
+struct BspClipNode {
     int32_t _planeNum{};
 
     // negative numbers are contents
-    std::array<int16_t, 2> _children{};
+    std::array<IT, 2> _children{};
 };
 
-// Clip tree node, 32-bit children.
-export struct DlClipNode {
-    int32_t _planeNum{};
-
-    // negative numbers are contents
-    std::array<int32_t, 2> _children{};
-};
+// Vanilla 16-bit children.
+export using BspClipNodeShort = BspClipNode<uint16_t>;
+// 32-bit children.
+export using BspClipNodeInt = BspClipNode<uint32_t>;
 
 // Edge, a vertex pair. Edge 0 is never used, because negative edge nums
 // are used for counterclockwise use of the edge in a face.

@@ -32,7 +32,7 @@ export struct TracePlaneSct {
 export struct HullSct {
     int32_t _firstClipNode{};
 
-    std::span<const DsClipNode> _clipNodes{};
+    std::span<const BspClipNodeShort> _clipNodes{};
     std::span<const DPlane> _planes{};
 
     vector3f _clipMins{};
@@ -45,7 +45,7 @@ export struct HullSct {
 export auto worldHull( const CollideWorld& world ) -> HullSct {
     return HullSct{
         ._firstClipNode = world._models.front()._headnode[1],
-        ._clipNodes = std::span<const DsClipNode>{ world._clipNodes.data(), world._clipNodes.size() },
+        ._clipNodes = std::span<const BspClipNodeShort>{ world._clipNodes.data(), world._clipNodes.size() },
         ._planes = std::span<const DPlane>{ world._planes.data(), world._planes.size() },
         ._clipMins = { -16.0f, -16.0f, -24.0f },
         ._clipMaxs = { 16.0f, 16.0f, 32.0f },

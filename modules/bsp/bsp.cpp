@@ -37,7 +37,7 @@ constexpr auto d_bspAtlasWidth = uint32_t{ 2048 };
 // out by Bsp.
 export struct CollideWorld {
     std::vector<DPlane> _planes{};
-    std::vector<DsClipNode> _clipNodes{};
+    std::vector<BspClipNodeShort> _clipNodes{};
     std::vector<DModel> _models{};
     std::optional<SpawnPointSct> _spawn{};
 };
@@ -692,7 +692,7 @@ private:
             }
         }
 
-        auto clipNodes = readLump<DsClipNode>( _bspData, _bspHeader._clipnodes );
+        auto clipNodes = readLump<BspClipNodeShort>( _bspData, _bspHeader._clipnodes );
 
         if ( !clipNodes.has_value() ) {
             return std::unexpected( clipNodes.error() );
@@ -769,7 +769,7 @@ private:
     std::vector<EntityRawData> _entities{};
     std::vector<std::byte> _visibility{};
     std::vector<DsNode> _nodes{};
-    std::vector<DsClipNode> _clipNodes{};
+    std::vector<BspClipNodeShort> _clipNodes{};
     std::vector<BspLeafShort> _leaves{};
     std::vector<uint16_t> _markFaces{};
     std::vector<DModel> _models{};
