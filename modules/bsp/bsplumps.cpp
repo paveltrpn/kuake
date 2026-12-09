@@ -22,7 +22,7 @@ using namespace algebra;
 // === Texture related data ===
 
 // Texture mapping info for a face.
-export struct TexInfo {
+struct TexInfo {
     // [s/t][xyz offset]
     std::array<vector4f, 2> _vecs{};
 
@@ -31,7 +31,7 @@ export struct TexInfo {
 };
 
 // Texture with four mip levels.
-export struct Miptex {
+struct Miptex {
     std::array<char, 16> _name{};
     uint32_t _width{};
     uint32_t _height{};
@@ -41,7 +41,7 @@ export struct Miptex {
 };
 
 // Texture lump directory, offsets to miptex structs.
-export struct BspMiptexLump {
+struct BspMiptexLump {
     int32_t _numMiptex{};
 
     // [nummiptex]
@@ -51,9 +51,12 @@ export struct BspMiptexLump {
 // Raw palettized texture, only the level 0 mip bytes are kept.
 export struct BspTexture {
     std::array<char, 16> _name{};
+
+    // Size of level 0 mip level.
     uint32_t _width{};
     uint32_t _height{};
-    std::vector<std::byte> _pixels{};
+
+    std::array<std::vector<std::byte>, d_mipLevels> _pixels{};
 };
 
 // === Geometry related data ===
