@@ -176,19 +176,18 @@ export struct DlClipNode {
     std::array<int32_t, 2> _children{};
 };
 
-// Edge, 16-bit vertex pair. Edge 0 is never used, because negative edge nums
+// Edge, a vertex pair. Edge 0 is never used, because negative edge nums
 // are used for counterclockwise use of the edge in a face.
-// Size 4 bytes, alignment 2, trivially copyable.
-export struct DsEdge {
+template <typename IT>
+struct BspEdge {
     // vertex numbers
-    std::array<uint16_t, 2> _v{};
+    std::array<IT, 2> _v{};
 };
 
+// Vanilla edge, 16-bit vertex pair.
+export using BspEdgeShort = BspEdge<uint16_t>;
 // Edge, 32-bit vertex pair.
-export struct DlEdge {
-    // vertex numbers
-    std::array<uint32_t, 2> _v{};
-};
+export using BspEdgeInt = BspEdge<uint32_t>;
 
 // Leaf 0 is the generic CONTENTS_SOLID leaf, used for all solid areas, all
 // other leafs need visibility info.

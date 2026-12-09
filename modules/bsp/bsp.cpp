@@ -99,7 +99,7 @@ public:
     }
 
     [[nodiscard]]
-    auto edges() const -> std::vector<DsEdge> {
+    auto edges() const -> std::vector<BspEdgeShort> {
         //
         return _edges;
     }
@@ -612,7 +612,7 @@ private:
 
         _faces = std::move( faces.value() );
 
-        auto edges = readLump<DsEdge>( _bspData, _bspHeader._edges );
+        auto edges = readLump<BspEdgeShort>( _bspData, _bspHeader._edges );
 
         if ( !edges.has_value() ) {
             return std::unexpected( edges.error() );
@@ -760,7 +760,7 @@ private:
     std::vector<DVertex> _vertices{};
     std::vector<TexInfo> _texInfo{};
     std::vector<DsFace> _faces{};
-    std::vector<DsEdge> _edges{};
+    std::vector<BspEdgeShort> _edges{};
     std::vector<int32_t> _surfEdges{};
     std::vector<BspTexture> _textures{};
     std::vector<BspFace> _faceGeometry{};
