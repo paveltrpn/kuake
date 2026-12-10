@@ -7,6 +7,7 @@ module;
 #include <cstring>
 #include <utility>
 #include <vector>
+#include <ranges>
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vk_enum_string_helper.h>
@@ -234,13 +235,23 @@ private:
         const auto numVerts = static_cast<size_t>( mdl->header()._numVerts );
         const auto triangles = mdl->triangles();
 
-        // Flatten all poses of all frames into a single pose list.
+        // Flatten all poses of all frames into a single pose list.auto poses = std::vector<MdlSimpleFrame>{};
+
         auto poses = std::vector<MdlSimpleFrame>{};
         for ( const auto& frame : mdl->frames() ) {
             for ( const auto& pose : frame._frames ) {
                 poses.push_back( pose );
             }
         }
+
+        // Who the fuck thinking that this ranges version of code above
+        // is "simpler" and "cleaner"? Go fuck yourself!
+        //
+        // auto poses = mdl->frames() | std::views::transform( []( const MdlFrame& frame ) -> std::vector<MdlSimpleFrame> {
+        //                  //
+        //                  return frame._frames;
+        //              } ) |
+        //              std::views::join | std::ranges::to<std::vector>();
 
         for ( size_t poseIndex{ 0 }; const auto& pose : poses ) {
             auto poseData = static_cast<char*>( stagingMapped ) + poseIndex * _frameBytes;
