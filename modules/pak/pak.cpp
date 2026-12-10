@@ -7,7 +7,6 @@ module;
 #include <filesystem>
 #include <fstream>
 #include <optional>
-#include <print>
 #include <string_view>
 #include <unordered_map>
 #include <cstddef>
@@ -28,7 +27,6 @@ public:
     explicit Pak( const std::filesystem::path& path )
         : _path{ path }
         , _pakFile{ std::ifstream{ path, std::ios::binary } }
-        , _fileSize{}
         , _entries{}
         , _cache{} {
         //
@@ -67,9 +65,9 @@ public:
     }
 
     Pak( const Pak& rhs ) = delete;
-    Pak( Pak&& rhs ) = default;
+    Pak( Pak&& rhs ) noexcept = default;
     auto operator=( const Pak& rhs ) -> Pak& = delete;
-    auto operator=( Pak&& rhs ) -> Pak& = default;
+    auto operator=( Pak&& rhs ) noexcept -> Pak& = default;
 
     ~Pak() = default;
 
@@ -89,6 +87,7 @@ public:
     auto getLump( std::string_view name ) -> std::optional<std::vector<std::byte>> {
         const auto key = std::string{ name };
 
+        // Search in cache first...
         const auto cached = _cache.find( key );
 
         if ( cached != _cache.end() ) {
@@ -101,6 +100,7 @@ public:
             return std::nullopt;
         }
 
+        // ...otherwise read from file.
         const auto offset{ static_cast<size_t>( entry->_offset ) };
         const auto size{ static_cast<size_t>( entry->_size ) };
 
@@ -189,6 +189,7 @@ private:
 
     std::vector<PakEntry> _entries{};
 
+    // Already readed once lups cache, never flushed.
     std::unordered_map<std::string, std::vector<std::byte>> _cache{};
 };
 
