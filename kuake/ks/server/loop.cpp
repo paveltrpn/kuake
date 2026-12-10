@@ -31,6 +31,10 @@ auto KuakeServer::loop() -> int {
     // without a client dies after the timeout.
     _lastKeepaliveReceivedTime = Time::sysDoubleTime();
 
+    // ========== TODO: sv_user.c.h ===============
+    // qboolean SV_ReadClientMessage (void)
+    // ========== TODO: sv_user.h ===============
+
     while ( _isRun ) {
         const auto now = Time::sysDoubleTime();
 

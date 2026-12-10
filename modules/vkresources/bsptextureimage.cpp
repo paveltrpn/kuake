@@ -30,21 +30,17 @@ constexpr auto d_bytesPerTexel = uint32_t{ 4 };
 // ============================ BspTextureImage ===============================
 // ============================================================================
 
-// Device side copy of a parsed Quake 1 BspTexture. Expands every stored mip
-// level from palette indexed bytes to RGBA through QImage and uploads all
-// four file levels as-is into one sampled image, no mipmap generation, the
-// in-file chain already holds the levels. The level 0 dimensions define the
-// image extent, masked textures map palette index 255 to transparent.
 export struct BspTextureImage final {
     BspTextureImage() = delete;
     BspTextureImage( const BspTextureImage& other ) = delete;
 
-    BspTextureImage( BspTextureImage&& other ) noexcept {
-        _mipLevels = other._mipLevels;
-        _imageFormat = other._imageFormat;
-        _imageExtent = other._imageExtent;
+    BspTextureImage( BspTextureImage&& other ) noexcept
+        : _mipLevels{ other._mipLevels }
+        , _imageFormat{ other._imageFormat }
+        , _imageExtent{ other._imageExtent } {
+        //
+        _buffer = std::exchange( other._buffer, VK_NULL_HANDLE );
 
-        buffer = std::exchange( other.buffer, VK_NULL_HANDLE );
         _bufferAllocation = std::exchange( other._bufferAllocation, VK_NULL_HANDLE );
 
         _image = std::exchange( other._image, VK_NULL_HANDLE );
@@ -53,13 +49,10 @@ export struct BspTextureImage final {
         _imageView = std::exchange( other._imageView, VK_NULL_HANDLE );
     }
 
-    // Construct from a parsed BspTexture: every palette-indexed mip level is
-    // expanded through the Quake palette into RGBA and uploaded as-is, no
-    // mipmap generation.
     BspTextureImage( const BspTexture& texture, const std::array<std::byte, 768>& palette )
-        : _imageFormat{ VK_FORMAT_R8G8B8A8_SRGB } {
+        : _imageFormat{ VK_FORMAT_R8G8B8A8_SRGB }
+        , _mipLevels{ static_cast<uint32_t>( d_mipLevels ) } {
         //
-        _mipLevels = static_cast<uint32_t>( d_mipLevels );
 
         _imageExtent = VkExtent3D{
             //
@@ -96,7 +89,7 @@ export struct BspTextureImage final {
             _imageFormat = other._imageFormat;
             _imageExtent = other._imageExtent;
 
-            buffer = std::exchange( other.buffer, VK_NULL_HANDLE );
+            _buffer = std::exchange( other._buffer, VK_NULL_HANDLE );
             _bufferAllocation = std::exchange( other._bufferAllocation, VK_NULL_HANDLE );
 
             _image = std::exchange( other._image, VK_NULL_HANDLE );
@@ -124,7 +117,7 @@ export struct BspTextureImage final {
         auto device = Context::instance().device();
 
         vmaDestroyImage( allocator, _image, _imageAllocation );
-        vmaDestroyBuffer( allocator, buffer, _bufferAllocation );
+        vmaDestroyBuffer( allocator, _buffer, _bufferAllocation );
         vkDestroyImageView( device, _imageView, nullptr );
     }
 
@@ -160,7 +153,7 @@ private:
         };
 
         {
-            const auto err = vmaCreateBuffer( Context::instance().allocator(), &bufferInfo, &vmaallocInfo, &buffer,
+            const auto err = vmaCreateBuffer( Context::instance().allocator(), &bufferInfo, &vmaallocInfo, &_buffer,
                                               &_bufferAllocation, nullptr );
             if ( err != VK_SUCCESS ) {
                 // NOTE: fatal.
@@ -286,7 +279,7 @@ private:
         }
 
         // Copy the staging buffer into all mip levels.
-        vkCmdCopyBufferToImage( cBuf, buffer, _image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        vkCmdCopyBufferToImage( cBuf, _buffer, _image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                                 static_cast<uint32_t>( copyRegions.size() ), copyRegions.data() );
 
         const auto imageShaderBarrier = VkImageMemoryBarrier{
@@ -340,7 +333,7 @@ private:
     VkFormat _imageFormat{};
     VkExtent3D _imageExtent{};
 
-    VkBuffer buffer{ VK_NULL_HANDLE };
+    VkBuffer _buffer{ VK_NULL_HANDLE };
     VmaAllocation _bufferAllocation{ VK_NULL_HANDLE };
 
     VkImage _image{ VK_NULL_HANDLE };

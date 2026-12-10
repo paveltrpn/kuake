@@ -60,6 +60,17 @@ export enum SignonEnum {
     SENT = 16
 };
 
+// ========== TODO: protocol.h ===============
+// //
+// // client to server
+// //
+// #define clc_bad 0
+// #define clc_nop 1
+// #define clc_disconnect 2
+// #define clc_move 3       // [usercmd_t]
+// #define clc_stringcmd 4  // [string] message
+// ========== TODO: protocol.h ===============
+
 export constexpr auto d_sigonSpawnMe = uint32_t{ 1 };
 export constexpr auto d_sigonKickMe = uint32_t{ 2 };
 export constexpr auto d_sigonSpawnAccepted = uint32_t{ 3 };
