@@ -63,9 +63,9 @@ auto KuakeClient::eventWithKeycode( tire::KeyCode key, bool down, int keycode ) 
         }
     }
 
-    // Game input mode: presses and releases both reach the movement key
+    // Presses and releases both reach the movement key
     // queue, otherwise a key latches down forever. Keys consumed above
-    // returned early; untracked keys are ignored downstream by collect().
+    // returned early.
     if ( _inputTarget == InputTarget::GAME ) {
         _events.push( InputEventSct{ //
                                      ._type = InputEventType::KEY,

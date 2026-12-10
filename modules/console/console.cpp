@@ -340,7 +340,7 @@ export struct Console
     // Requests a transition to the previous page when the console is idle.
     auto prevPage() -> ConsolePagesList {
         const auto target = _activePage - 1;
-        if ( target < static_cast<int>( ConsolePagesList::CONSOLE ) ) {
+        if ( target < static_cast<int>( ConsolePagesList::PAGE_1 ) ) {
             return static_cast<ConsolePagesList>( _activePage );
         }
         requestPage( target );
