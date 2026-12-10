@@ -39,6 +39,7 @@ export struct BspTextureImage final {
         , _imageFormat{ other._imageFormat }
         , _imageExtent{ other._imageExtent } {
         //
+
         _buffer = std::exchange( other._buffer, VK_NULL_HANDLE );
 
         _bufferAllocation = std::exchange( other._bufferAllocation, VK_NULL_HANDLE );

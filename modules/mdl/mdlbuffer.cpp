@@ -44,40 +44,136 @@ namespace tire {
 //
 export struct MdlBuffer final {
     explicit MdlBuffer( std::shared_ptr<Mdl> mdl ) {
-        const auto header = mdl->header();
+        //
 
-        const auto numTris = static_cast<size_t>( header._numTris );
-        const auto numVerts = static_cast<size_t>( header._numVerts );
-        const auto skinWidth = static_cast<float>( header._skinWidth );
-        const auto skinHeight = static_cast<float>( header._skinHeight );
-
-        // Flatten all poses of all frames into a single pose list.
-        const auto& frames = mdl->frames();
-
-        auto poses = std::vector<MdlSimpleFrame>{};
-
-        for ( const auto& frame : frames ) {
+        // Count total frames number.
+        for ( const auto& frame : mdl->frames() ) {
             for ( const auto& pose : frame._frames ) {
-                poses.push_back( pose );
+                _framesCount++;
             }
         }
 
-        const auto poseCount = poses.size();
+        _frameVertexCount = mdl->header()._numTris * 3;
+        _frameBytes = _frameVertexCount * 6 * sizeof( float );
 
-        const auto triangles = mdl->triangles();
-        const auto texCoords = mdl->texCoords();
+        const auto posesSectionSize = _framesCount * _frameBytes;
+        const auto uvSectionSize = _frameVertexCount * 2 * sizeof( float );
 
-        _framesCount = poseCount;
-        _frameVertexCount = static_cast<uint32_t>( numTris * 3 );
+        const auto totalSize = posesSectionSize + uvSectionSize;
 
-        const auto frameVertexCount = static_cast<size_t>( _frameVertexCount );
+        // Pointer to buffer start position.
+        auto stagingMapped = allocate( totalSize );
 
-        _frameBytes = frameVertexCount * 6 * sizeof( float );
-        _framesSectionSize = poseCount * _frameBytes;
+        fillPosesPart( mdl, stagingMapped );
 
-        const auto uvSectionSize = frameVertexCount * 2 * sizeof( float );
-        const auto totalSize = _framesSectionSize + uvSectionSize;
+        // Advance buffer mapped pointer to uv data section start.
+        stagingMapped = static_cast<char*>( stagingMapped ) + posesSectionSize;
 
+        fillUVPart( mdl, stagingMapped );
+
+        // Blocking copy to device.
+        {
+            auto command = Context::instance().blockingCommandScope();
+            command.begin();
+
+            const auto region = VkBufferCopy{
+                //
+                .srcOffset = 0,
+                .dstOffset = 0,
+                .size = totalSize,
+            };
+
+            vkCmdCopyBuffer( command.buffer(), _stagingBuffer, _deviceBuffer, 1, &region );
+
+            command.end();
+        }
+
+        vmaDestroyBuffer( Context::instance().allocator(), _stagingBuffer, _stagingAllocation );
+
+        // TODO: remove it?
+        // _stagingBuffer = VK_NULL_HANDLE;
+        // _stagingAllocation = VK_NULL_HANDLE;
+    }
+
+    MdlBuffer( const MdlBuffer& other ) = delete;
+
+    MdlBuffer( MdlBuffer&& other ) noexcept {
+        _framesCount = std::exchange( other._framesCount, size_t{} );
+        _frameVertexCount = std::exchange( other._frameVertexCount, uint32_t{} );
+        _frameBytes = std::exchange( other._frameBytes, size_t{} );
+
+        _stagingBuffer = std::exchange( other._stagingBuffer, VK_NULL_HANDLE );
+        _stagingAllocation = std::exchange( other._stagingAllocation, VK_NULL_HANDLE );
+
+        _deviceBuffer = std::exchange( other._deviceBuffer, VK_NULL_HANDLE );
+        _deviceAllocation = std::exchange( other._deviceAllocation, VK_NULL_HANDLE );
+    }
+
+    auto operator=( const MdlBuffer& other ) -> MdlBuffer& = delete;
+
+    auto operator=( MdlBuffer&& other ) noexcept -> MdlBuffer& {
+        if ( this != &other ) {
+            clean();
+
+            _framesCount = std::exchange( other._framesCount, size_t{} );
+            _frameVertexCount = std::exchange( other._frameVertexCount, uint32_t{} );
+            _frameBytes = std::exchange( other._frameBytes, size_t{} );
+
+            _stagingBuffer = std::exchange( other._stagingBuffer, VK_NULL_HANDLE );
+            _stagingAllocation = std::exchange( other._stagingAllocation, VK_NULL_HANDLE );
+
+            _deviceBuffer = std::exchange( other._deviceBuffer, VK_NULL_HANDLE );
+            _deviceAllocation = std::exchange( other._deviceAllocation, VK_NULL_HANDLE );
+        }
+
+        return *this;
+    }
+
+    ~MdlBuffer() {
+        //
+        clean();
+    };
+
+    auto recordDrawCmd( const VkCommandBuffer cb, const size_t frameIndex ) -> void {
+        if ( frameIndex >= _framesCount ) {
+            log::warning( "MdlBuffer frame index {} out of range, {} poses available", frameIndex, _framesCount );
+            return;
+        }
+
+        const auto buffers = std::array<VkBuffer, 2>{ _deviceBuffer, _deviceBuffer };
+
+        const auto posesSectionSize = _framesCount * _frameBytes;
+
+        const auto offsets = std::array<VkDeviceSize, 2>{
+            static_cast<VkDeviceSize>( frameIndex * _frameBytes ),
+            static_cast<VkDeviceSize>( posesSectionSize ),
+        };
+
+        vkCmdBindVertexBuffers( cb, 0, static_cast<uint32_t>( buffers.size() ), buffers.data(), offsets.data() );
+
+        vkCmdDraw( cb, _frameVertexCount, 1, 0, 0 );
+    }
+
+    [[nodiscard]]
+    auto framesCount() const -> size_t {
+        //
+        return _framesCount;
+    }
+
+    [[nodiscard]]
+    auto frameVertexCount() const -> uint32_t {
+        //
+        return _frameVertexCount;
+    }
+
+    [[nodiscard]]
+    auto deviceBuffer() const -> VkBuffer {
+        //
+        return _deviceBuffer;
+    }
+
+private:
+    auto allocate( size_t totalSize ) -> void* {
         auto* allocator = Context::instance().allocator();
 
         // Staging buffer, CPU-only and persistently mapped for the fill below.
@@ -105,8 +201,6 @@ export struct MdlBuffer final {
         auto stagingMappedInfo = VmaAllocationInfo{};
         vmaGetAllocationInfo( allocator, _stagingAllocation, &stagingMappedInfo );
 
-        auto* stagingMapped = stagingMappedInfo.pMappedData;
-
         // Device-local buffer holding both sections.
         const auto deviceBufferInfo = VkBufferCreateInfo{
             //
@@ -128,18 +222,32 @@ export struct MdlBuffer final {
             log::fatal( "MdlBuffer device buffer creation failed: {}", string_VkResult( deviceResult ) );
         }
 
-        // Section A: per-pose expanded triangle list, pos3 + normal3 per
-        // vertex. Normals come from the anorms table, indexed by each pose
-        // vertex normal index (see the alias mdl spec).
-        for ( size_t poseIndex{ 0 }; poseIndex < poseCount; ++poseIndex ) {
-            const auto& pose = poses[poseIndex];
+        return stagingMappedInfo.pMappedData;
+    }
 
-            auto* poseData = static_cast<char*>( stagingMapped ) + poseIndex * _frameBytes;
+    // Per-pose expanded triangle list, pos3 + normal3 per
+    // vertex. Normals come from the anorms table, indexed by each pose
+    // vertex normal index (see the alias mdl spec).
+    auto fillPosesPart( std::shared_ptr<Mdl> mdl, void* stagingMapped ) -> void {
+        //
+        const auto numTris = static_cast<size_t>( mdl->header()._numTris );
+        const auto numVerts = static_cast<size_t>( mdl->header()._numVerts );
+        const auto triangles = mdl->triangles();
+
+        // Flatten all poses of all frames into a single pose list.
+        auto poses = std::vector<MdlSimpleFrame>{};
+        for ( const auto& frame : mdl->frames() ) {
+            for ( const auto& pose : frame._frames ) {
+                poses.push_back( pose );
+            }
+        }
+
+        for ( size_t poseIndex{ 0 }; const auto& pose : poses ) {
+            auto poseData = static_cast<char*>( stagingMapped ) + poseIndex * _frameBytes;
 
             for ( size_t triIndex{ 0 }; triIndex < numTris; ++triIndex ) {
                 const auto& triangle = triangles[triIndex];
 
-                // DEAR AGENT: Why so complicated buffer memory layout? May be simplify somehow?
                 auto* vertexData = reinterpret_cast<float*>( poseData + triIndex * 3 * 6 * sizeof( float ) );
 
                 // Unpack the three corners to plain floats.
@@ -153,7 +261,8 @@ export struct MdlBuffer final {
 
                     const auto& packed = pose._verts[vertexIndex];
 
-                    const auto position = ( unpackU8( packed._v ) * header._scale ) + header._translate;
+                    const auto position =
+                        ( algebra::unpackU8( packed._v ) * mdl->header()._scale ) + mdl->header()._translate;
 
                     vertexData[corner * 6 + 0] = position[0];
                     vertexData[corner * 6 + 1] = position[1];
@@ -184,10 +293,19 @@ export struct MdlBuffer final {
                     }
                 }
             }
-        }
 
-        // Section B: frame-invariant UVs, written once for all poses.
-        auto* uvData = reinterpret_cast<float*>( static_cast<char*>( stagingMapped ) + _framesSectionSize );
+            ++poseIndex;
+        }
+    }
+
+    // Frame-invariant UVs, written once for all poses.
+    auto fillUVPart( std::shared_ptr<Mdl> mdl, void* stagingMapped ) -> void {
+        const auto numTris = static_cast<size_t>( mdl->header()._numTris );
+        const auto numVerts = static_cast<size_t>( mdl->header()._numVerts );
+        const auto triangles = mdl->triangles();
+        const auto texCoords = mdl->texCoords();
+
+        auto* uvData = reinterpret_cast<float*>( stagingMapped );
 
         for ( size_t triIndex{ 0 }; triIndex < numTris; ++triIndex ) {
             const auto& triangle = triangles[triIndex];
@@ -203,115 +321,17 @@ export struct MdlBuffer final {
                 auto texCoord = texCoords[vertexIndex];
 
                 if ( ( triangle._facesFront == 0 ) && ( texCoord._onseam != 0 ) ) {
-                    texCoord._s += header._skinWidth / 2;
+                    texCoord._s += mdl->header()._skinWidth / 2;
                 }
 
-                uvData[( triIndex * 3 + corner ) * 2 + 0] = ( static_cast<float>( texCoord._s ) + 0.5f ) / skinWidth;
-                uvData[( triIndex * 3 + corner ) * 2 + 1] = ( static_cast<float>( texCoord._t ) + 0.5f ) / skinHeight;
+                uvData[( triIndex * 3 + corner ) * 2 + 0] =
+                    ( static_cast<float>( texCoord._s ) + 0.5f ) / static_cast<float>( mdl->header()._skinWidth );
+                uvData[( triIndex * 3 + corner ) * 2 + 1] =
+                    ( static_cast<float>( texCoord._t ) + 0.5f ) / static_cast<float>( mdl->header()._skinHeight );
             }
         }
-
-        // Blocking copy: the scope waits on its fence before returning, so the
-        // data is fully copied when the block exits.
-        {
-            auto command = Context::instance().blockingCommandScope();
-            command.begin();
-
-            const auto region = VkBufferCopy{
-                //
-                .srcOffset = 0,
-                .dstOffset = 0,
-                .size = totalSize,
-            };
-
-            vkCmdCopyBuffer( command.buffer(), _stagingBuffer, _deviceBuffer, 1, &region );
-
-            command.end();
-        }
-
-        vmaDestroyBuffer( allocator, _stagingBuffer, _stagingAllocation );
-
-        _stagingBuffer = VK_NULL_HANDLE;
-        _stagingAllocation = VK_NULL_HANDLE;
     }
 
-    MdlBuffer( const MdlBuffer& other ) = delete;
-
-    MdlBuffer( MdlBuffer&& other ) noexcept {
-        _framesCount = std::exchange( other._framesCount, size_t{} );
-        _frameVertexCount = std::exchange( other._frameVertexCount, uint32_t{} );
-        _frameBytes = std::exchange( other._frameBytes, size_t{} );
-        _framesSectionSize = std::exchange( other._framesSectionSize, size_t{} );
-
-        _stagingBuffer = std::exchange( other._stagingBuffer, VK_NULL_HANDLE );
-        _stagingAllocation = std::exchange( other._stagingAllocation, VK_NULL_HANDLE );
-
-        _deviceBuffer = std::exchange( other._deviceBuffer, VK_NULL_HANDLE );
-        _deviceAllocation = std::exchange( other._deviceAllocation, VK_NULL_HANDLE );
-    }
-
-    auto operator=( const MdlBuffer& other ) -> MdlBuffer& = delete;
-
-    auto operator=( MdlBuffer&& other ) noexcept -> MdlBuffer& {
-        if ( this != &other ) {
-            clean();
-
-            _framesCount = std::exchange( other._framesCount, size_t{} );
-            _frameVertexCount = std::exchange( other._frameVertexCount, uint32_t{} );
-            _frameBytes = std::exchange( other._frameBytes, size_t{} );
-            _framesSectionSize = std::exchange( other._framesSectionSize, size_t{} );
-
-            _stagingBuffer = std::exchange( other._stagingBuffer, VK_NULL_HANDLE );
-            _stagingAllocation = std::exchange( other._stagingAllocation, VK_NULL_HANDLE );
-
-            _deviceBuffer = std::exchange( other._deviceBuffer, VK_NULL_HANDLE );
-            _deviceAllocation = std::exchange( other._deviceAllocation, VK_NULL_HANDLE );
-        }
-
-        return *this;
-    }
-
-    ~MdlBuffer() {
-        //
-        clean();
-    };
-
-    auto recordDrawCmd( const VkCommandBuffer cb, const size_t frameIndex ) -> void {
-        if ( frameIndex >= _framesCount ) {
-            log::warning( "MdlBuffer frame index {} out of range, {} poses available", frameIndex, _framesCount );
-            return;
-        }
-
-        const auto buffers = std::array<VkBuffer, 2>{ _deviceBuffer, _deviceBuffer };
-        const auto offsets = std::array<VkDeviceSize, 2>{
-            static_cast<VkDeviceSize>( frameIndex * _frameBytes ),
-            static_cast<VkDeviceSize>( _framesSectionSize ),
-        };
-
-        vkCmdBindVertexBuffers( cb, 0, static_cast<uint32_t>( buffers.size() ), buffers.data(), offsets.data() );
-
-        vkCmdDraw( cb, _frameVertexCount, 1, 0, 0 );
-    }
-
-    [[nodiscard]]
-    auto framesCount() const -> size_t {
-        //
-        return _framesCount;
-    }
-
-    [[nodiscard]]
-    auto frameVertexCount() const -> uint32_t {
-        //
-        return _frameVertexCount;
-    }
-
-    [[nodiscard]]
-    auto deviceBuffer() const -> VkBuffer {
-        //
-        return _deviceBuffer;
-    }
-
-private:
     auto clean() -> void {
         auto* allocator = Context::instance().allocator();
 
@@ -321,9 +341,8 @@ private:
 
 private:
     size_t _framesCount{};
-    uint32_t _frameVertexCount{};
+    size_t _frameVertexCount{};
     size_t _frameBytes{};
-    size_t _framesSectionSize{};
 
     VkBuffer _stagingBuffer{ VK_NULL_HANDLE };
     VmaAllocation _stagingAllocation{ VK_NULL_HANDLE };
