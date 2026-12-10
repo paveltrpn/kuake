@@ -499,6 +499,11 @@ export struct Console
         return _textureUsage;
     }
 
+    auto clearBacklog() -> void {
+        //
+        _consoleBacklog.clear();
+    }
+
 protected:
     std::forward_list<UiComponent> _componentsList{};
 

@@ -64,6 +64,7 @@ export struct KuakeClient final
         // Init commands.
         tire::EngControl::addCommand( "quit", [this]( const tire::CmdArgs& args ) -> void {
             //
+            std::println( "Quit request..." );
             _isRun = false;
         } );
 
@@ -73,6 +74,12 @@ export struct KuakeClient final
             for ( const auto& pak : _paks->paks() ) {
                 std::println( "pak: {} ({} entries)", pak->path().stem().string(), pak->entries().size() );
             }
+        } );
+
+        tire::EngControl::addCommand( "con_clear", [this]( const tire::CmdArgs& args ) -> void {
+            //
+            _console->clearBacklog();
+            std::println( "Console backlog cleard." );
         } );
 
         // List pak entries of particular pak file.
