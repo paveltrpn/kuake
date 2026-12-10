@@ -1,5 +1,6 @@
 module;
 
+#include <array>
 #include <print>
 
 export module client : input;
@@ -157,12 +158,43 @@ export struct Input {
         return intent;
     }
 
+protected:
+    auto updateKeyState( KeyCode key, bool down ) -> bool {
+        const auto index = static_cast<size_t>( key );
+        if ( index >= maxKeys ) {
+            return false;
+        }
+
+        if ( down ) {
+            ++_keyDownCounts[index];
+            return true;
+        }
+
+        if ( _keyDownCounts[index] > 0 ) {
+            --_keyDownCounts[index];
+        }
+
+        return true;
+    }
+
+    [[nodiscard]]
+    auto isKeyDown( KeyCode key ) const -> bool {
+        const auto index = static_cast<size_t>( key );
+        if ( index >= maxKeys ) {
+            return false;
+        }
+
+        return _keyDownCounts[index] > 0;
+    }
+
 public:
     InputTarget _inputTarget{ InputTarget::GAME };
 
     common::SPSCRingBuffer<InputEventSct> _events{ d_inputEventCapacity };
 
 private:
+    std::array<size_t, maxKeys> _keyDownCounts{};
+
     bool _forward{ false };
     bool _back{ false };
     bool _moveLeft{ false };

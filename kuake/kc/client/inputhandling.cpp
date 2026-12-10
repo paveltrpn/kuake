@@ -11,17 +11,19 @@ import : client;
 namespace tire {
 
 auto KuakeClient::eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void {
+    if ( !updateKeyState( key, down ) ) {
+        return;
+    }
+
     // NOTE: On key press.
     if ( down ) {
-        // The backtick key always toggles the console page and flips the input
-        // target tracked by the Input interface. It is never typed.
-        if ( key == tire::KeyCode{ '`' } ) {
+        if ( down && ( key == tire::KeyCode{ '`' } ) && isKeyDown( tire::KeyCode::CTRL ) ) {
             const auto page = _console->toggleConsolePage();
             switchInputTarget( page );
             return;
         }
 
-        // Console input mode: all input goes into the console input string.
+        // Console input mode.
         if ( _inputTarget == InputTarget::CONSOLE ) {
             if ( key == tire::KeyCode::ENTER ) {
                 _console->consoleSubmitLine();
@@ -35,23 +37,29 @@ auto KuakeClient::eventWithKeycode( tire::KeyCode key, bool down, int keycode ) 
 
             // Printable ascii range: letters, digits, punctuation and space.
             if ( ( key >= tire::KeyCode{ 32 } ) && ( key <= tire::KeyCode{ 126 } ) ) {
+                if ( isKeyDown( tire::KeyCode::CTRL ) ) {
+                    return;
+                }
+
                 _console->consoleAddChar( static_cast<char>( key ) );
             }
 
             return;
         }
 
-        // Game input mode: page navigation only, console string untouched.
-        if ( key == tire::KeyCode{ '[' } ) {
-            const auto page = _console->prevPage();
-            switchInputTarget( page );
-            return;
-        }
+        // Game input mode.
+        if ( _inputTarget == InputTarget::GAME ) {
+            if ( ( key == tire::KeyCode{ '[' } ) && isKeyDown( tire::KeyCode::CTRL ) ) {
+                const auto page = _console->prevPage();
+                switchInputTarget( page );
+                return;
+            }
 
-        if ( key == tire::KeyCode{ ']' } ) {
-            const auto page = _console->nextPage();
-            switchInputTarget( page );
-            return;
+            if ( ( key == tire::KeyCode{ ']' } ) && isKeyDown( tire::KeyCode::CTRL ) ) {
+                const auto page = _console->nextPage();
+                switchInputTarget( page );
+                return;
+            }
         }
     }
 
