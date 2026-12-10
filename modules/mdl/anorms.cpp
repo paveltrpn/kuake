@@ -1,12 +1,3 @@
-module;
-
-#include <array>
-#include <cstddef>
-
-export module mdl : anorms;
-
-namespace tire {
-
 // anorms.h
 //
 // Copyright (C) 1996-1997  Id Software, Inc.
@@ -27,6 +18,14 @@ namespace tire {
 
 // The classic quake alias mdl normal table: 162 unit vectors, indexed by
 // the pose vertex normal index (0..161, see the alias mdl spec).
+
+module;
+
+#include <array>
+
+export module mdl : anorms;
+
+namespace tire {
 
 export constexpr auto d_mdlAnorms = std::array<std::array<float, 3>, 162>{ {
     { -0.525731f, 0.000000f, 0.850651f },   { -0.442863f, 0.238856f, 0.864188f },
