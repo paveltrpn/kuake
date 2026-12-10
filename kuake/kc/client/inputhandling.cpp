@@ -76,31 +76,4 @@ auto KuakeClient::mouseMotion( int dx, int dy ) -> void {
     }
 }
 
-auto KuakeClient::sendKeyEvents() -> void {
-    // Drain collected input events.
-    const auto intent = collect();
-
-    if ( _session.status() != NetSessionStatus::CONNECTED ) {
-        return;
-    }
-
-    if ( _clientState._signonState != sproto::SignonEnum::SPAWNED ) {
-        return;
-    }
-
-    const auto cmd = sproto::buildUserCmd( intent, _clientState._nextUserCmdSequence );
-
-    // Encode: the encode parameter is the wire clientTime per spec, the
-    // cmd's own field is only meaningful after a decode.
-    const auto payload = sproto::encodeUserCmd( cmd, static_cast<float>( tire::Time::sysDoubleTime() ) );
-
-    const auto sendStatus = _session.trySend( payload );
-
-    // Bump the sequence only on a successful queue: a failed send stays
-    // silent and retries next frame with the same sequence.
-    if ( sendStatus == 0 ) {
-        ++_clientState._nextUserCmdSequence;
-    }
-}
-
 }  // namespace tire
