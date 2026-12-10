@@ -329,9 +329,11 @@ export struct Console
     // Requests a transition to the next page when the console is idle.
     auto nextPage() -> ConsolePagesList {
         const auto target = _activePage + 1;
+
         if ( target > ( static_cast<int>( ConsolePagesList::AFTER_LAST ) - 1 ) ) {
             return static_cast<ConsolePagesList>( _activePage );
         }
+
         requestPage( target );
 
         return static_cast<ConsolePagesList>( target );
@@ -340,9 +342,11 @@ export struct Console
     // Requests a transition to the previous page when the console is idle.
     auto prevPage() -> ConsolePagesList {
         const auto target = _activePage - 1;
+
         if ( target < static_cast<int>( ConsolePagesList::PAGE_1 ) ) {
             return static_cast<ConsolePagesList>( _activePage );
         }
+
         requestPage( target );
 
         return static_cast<ConsolePagesList>( target );
@@ -356,10 +360,12 @@ export struct Console
         }
 
         auto target = _prevPage;
+
         if ( ( target <= static_cast<int>( ConsolePagesList::CONSOLE ) ) ||
              ( target > ( static_cast<int>( ConsolePagesList::AFTER_LAST ) - 1 ) ) ) {
             target = static_cast<int>( ConsolePagesList::PAGE_1 );
         }
+
         requestPage( target );
 
         return static_cast<ConsolePagesList>( target );

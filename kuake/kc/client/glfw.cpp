@@ -435,11 +435,9 @@ auto KuakeClient::initWindowCallbacks() -> void {
                     tire::EngControl::executeString( "quit quit_pressed", tire::CmdSource::COMMAND );
                     break;
                 }
-                case GLFW_KEY_E: {
-                    tire::EngControl::executeString( "echo hello", tire::CmdSource::COMMAND );
-                    break;
-                }
+
                 default: {
+                    break;
                 }
             }
         }

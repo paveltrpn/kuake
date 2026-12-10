@@ -10,6 +10,81 @@ import : client;
 
 namespace tire {
 
+auto shiftConsoleCharacter( char key ) -> char {
+    if ( ( key >= 'a' ) && ( key <= 'z' ) ) {
+        return static_cast<char>( key - 'a' + 'A' );
+    }
+
+    switch ( key ) {
+        case '`': {
+            return '~';
+        }
+        case '1': {
+            return '!';
+        }
+        case '2': {
+            return '@';
+        }
+        case '3': {
+            return '#';
+        }
+        case '4': {
+            return '$';
+        }
+        case '5': {
+            return '%';
+        }
+        case '6': {
+            return '^';
+        }
+        case '7': {
+            return '&';
+        }
+        case '8': {
+            return '*';
+        }
+        case '9': {
+            return '(';
+        }
+        case '0': {
+            return ')';
+        }
+        case '-': {
+            return '_';
+        }
+        case '=': {
+            return '+';
+        }
+        case '[': {
+            return '{';
+        }
+        case ']': {
+            return '}';
+        }
+        case '\\': {
+            return '|';
+        }
+        case ';': {
+            return ':';
+        }
+        case '\'': {
+            return '"';
+        }
+        case ',': {
+            return '<';
+        }
+        case '.': {
+            return '>';
+        }
+        case '/': {
+            return '?';
+        }
+        default: {
+            return key;
+        }
+    }
+}
+
 auto KuakeClient::eventWithKeycode( tire::KeyCode key, bool down, int keycode ) -> void {
     if ( !updateKeyState( key, down ) ) {
         return;
@@ -41,7 +116,12 @@ auto KuakeClient::eventWithKeycode( tire::KeyCode key, bool down, int keycode ) 
                     return;
                 }
 
-                _console->consoleAddChar( static_cast<char>( key ) );
+                auto character = static_cast<char>( key );
+                if ( isKeyDown( tire::KeyCode::SHIFT ) ) {
+                    character = shiftConsoleCharacter( character );
+                }
+
+                _console->consoleAddChar( character );
             }
 
             return;

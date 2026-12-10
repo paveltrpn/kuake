@@ -161,6 +161,7 @@ export struct Input {
 protected:
     auto updateKeyState( KeyCode key, bool down ) -> bool {
         const auto index = static_cast<size_t>( key );
+
         if ( index >= maxKeys ) {
             return false;
         }
