@@ -17,8 +17,8 @@ So far the engine implements a client/server architecture in two separate proces
 
 ## Dependencies
 
-- CMake >= 4.0.  
-- clang 23+. Clang explicitly used as main compiler because of excellent (sort of...) C++20 modules support  
+- CMake (4.0+).  
+- clang (23.0+). Clang explicitly used as main compiler because of excellent (sort of...) C++20 modules support  
 - Ninja. Only ninja build system provides a modules compatibility by now.  
 - Vulkan SDK.  
 - Vulkan Memory Allocator.  

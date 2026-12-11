@@ -69,6 +69,21 @@ auto main( int argc, char** argv ) -> int {
         return 1;
     }
 
+    // TODO:
+    //
+    // Loading content
+    // ---------------
+    // - Load a .pak file (e.g. id1/pak0.pak) from a Quake data directory.
+    //   The full directory layout around the pak is used, so custom content
+    //   in the same game directory is picked up as usual.
+    // - Mission packs are detected automatically from the content path:
+    //     * "hipnotic" -> Scourge of Armagon  (-hipnotic)
+    //     * "rogue"    -> Dissolution of Eternity (-rogue)
+    //     * "quoth"    -> Quoth (-quoth)
+    // - Any other (non-id1) game directory is launched as a mod via -game,
+    //   so total conversions and standalone mods work by loading their pak
+    //   from inside their own directory.
+    //
     // Obtain a pak path.
     const auto pakPath = cmdOpt->pakPath();
     auto idPath = tire::EngControl::basePath() / "id1";
