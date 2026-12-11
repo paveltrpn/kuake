@@ -49,12 +49,14 @@ export struct KuakeClient final
         initWindowAndContext();
         initWindowCallbacks();
 
+        // At this point and further vulkan context
+        // must exist.
+
         // Initialize the level. The pipelines are built here, the vulkan
         // context must exist at this point.
         _level = std::make_shared<LevelClient>( _paks );
 
-        // Initialize Console object. At this point vulkan context
-        // must exist.
+        // Initialize Console object.
         try {
             _console = std::make_shared<tire::Console>();
         } catch ( const std::runtime_error& e ) {
@@ -62,12 +64,16 @@ export struct KuakeClient final
         }
 
         // Init commands.
+        //
+        // Add `quit`
         tire::EngControl::addCommand( "quit", [this]( const tire::CmdArgs& args ) -> void {
             //
             std::println( "Quit request..." );
             _isRun = false;
         } );
 
+        // Add `paklist`
+        //
         // List loaded pak files.
         // call: $ paklist {_noargs_}
         tire::EngControl::addCommand( "paklist", [this]( const tire::CmdArgs& args ) -> void {
@@ -76,17 +82,21 @@ export struct KuakeClient final
             }
         } );
 
+        // Add `con_clear`
+        //
         tire::EngControl::addCommand( "con_clear", [this]( const tire::CmdArgs& args ) -> void {
             //
             _console->clearBacklog();
-            std::println( "Console backlog cleard." );
+            std::println( "Console backlog cleared." );
         } );
 
+        // Add `listpakentries`
+        //
         // List pak entries of particular pak file.
         // call: $ listpakentries {pakname}
         tire::EngControl::addCommand( "listpakentries", [this]( const tire::CmdArgs& args ) -> void {
             if ( args.argc() < 2 ) {
-                tire::log::warning( "kc: usage: listpakentries <pakname>" );
+                tire::log::warning( "listpakentries usage: listpakentries <pakname>" );
 
                 return;
             }
@@ -94,7 +104,7 @@ export struct KuakeClient final
             const auto entries = _paks->entries( args.argv( 1 ) );
 
             if ( !entries.has_value() ) {
-                tire::log::warning( "kc: pak \"{}\" is not loaded", args.argv( 1 ) );
+                tire::log::warning( "pak \"{}\" is not loaded", args.argv( 1 ) );
 
                 return;
             }
@@ -116,6 +126,8 @@ export struct KuakeClient final
     auto loop() -> void;
 
 private:
+    // Input interface.
+    //
     // Framework (i.e. SDL) input.
     // void IN_SendKeyEvents {
     //

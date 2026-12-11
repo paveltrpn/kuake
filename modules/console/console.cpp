@@ -10,7 +10,6 @@ module;
 #include <memory>
 #include <span>
 #include <string>
-#include <string_view>
 #include <variant>
 #include <vector>
 #include <ranges>
@@ -667,6 +666,7 @@ private:
     int _nextPage{ -1 };
 
     ConsolePageTransitionState _pageTransition{ ConsolePageTransitionState::IDLE };
+
     float _pageProgress{ 0.0f };
     float _pageScrollOffset{ 0.0f };
 

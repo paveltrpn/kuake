@@ -164,13 +164,16 @@ export struct EngControl final {
 private:
     explicit EngControl( const std::string& cfgRelPath = "assets/config.cfg" )
         : _basePath{ std::filesystem::canonical( "/proc/self/exe" ).parent_path().parent_path() } {
-        // Initialize consistent with other manager like classes.
+        //
+
+        // Initialize cvar`s manager. Manager itself add some variables.
         _cvarm = std::make_unique<CVarManager>();
         _cvarm->init();
 
+        // Initialize console commands manager.
         _cmdm = std::make_unique<CmdManager>();
 
-        // Built-in commands, registered through the facade.
+        // Built-in commands.
         addCommandImpl(
             "wait",
             [this]( const CmdArgs& args ) -> void {
@@ -197,6 +200,7 @@ private:
             },
             CmdSource::COMMAND );
 
+        // Load default kauke config and execute it.
         const auto path = std::filesystem::path{ _basePath / cfgRelPath };
 
         auto file = std::ifstream{ path };
@@ -281,8 +285,9 @@ private:
         _wait = false;
     }
 
-    // Quake Cmd_TokenizeString parity: parse the given string into command
-    // line tokens, the raw remainder after the first token is kept in _args.
+    // `Cmd_TokenizeString`
+    // Parse the given string into command line tokens, the
+    // raw remainder after the first token is kept in _args.
     auto tokenizeString( std::string_view text ) -> void {
         // clear the args from the last string
         _argv.clear();
@@ -331,9 +336,9 @@ private:
         _argv.emplace_back( arg );
     }
 
-    // Quake COM_ParseEx (CPE_NOTRUNC) parity without truncation: returns the
-    // next token and the rest of the input after it, nullopt only at end of
-    // input (also for an unterminated block comment).
+    // `COM_ParseEx` (CPE_NOTRUNC) (without truncation).
+    // Returns the next token and the rest of the input after
+    // it, nullopt only at end of input (also for an unterminated block comment).
     static auto parseToken( std::string_view data ) -> std::optional<ParsedToken> {
         auto pos = size_t{ 0 };
 
@@ -430,8 +435,9 @@ private:
                             ._rest = data.substr( pos ) };
     }
 
-    // quake Cmd_ExecuteString parity: tokenize and dispatch one complete
-    // command line, gated by the command source.
+    // `Cmd_ExecuteString`
+    // Tokenize and dispatch one complete command
+    // line, gated by the command source.
     auto executeStringImpl( std::string_view text, CmdSource source ) -> bool {
         _source = source;
 
@@ -500,7 +506,8 @@ private:
         return true;
     }
 
-    // Cvar_Command, handles variable inspection and changing
+    // `Cvar_Command`
+    // Handles variable inspection and changing
     // from the console.
     auto cvarCommand() -> bool {
         const auto var = _cvarm->findVar( _argv[0] );
