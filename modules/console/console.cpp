@@ -38,6 +38,19 @@ import : uigeometrybuffer;
 
 namespace tire {
 
+// Worst-case label quad budget covers the prompt, five backlog lines and
+// the page labels built every frame.
+constexpr auto d_outputQuadsCount = int32_t{ 128 * 6 };
+constexpr auto d_pageHeight = float{ 96.0f };
+constexpr auto d_pageTransitionDuration = float{ 0.25f };
+
+// Typed input character cap so the ":] " prompt plus the input stays
+// within the label fixed quad limit.
+constexpr auto d_consoleInputMaxChars = size_t{ 62 };
+
+// Stored console backlog lines, the oldest one is dropped when over cap.
+constexpr auto d_consoleBacklogMaxLines = size_t{ 8 };
+
 export enum ConsolePagesList : int {
     CONSOLE,
     PAGE_1,
@@ -89,8 +102,8 @@ export struct Console
         _billboardBuffers.reserve( framesCount );
 
         for ( uint32_t i{ 0 }; i < framesCount; ++i ) {
-            _labelBuffers.emplace_back( kOutputQuadsCount );
-            _billboardBuffers.emplace_back( kOutputQuadsCount );
+            _labelBuffers.emplace_back( d_outputQuadsCount );
+            _billboardBuffers.emplace_back( d_outputQuadsCount );
         }
 
         const auto basePath = EngControl::basePath().string();
@@ -174,14 +187,14 @@ export struct Console
                 break;
             }
             case ConsolePageTransitionState::PENDING: {
-                _pageProgress += _frameDuration / kPageTransitionDuration;
+                _pageProgress += _frameDuration / d_pageTransitionDuration;
 
                 if ( _pageProgress >= 1.0f ) {
                     _pageProgress = 1.0f;
                     _pageTransition = ConsolePageTransitionState::FINISHED;
                 }
 
-                _pageScrollOffset = static_cast<float>( _nextPage - _activePage ) * kPageHeight * _pageProgress;
+                _pageScrollOffset = static_cast<float>( _nextPage - _activePage ) * d_pageHeight * _pageProgress;
 
                 break;
             }
@@ -376,7 +389,7 @@ export struct Console
             return;
         }
 
-        if ( _consoleString.size() >= kConsoleInputMaxChars ) {
+        if ( _consoleString.size() >= d_consoleInputMaxChars ) {
             return;
         }
 
@@ -411,7 +424,7 @@ export struct Console
         _consoleBacklog.push_back( line );
 
         // Only one line is pushed per submit, so a single cap check is enough.
-        if ( _consoleBacklog.size() > kConsoleBacklogMaxLines ) {
+        if ( _consoleBacklog.size() > d_consoleBacklogMaxLines ) {
             _consoleBacklog.erase( _consoleBacklog.begin() );
         }
 
@@ -510,7 +523,7 @@ private:
     // Vertical offset of a page slot relative to the active page.
     auto pageOffsetY( int page ) -> float {
         //
-        return static_cast<float>( _activePage - page ) * kPageHeight + _pageScrollOffset;
+        return static_cast<float>( _activePage - page ) * d_pageHeight + _pageScrollOffset;
     }
 
     [[maybe_unused]]
@@ -645,9 +658,10 @@ private:
     std::shared_ptr<PipelineUi> _pipeline{};
 
     // One geometry buffer set per frame in flight, indexed by frameId.
-    // UI geometry is rebuilt each frame: the CPU writes staging data and
-    // records copies while the GPU may still execute commands from previous
-    // frames. Per-frame buffers keep each recorded frame's vertex data and
+    // UI geometry is rebuilt each frame.
+    // The CPU writes staging data and records copies while the GPU
+    // may still execute commands from previous frames.
+    // Per-frame buffers keep each recorded frame's vertex data and
     // its baked-in vertex count valid until the frame slot is reused,
     // avoiding CPU/GPU data races without extra synchronization.
     std::vector<UiGeometryBuffer> _labelBuffers{};
@@ -672,20 +686,6 @@ private:
 
     std::vector<char> _consoleString{};
     std::vector<std::string> _consoleBacklog{};
-
-private:
-    // Worst-case label quad budget covers the prompt, five backlog lines and
-    // the page labels built every frame.
-    static constexpr int kOutputQuadsCount{ 128 * 6 };
-    static constexpr float kPageHeight{ 96.0f };
-    static constexpr float kPageTransitionDuration{ 0.25f };
-
-    // Typed input character cap so the ":] " prompt plus the input stays
-    // within the label fixed quad limit.
-    static constexpr size_t kConsoleInputMaxChars{ 62 };
-
-    // Stored console backlog lines, the oldest one is dropped when over cap.
-    static constexpr size_t kConsoleBacklogMaxLines{ 8 };
 };
 
 }  // namespace tire
