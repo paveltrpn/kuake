@@ -41,6 +41,8 @@ export struct TcpAcceptAwaitable;
 export struct TcpReadAwaitable;
 export struct TcpWriteAwaitable;
 
+// Alias to UV_ status errors to prevent leak
+// libuv dependency outside of io module.
 export enum UVStatus : int {
     OK = 0,
     ERROR_AGAIN = UV_EAGAIN,

@@ -9,6 +9,7 @@ module;
 export module io : process;
 
 import log;
+
 import : scheduler;
 
 namespace tire {
