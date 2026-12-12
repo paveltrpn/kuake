@@ -49,7 +49,9 @@ enum class PumpState {
 // ======================================================================================
 
 // Synchronous non-blocking session layer on top of TcpBridge for the game
-// plane. Two uv-thread pump coroutines own the transport side: the client
+// plane.
+//
+// Two uv-thread pump coroutines own the transport side - the client
 // pump connects with retry and reads forever into an incoming ring, the
 // server pump accepts clients one after another and reads until each one
 // leaves; a writer coroutine drains an outgoing ring. CONNECTED means the
@@ -58,7 +60,7 @@ enum class PumpState {
 // tryPop and close from any thread.
 //
 // Reader and writer are two separate coroutines because one coroutine cannot
-// run two eternal loops: the reader blocks in read() while the game plane
+// run two eternal loops. The reader blocks in read() while the game plane
 // needs non-blocking trySend and tryPop, so the writer polls a 2 ms scheduler
 // timeout instead of a job or uv_async wakeup primitive.
 
@@ -68,7 +70,7 @@ export struct NetSession final {
     ~NetSession() {
         close();
 
-        // Join the uv-thread coroutines by spinning on the done flags:
+        // Join the uv-thread coroutines by spinning on the done flags.
         // Task<void> has no done query and its frame survives completion.
         // The uv thread must still be alive here, so a NetSession must be
         // destroyed before Scheduler::shutdown() drops all future jobs.
@@ -84,13 +86,13 @@ export struct NetSession final {
     auto operator=( const NetSession& ) -> NetSession& = delete;
     auto operator=( NetSession&& ) -> NetSession& = delete;
 
-    // Fire-and-forget connect: starts the client pump. The coroutine
+    // Starts the client pump (fire-and-forget). The coroutine
     // prologues run on the calling thread until the first suspension, the
     // rest happens on the uv thread. A NetSession is single shot, a second
     // startClient is ignored.
     auto startClient( std::string host, uint16_t port ) -> void;
 
-    // Fire-and-forget listen: starts the server pump. The pump accepts
+    // Starts the server pump (fire-and-forget). The pump accepts
     // clients one after another on the stored listener and serves each one
     // with the same ring mechanics. A NetSession is single shot, a second
     // startServer is ignored.
@@ -115,28 +117,35 @@ export struct NetSession final {
     auto close() -> void;
 
 private:
-    // Client pump: connect with retry and an eternal reader into the
+    // Connect with retry and an eternal reader into the
     // incoming ring. Terminal on any transport or read error.
     auto pumpClient() -> Task<void>;
 
-    // Server pump: accept clients one after another and read until each one
+    // Accept clients one after another and read until each one
     // leaves, then accept the next one. TcpBridge listen already accepts the
     // first client.
     auto pumpServer() -> Task<void>;
 
-    // Shared eternal reader: pushes every payload into the incoming ring and
+    // Shared eternal reader.
+    //
+    // Pushes every payload into the incoming ring and
     // returns the first non-zero read status. The caller owns the error
     // policy, including the canceled close path.
     auto readUntilTerminal() -> Task<int>;
 
-    // Eternal writer loop: drains the outgoing ring into the bridge. A send
-    // failing with UV_ENOTCONN is not an error: there is no client between
+    // Eternal writer loop.
+    //
+    // Drains the outgoing ring into the bridge.
+    //
+    // A send failing with UV_ENOTCONN is not an error - there is no client between
     // server accepts, and the game plane cannot enqueue while the status is
     // not CONNECTED, so this is insurance for the enqueue-vs-disconnect
     // race.
     auto writer( uint64_t tickrate ) -> Task<void>;
 
-    // Server pump only: flips the status back to CONNECTING first, so a
+    // Server pump only.
+    //
+    // Flips the status back to CONNECTING first, so a
     // game-plane trySend during the drain window is rejected with
     // UV_ENOTCONN, then drains the outgoing ring of the departed client.
     // Legal SPSC use: pump and writer both run on the uv thread, so this

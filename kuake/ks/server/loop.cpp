@@ -78,7 +78,7 @@ auto KuakeServer::loop() -> int {
 auto KuakeServer::checkSessionError() -> void {
     // A terminal tryPop status carries the session error, log it
     // once and give up, listen and accept failures are terminal.
-    if ( _sessionError != 0 && _session.status() == NetSessionStatus::FAILED ) {
+    if ( ( _sessionError != 0 ) && ( _session.status() == NetSessionStatus::FAILED ) ) {
         log::error( "ks: network session failed: {}", uv_strerror( _sessionError ) );
         _isRun = false;
     }
