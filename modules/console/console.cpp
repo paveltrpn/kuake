@@ -70,17 +70,6 @@ export enum ConsolePageTransitionState : int {
 
 using UiComponent = std::variant<Label, Billboard>;
 
-// ============================================================================
-// =================== UiPushConstants ========================================
-// ============================================================================
-
-// Packed ui push constant block sourced by two sub-range vkCmdPushConstants
-// calls: vertex stage reads _view, fragment stage reads _textureFlag.
-struct UiPushConstants {
-    std::array<float, 4> _view{};
-    std::array<int32_t, 4> _textureFlag{};
-};
-
 enum class TextureUsage {
     //
     DISABLED,
@@ -636,22 +625,17 @@ private:
         vkCreateSampler( Context::instance().device(), &info, nullptr, &_fontSampler );
     }
 
-    // Packs the current viewport size and texture usage into one push
-    // constant block and issues two sub-range pushes into the single merged
-    // vertex and fragment range of the pipeline layout.
     auto pushConstants( const VkCommandBuffer cb ) -> void {
         //
-        const auto data = UiPushConstants{
-            //
-            ._view = { _viewportSize.x(), _viewportSize.y(), _viewportSize.x(), _viewportSize.y() },
-            ._textureFlag = { static_cast<int32_t>( _textureUsage ), 0, 0, 0 },
-        };
+        const auto view =
+            std::array<float, 4>{ _viewportSize.x(), _viewportSize.y(), _viewportSize.x(), _viewportSize.y() };
+        const auto textureFlag = std::array<int32_t, 4>{ static_cast<int32_t>( _textureUsage ), 0, 0, 0 };
 
         vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
-                            sizeof( float ) * 4, data._view.data() );
+                            sizeof( float ) * 4, view.data() );
 
         vkCmdPushConstants( cb, _pipeline->layout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-                            sizeof( float ) * 4, sizeof( int32_t ) * 4, data._textureFlag.data() );
+                            sizeof( float ) * 4, sizeof( int32_t ) * 4, textureFlag.data() );
     }
 
 private:
