@@ -14,8 +14,6 @@ module;
 #include <utility>
 #include <vector>
 
-#include <uv.h>
-
 export module transport : tcpbridge;
 
 import io;
@@ -41,7 +39,7 @@ enum class TcpBridgeReadState {
 // ======================================================================================
 
 export struct TcpBridgeMessage {
-    int _status{ 0 };
+    UVStatus _status{ UVStatus::OK };
     std::vector<std::byte> _payload{};
 };
 
@@ -68,24 +66,24 @@ export struct TcpBridge final {
 
     // Bind the endpoint, start listening, and accept the first incoming TCP
     // connection. Call once at session startup.
-    auto listen( std::string host, uint16_t port ) -> Task<int>;
+    auto listen( std::string host, uint16_t port ) -> Task<UVStatus>;
 
     // Accept the next incoming TCP connection on the listener created by listen,
     // replacing the previous client; requires a prior listen call.
-    auto accept() -> Task<int>;
+    auto accept() -> Task<UVStatus>;
 
     // Connect to a TCP endpoint, retrying with the fixed {16 attempts, 100 ms} options.
-    auto connect( std::string host, uint16_t port ) -> Task<int>;
+    auto connect( std::string host, uint16_t port ) -> Task<UVStatus>;
 
     // Read one framed message.
     auto read() -> Task<TcpBridgeMessage>;
 
     // Send one framed message.
-    auto send( std::vector<std::byte> message ) -> Task<int>;
+    auto send( std::vector<std::byte> message ) -> Task<UVStatus>;
 
     // Waits for the given delay in milliseconds on the scheduler and returns
     // the timer status. Pure passthrough, no session state is touched.
-    auto timeout( uint64_t milliseconds ) -> Task<int>;
+    auto timeout( uint64_t milliseconds ) -> Task<UVStatus>;
 
     // Reject new work and close resources after all session Tasks have completed.
     auto close() -> void;
@@ -108,25 +106,25 @@ private:
     std::deque<std::vector<std::byte>> _pendingMessages{};
 };
 
-auto TcpBridge::listen( std::string host, uint16_t port ) -> Task<int> {
+auto TcpBridge::listen( std::string host, uint16_t port ) -> Task<UVStatus> {
     auto listenAwaitable = _scheduler->listen( std::move( host ), port );
 
-    auto status = 0;
+    auto status = UVStatus{ UVStatus::OK };
     {
         std::scoped_lock lock{ _sessionMutex };
 
         if ( _closing ) {
-            status = UV_ECANCELED;
+            status = UVStatus::ERROR_CANCELED;
         }
     }
 
-    if ( status != 0 ) {
+    if ( status != UVStatus::OK ) {
         co_return status;
     }
 
     const auto listenResult = co_await listenAwaitable;
 
-    if ( listenResult._status != 0 ) {
+    if ( listenResult._status != UVStatus::OK ) {
         co_return listenResult._status;
     }
 
@@ -135,20 +133,20 @@ auto TcpBridge::listen( std::string host, uint16_t port ) -> Task<int> {
         std::scoped_lock lock{ _sessionMutex };
 
         if ( _closing ) {
-            status = UV_ECANCELED;
+            status = UVStatus::ERROR_CANCELED;
         } else {
             _listener = listener;
         }
     }
 
-    if ( status != 0 ) {
+    if ( status != UVStatus::OK ) {
         _scheduler->close( listener );
         co_return status;
     }
 
     const auto acceptResult = co_await _scheduler->accept( listener );
 
-    if ( acceptResult._status != 0 ) {
+    if ( acceptResult._status != UVStatus::OK ) {
         co_return acceptResult._status;
     }
 
@@ -156,30 +154,30 @@ auto TcpBridge::listen( std::string host, uint16_t port ) -> Task<int> {
         std::scoped_lock lock{ _sessionMutex };
 
         if ( _closing ) {
-            status = UV_ECANCELED;
+            status = UVStatus::ERROR_CANCELED;
         } else {
             _connection = acceptResult._connection;
         }
     }
 
-    if ( status != 0 ) {
+    if ( status != UVStatus::OK ) {
         _scheduler->close( acceptResult._connection );
         co_return status;
     }
 
-    co_return 0;
+    co_return UVStatus::OK;
 }
 
-auto TcpBridge::accept() -> Task<int> {
+auto TcpBridge::accept() -> Task<UVStatus> {
     auto listener = std::shared_ptr<TcpListener>{};
     auto staleConnection = std::shared_ptr<TcpConnection>{};
-    auto status = 0;
+    auto status = UVStatus{ UVStatus::OK };
 
     {
         std::scoped_lock lock{ _sessionMutex };
 
         if ( _closing ) {
-            status = UV_ECANCELED;
+            status = UVStatus::ERROR_CANCELED;
         } else {
             listener = _listener;
             staleConnection = std::move( _connection );
@@ -191,7 +189,7 @@ auto TcpBridge::accept() -> Task<int> {
         }
     }
 
-    if ( status != 0 ) {
+    if ( status != UVStatus::OK ) {
         co_return status;
     }
 
@@ -200,12 +198,12 @@ auto TcpBridge::accept() -> Task<int> {
     }
 
     if ( listener == nullptr ) {
-        co_return UV_ENOTCONN;
+        co_return UVStatus::ERROR_NOT_CONNECTED;
     }
 
     const auto acceptResult = co_await _scheduler->accept( listener );
 
-    if ( acceptResult._status != 0 ) {
+    if ( acceptResult._status != UVStatus::OK ) {
         co_return acceptResult._status;
     }
 
@@ -213,29 +211,29 @@ auto TcpBridge::accept() -> Task<int> {
         std::scoped_lock lock{ _sessionMutex };
 
         if ( _closing ) {
-            status = UV_ECANCELED;
+            status = UVStatus::ERROR_CANCELED;
         } else {
             _connection = acceptResult._connection;
         }
     }
 
-    if ( status != 0 ) {
+    if ( status != UVStatus::OK ) {
         _scheduler->close( acceptResult._connection );
         co_return status;
     }
 
-    co_return 0;
+    co_return UVStatus::OK;
 }
 
-auto TcpBridge::connect( std::string host, uint16_t port ) -> Task<int> {
-    auto lastStatus = static_cast<int>( UV_ECANCELED );
+auto TcpBridge::connect( std::string host, uint16_t port ) -> Task<UVStatus> {
+    auto lastStatus = UVStatus{ UVStatus::ERROR_CANCELED };
 
     for ( size_t attempt = 0; attempt < d_tcpBridgeRetryOptions.first; ++attempt ) {
         {
             std::scoped_lock lock{ _sessionMutex };
 
             if ( _closing ) {
-                lastStatus = UV_ECANCELED;
+                lastStatus = UVStatus::ERROR_CANCELED;
                 break;
             }
         }
@@ -244,25 +242,25 @@ auto TcpBridge::connect( std::string host, uint16_t port ) -> Task<int> {
 
         lastStatus = connectResult._status;
 
-        if ( lastStatus == 0 ) {
+        if ( lastStatus == UVStatus::OK ) {
             {
                 std::scoped_lock lock{ _sessionMutex };
 
                 if ( _closing ) {
-                    lastStatus = UV_ECANCELED;
+                    lastStatus = UVStatus::ERROR_CANCELED;
                 } else {
                     _connection = connectResult._connection;
                 }
             }
 
-            if ( lastStatus != 0 ) {
+            if ( lastStatus != UVStatus::OK ) {
                 _scheduler->close( connectResult._connection );
             }
 
             co_return lastStatus;
         }
 
-        if ( lastStatus == UV_ECANCELED || _closing ) {
+        if ( lastStatus == UVStatus::ERROR_CANCELED || _closing ) {
             break;
         }
 
@@ -271,14 +269,14 @@ auto TcpBridge::connect( std::string host, uint16_t port ) -> Task<int> {
                 std::scoped_lock lock{ _sessionMutex };
 
                 if ( _closing ) {
-                    lastStatus = UV_ECANCELED;
+                    lastStatus = UVStatus::ERROR_CANCELED;
                     break;
                 }
             }
 
             const auto timerStatus = co_await _scheduler->timeout( d_tcpBridgeRetryOptions.second );
 
-            if ( timerStatus != 0 ) {
+            if ( timerStatus != UVStatus::OK ) {
                 lastStatus = timerStatus;
                 break;
             }
@@ -305,7 +303,7 @@ auto TcpBridge::read() -> Task<TcpBridgeMessage> {
                         _pendingMessages.pop_front();
                         state = TcpBridgeReadState::COMPLETE;
                     } else if ( _closing ) {
-                        result._status = UV_ECANCELED;
+                        result._status = UVStatus::ERROR_CANCELED;
                         state = TcpBridgeReadState::COMPLETE;
                     } else {
                         connection = _connection;
@@ -314,7 +312,7 @@ auto TcpBridge::read() -> Task<TcpBridgeMessage> {
                 }
 
                 if ( state == TcpBridgeReadState::AWAITING_DATA && connection == nullptr ) {
-                    result._status = UV_ENOTCONN;
+                    result._status = UVStatus::ERROR_NOT_CONNECTED;
                     state = TcpBridgeReadState::COMPLETE;
                 }
                 break;
@@ -327,18 +325,18 @@ auto TcpBridge::read() -> Task<TcpBridgeMessage> {
             }
 
             case TcpBridgeReadState::HANDLING_READ_RESULT: {
-                if ( readResult._status == 0 ) {
+                if ( readResult._status == UVStatus::OK ) {
                     state = TcpBridgeReadState::DECODING;
-                } else if ( readResult._status != UV_EOF ) {
+                } else if ( readResult._status != UVStatus::END_OF_FILE ) {
                     result._status = readResult._status;
                     state = TcpBridgeReadState::COMPLETE;
                 } else {
-                    result._status = UV_EOF;
+                    result._status = UVStatus::END_OF_FILE;
                     {
                         std::scoped_lock lock{ _sessionMutex };
 
                         if ( _codec.endOfStream() == FrameStatus::PARTIAL_EOF ) {
-                            result._status = UV_EPROTO;
+                            result._status = UVStatus::ERROR_PROTOCOL;
                         }
                     }
                     state = TcpBridgeReadState::COMPLETE;
@@ -353,7 +351,7 @@ auto TcpBridge::read() -> Task<TcpBridgeMessage> {
                     const auto decoded = _codec.push( readResult._bytes );
 
                     if ( decoded._status == FrameStatus::OVERSIZED ) {
-                        result._status = UV_EPROTO;
+                        result._status = UVStatus::ERROR_PROTOCOL;
                         state = TcpBridgeReadState::COMPLETE;
                     } else {
                         for ( auto& decodedMessage : decoded._messages ) {
@@ -381,30 +379,30 @@ auto TcpBridge::read() -> Task<TcpBridgeMessage> {
     co_return std::move( result );
 }
 
-auto TcpBridge::send( std::vector<std::byte> message ) -> Task<int> {
+auto TcpBridge::send( std::vector<std::byte> message ) -> Task<UVStatus> {
     auto connection = std::shared_ptr<TcpConnection>{};
-    auto status = 0;
+    auto status = UVStatus{ UVStatus::OK };
 
     {
         std::scoped_lock lock{ _sessionMutex };
 
         if ( _closing ) {
-            status = UV_ECANCELED;
+            status = UVStatus::ERROR_CANCELED;
         } else {
             connection = _connection;
         }
     }
 
-    if ( status != 0 ) {
+    if ( status != UVStatus::OK ) {
         co_return status;
     }
 
     if ( connection == nullptr ) {
-        co_return UV_ENOTCONN;
+        co_return UVStatus::ERROR_NOT_CONNECTED;
     }
 
     if ( message.size() > _maximumPayload || message.size() > std::numeric_limits<uint32_t>::max() ) {
-        co_return UV_EMSGSIZE;
+        co_return UVStatus::ERROR_MESSAGE_SIZE;
     }
 
     auto framed = TcpFrameCodec::encode( message );
@@ -413,7 +411,7 @@ auto TcpBridge::send( std::vector<std::byte> message ) -> Task<int> {
     co_return writeResult._status;
 }
 
-auto TcpBridge::timeout( uint64_t milliseconds ) -> Task<int> {
+auto TcpBridge::timeout( uint64_t milliseconds ) -> Task<UVStatus> {
     co_return co_await _scheduler->timeout( milliseconds );
 }
 

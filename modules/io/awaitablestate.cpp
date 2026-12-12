@@ -16,7 +16,9 @@ namespace tire {
 
 export template <typename Result>
 struct AwaitableState {
-    auto complete( int status ) -> std::coroutine_handle<> {
+    using StatusType = decltype( Result::_status );
+
+    auto complete( StatusType status ) -> std::coroutine_handle<> {
         if ( _completed ) {
             return {};
         }

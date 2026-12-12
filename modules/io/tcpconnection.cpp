@@ -24,12 +24,12 @@ export struct TcpReadAwaitable;
 export struct TcpWriteAwaitable;
 
 export struct TcpReadResult {
-    int _status{ 0 };
+    UVStatus _status{ UVStatus::OK };
     std::vector<std::byte> _bytes{};
 };
 
 export struct TcpWriteResult {
-    int _status{ 0 };
+    UVStatus _status{ UVStatus::OK };
 };
 
 // ======================================================================================
@@ -54,12 +54,12 @@ export struct TcpConnection final {
     }
 
     // Create a connection with an eagerly initialized uv handle.
-    static auto create( Scheduler* scheduler ) -> std::expected<std::shared_ptr<TcpConnection>, int> {
+    static auto create( Scheduler* scheduler ) -> std::expected<std::shared_ptr<TcpConnection>, UVStatus> {
         auto connection = std::make_shared<TcpConnection>();
         connection->_scheduler = scheduler;
 
-        const auto status = uv_tcp_init( scheduler->loop(), &connection->_handle );
-        if ( status != 0 ) {
+        const auto status = static_cast<UVStatus>( uv_tcp_init( scheduler->loop(), &connection->_handle ) );
+        if ( status != UVStatus::OK ) {
             return std::unexpected{ status };
         }
 
@@ -189,7 +189,7 @@ auto Scheduler::close( const std::shared_ptr<TcpConnection>& connection ) -> voi
 
 // Callbacks.
 
-auto completeRead( TcpReadAwaitable* operation, int status ) -> void {
+auto completeRead( TcpReadAwaitable* operation, UVStatus status ) -> void {
     if ( operation == nullptr ) {
         return;
     }
@@ -209,7 +209,7 @@ auto completeRead( TcpReadAwaitable* operation, int status ) -> void {
     }
 }
 
-auto completeWrite( TcpWriteAwaitable* operation, int status ) -> void {
+auto completeWrite( TcpWriteAwaitable* operation, UVStatus status ) -> void {
     if ( operation == nullptr ) {
         return;
     }
@@ -245,7 +245,7 @@ auto closeConnection( const std::shared_ptr<TcpConnection>& connection ) -> void
         } );
     }
 
-    completeRead( readOperation, UV_ECANCELED );
+    completeRead( readOperation, UVStatus::ERROR_CANCELED );
 }
 
 auto allocateReadBuffer( uv_handle_t* handle, size_t suggestedSize, uv_buf_t* buffer ) -> void {
@@ -292,10 +292,10 @@ auto readCallback( uv_stream_t* stream, ssize_t nread, const uv_buf_t* buffer ) 
         return;
     }
 
-    auto status = 0;
+    auto status = UVStatus{ UVStatus::OK };
     if ( nread < 0 ) {
         operation->_result._bytes.clear();
-        status = static_cast<int>( nread );
+        status = static_cast<UVStatus>( nread );
     }
 
     uv_read_stop( stream );
@@ -306,31 +306,32 @@ auto writeCallback( uv_write_t* request, int status ) -> void {
     auto* operation = static_cast<TcpWriteAwaitable*>( request->data );
     request->data = nullptr;
 
+    auto writeStatus = static_cast<UVStatus>( status );
     if ( operation->_connection->_closing ) {
-        status = UV_ECANCELED;
+        writeStatus = UVStatus::ERROR_CANCELED;
     }
 
-    completeWrite( operation, status );
+    completeWrite( operation, writeStatus );
 }
 
 auto startRead( TcpReadAwaitable* operation ) -> void {
     const auto connection = operation->_connection;
 
     if ( connection->_closing || !connection->_initialized ) {
-        completeRead( operation, UV_ECANCELED );
+        completeRead( operation, UVStatus::ERROR_CANCELED );
         return;
     }
 
     if ( connection->_readOperation != nullptr ) {
-        completeRead( operation, UV_EALREADY );
+        completeRead( operation, UVStatus::ERROR_ALREADY );
         return;
     }
 
     connection->_readOperation = operation;
-    const auto status =
-        uv_read_start( reinterpret_cast<uv_stream_t*>( &connection->_handle ), allocateReadBuffer, readCallback );
+    const auto status = static_cast<UVStatus>(
+        uv_read_start( reinterpret_cast<uv_stream_t*>( &connection->_handle ), allocateReadBuffer, readCallback ) );
 
-    if ( status != 0 ) {
+    if ( status != UVStatus::OK ) {
         completeRead( operation, status );
     }
 }
@@ -339,16 +340,16 @@ auto startWrite( TcpWriteAwaitable* operation ) -> void {
     const auto connection = operation->_connection;
 
     if ( connection->_closing || !connection->_initialized ) {
-        completeWrite( operation, UV_ECANCELED );
+        completeWrite( operation, UVStatus::ERROR_CANCELED );
         return;
     }
     if ( connection->_writeOperation != nullptr ) {
-        completeWrite( operation, UV_EALREADY );
+        completeWrite( operation, UVStatus::ERROR_ALREADY );
         return;
     }
 
     if ( operation->_bytes.size() > std::numeric_limits<unsigned int>::max() ) {
-        completeWrite( operation, UV_EINVAL );
+        completeWrite( operation, UVStatus::ERROR_INVALID );
         return;
     }
 
@@ -356,9 +357,10 @@ auto startWrite( TcpWriteAwaitable* operation ) -> void {
     operation->_request.data = operation;
     auto buffer = uv_buf_init( reinterpret_cast<char*>( operation->_bytes.data() ),
                                static_cast<unsigned int>( operation->_bytes.size() ) );
-    const auto status = uv_write( &operation->_request, reinterpret_cast<uv_stream_t*>( &connection->_handle ), &buffer,
-                                  1, writeCallback );
-    if ( status != 0 ) {
+    const auto status = static_cast<UVStatus>( uv_write( &operation->_request,
+                                                        reinterpret_cast<uv_stream_t*>( &connection->_handle ), &buffer, 1,
+                                                        writeCallback ) );
+    if ( status != UVStatus::OK ) {
         operation->_request.data = nullptr;
         completeWrite( operation, status );
     }

@@ -23,7 +23,7 @@ namespace tire {
 // ======================================================================================
 
 export struct TcpConnectResult {
-    int _status{ 0 };
+    UVStatus _status{ UVStatus::OK };
     std::shared_ptr<TcpConnection> _connection{};
 };
 
@@ -84,14 +84,14 @@ auto Scheduler::connect( std::string host, uint16_t port ) -> TcpConnectAwaitabl
 
 // Callbacks.
 
-auto completeConnect( TcpConnectAwaitable* operation, int status ) -> void {
+auto completeConnect( TcpConnectAwaitable* operation, UVStatus status ) -> void {
     const auto coroutine = operation->complete( status );
     if ( coroutine ) {
         coroutine.resume();
     }
 }
 
-auto failConnect( TcpConnectAwaitable* operation, int status ) -> void {
+auto failConnect( TcpConnectAwaitable* operation, UVStatus status ) -> void {
     if ( operation->_connection != nullptr ) {
         operation->_scheduler->close( operation->_connection );
         operation->_connection.reset();
@@ -104,13 +104,14 @@ auto connectCallback( uv_connect_t* request, int status ) -> void {
     auto* operation = static_cast<TcpConnectAwaitable*>( request->data );
     request->data = nullptr;
 
-    if ( status != 0 ) {
-        failConnect( operation, status );
+    const auto connectStatus = static_cast<UVStatus>( status );
+    if ( connectStatus != UVStatus::OK ) {
+        failConnect( operation, connectStatus );
         return;
     }
 
     operation->_result._connection = std::move( operation->_connection );
-    completeConnect( operation, status );
+    completeConnect( operation, connectStatus );
 }
 
 auto startConnect( TcpConnectAwaitable* operation ) -> void {
@@ -122,19 +123,19 @@ auto startConnect( TcpConnectAwaitable* operation ) -> void {
 
     operation->_connection = created.value();
 
-    auto status = 0;
+    auto status = UVStatus{ UVStatus::OK };
     sockaddr_in address{};
-    status = uv_ip4_addr( operation->_host.c_str(), static_cast<int>( operation->_port ), &address );
+    status = static_cast<UVStatus>( uv_ip4_addr( operation->_host.c_str(), static_cast<int>( operation->_port ), &address ) );
 
-    if ( status != 0 ) {
+    if ( status != UVStatus::OK ) {
         failConnect( operation, status );
         return;
     }
 
     operation->_request.data = operation;
-    status = uv_tcp_connect( &operation->_request, operation->_connection->nativeHandle(),
-                             reinterpret_cast<const sockaddr*>( &address ), connectCallback );
-    if ( status != 0 ) {
+    status = static_cast<UVStatus>( uv_tcp_connect( &operation->_request, operation->_connection->nativeHandle(),
+                                                   reinterpret_cast<const sockaddr*>( &address ), connectCallback ) );
+    if ( status != UVStatus::OK ) {
         operation->_request.data = nullptr;
         failConnect( operation, status );
     }

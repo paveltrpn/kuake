@@ -19,7 +19,7 @@ namespace tire {
 // ======================================================================================
 
 export struct TimeoutResult {
-    int _status{ 0 };
+    UVStatus _status{ UVStatus::OK };
 };
 
 // ======================================================================================
@@ -52,8 +52,8 @@ export struct TimeoutAwaitable final : AwaitableState<TimeoutResult> {
 
         _scheduler->schedule( [this]( uv_loop_t* loop ) -> void {
             //
-            const auto initStatus = uv_timer_init( loop, &_timer );
-            if ( initStatus != 0 ) {
+            const auto initStatus = static_cast<UVStatus>( uv_timer_init( loop, &_timer ) );
+            if ( initStatus != UVStatus::OK ) {
                 const auto coroutine = complete( initStatus );
                 if ( coroutine ) {
                     coroutine.resume();
@@ -64,27 +64,27 @@ export struct TimeoutAwaitable final : AwaitableState<TimeoutResult> {
             _initialized = true;
             _timer.data = this;
 
-            const auto startStatus = uv_timer_start(
+            const auto startStatus = static_cast<UVStatus>( uv_timer_start(
                 &_timer,
                 []( uv_timer_t* timer ) -> void {
                     //
                     auto* awaitable = static_cast<TimeoutAwaitable*>( timer->data );
-                    awaitable->close( 0 );
+                    awaitable->close( UVStatus::OK );
                 },
-                _timeout, 0 );
-            if ( startStatus != 0 ) {
+                _timeout, 0 ) );
+            if ( startStatus != UVStatus::OK ) {
                 close( startStatus );
             }
         } );
     }
 
     [[nodiscard]]
-    auto await_resume() const noexcept -> int {
+    auto await_resume() const noexcept -> UVStatus {
         //
         return _result._status;
     }
 
-    auto close( int status ) -> void {
+    auto close( UVStatus status ) -> void {
         if ( _closing || _completed ) {
             return;
         }

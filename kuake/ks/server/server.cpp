@@ -8,10 +8,9 @@ module;
 #include <string>
 #include <string_view>
 
-#include <uv.h>
-
 export module server : server;
 
+import io;
 import transport;
 import common;
 import log;
@@ -92,8 +91,8 @@ private:
 
             const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
-            if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
-                log::warning( "ks: signon accept send failed: {}", uv_strerror( sendStatus ) );
+            if ( sendStatus != UVStatus::OK && sendStatus != UVStatus::ERROR_NOT_CONNECTED ) {
+                log::warning( "ks: signon accept send failed: {}", uvStatusString( sendStatus ) );
             }
 
             _signonState = sproto::SignonEnum::SPAWNED;
@@ -168,10 +167,10 @@ private:
 
                 const auto sendStatus = _session.trySend( snapshotPayload );
 
-                // A UV_ENOTCONN send is silent, there is no client between
+                // A UVStatus::ERROR_NOT_CONNECTED send is silent, there is no client between
                 // accepts; any other failure warns.
-                if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
-                    log::warning( "ks: snapshot send failed: {}", uv_strerror( sendStatus ) );
+                if ( sendStatus != UVStatus::OK && sendStatus != UVStatus::ERROR_NOT_CONNECTED ) {
+                    log::warning( "ks: snapshot send failed: {}", uvStatusString( sendStatus ) );
                 }
 
                 break;
@@ -200,7 +199,7 @@ private:
         // log::info( "Kkeepalive received, time = {:.3f} s, age = {:.3f} s", *keepalive, age );
 
         // The reply carries the server's own time reading, not the
-        // received one. A UV_ENOTCONN send is silent, there is no
+        // received one. A UVStatus::ERROR_NOT_CONNECTED send is silent, there is no
         // client between accepts.
         const auto now = static_cast<float>( Time::sysDoubleTime() );
 
@@ -213,9 +212,9 @@ private:
 
         const auto sendStatus = _session.trySend( _sendBuffer.data() );
 
-        if ( sendStatus != 0 && sendStatus != UV_ENOTCONN ) {
-            log::warning( "Keepalive send failed: {}", uv_strerror( sendStatus ) );
-        } else if ( sendStatus == 0 ) {
+        if ( sendStatus != UVStatus::OK && sendStatus != UVStatus::ERROR_NOT_CONNECTED ) {
+            log::warning( "Keepalive send failed: {}", uvStatusString( sendStatus ) );
+        } else if ( sendStatus == UVStatus::OK ) {
             ++_keepaliveCount;
 
             // log::info( "Keepalive #{} sent, time = {:.3f} s", _keepaliveCount, now );
@@ -227,7 +226,7 @@ private:
 
     bool _isRun{ true };
 
-    int _sessionError{ 0 };
+    UVStatus _sessionError{ UVStatus::OK };
 
     bool _didicated{};
 

@@ -5,10 +5,9 @@ module;
 #include <string>
 #include <span>
 
-#include <uv.h>
-
 export module server : loop;
 
+import io;
 import protocol;
 import level;
 import log;
@@ -42,22 +41,22 @@ auto KuakeServer::loop() -> int {
 
         _lastTickTime = now;
 
-        // Drain every queued incoming frame; UV_EAGAIN (alive and
-        // empty) and UV_ENOTCONN (no client between accepts) are the
+        // Drain every queued incoming frame; UVStatus::ERROR_AGAIN (alive and
+        // empty) and UVStatus::ERROR_NOT_CONNECTED (no client between accepts) are the
         // normal ways out.
         while ( true ) {
             auto message = _session.tryPop();
 
             // NOTE: Signal that queue is empty, strange and unclear, change it.
-            if ( message._status == UV_EAGAIN ) {
+            if ( message._status == UVStatus::ERROR_AGAIN ) {
                 break;
             }
 
-            if ( message._status == UV_ENOTCONN ) {
+            if ( message._status == UVStatus::ERROR_NOT_CONNECTED ) {
                 break;
             }
 
-            if ( message._status != 0 ) {
+            if ( message._status != UVStatus::OK ) {
                 _sessionError = message._status;
                 break;
             }
@@ -78,8 +77,8 @@ auto KuakeServer::loop() -> int {
 auto KuakeServer::checkSessionError() -> void {
     // A terminal tryPop status carries the session error, log it
     // once and give up, listen and accept failures are terminal.
-    if ( ( _sessionError != 0 ) && ( _session.status() == NetSessionStatus::FAILED ) ) {
-        log::error( "ks: network session failed: {}", uv_strerror( _sessionError ) );
+    if ( ( _sessionError != UVStatus::OK ) && ( _session.status() == NetSessionStatus::FAILED ) ) {
+        log::error( "ks: network session failed: {}", uvStatusString( _sessionError ) );
         _isRun = false;
     }
 }

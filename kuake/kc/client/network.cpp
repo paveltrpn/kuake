@@ -1,10 +1,12 @@
 module;
 
+#include <cstdint>
 #include <vector>
-#include <uv.h>
 #include <span>
 
 export module client : network;
+
+import io;
 
 import : client;
 
@@ -32,7 +34,7 @@ auto KuakeClient::sendSpawnMe() -> void {
     // for the server reply.
     const auto sendStatus = _session.trySend( _clientState._sendBuffer.data() );
 
-    if ( sendStatus == 0 ) {
+    if ( sendStatus == UVStatus::OK ) {
         _clientState._signonState = sproto::SignonEnum::SENT;
 
         log::info( "kc: signon spawn-me request sent" );
@@ -62,7 +64,7 @@ auto KuakeClient::sendKeepAlive() -> void {
 
         const auto sendStatus = _session.trySend( _clientState._sendBuffer.data() );
 
-        if ( sendStatus == 0 ) {
+        if ( sendStatus == UVStatus::OK ) {
             _clientState._lastKeepaliveSentTime = static_cast<float>( now );
         }
     }
@@ -140,28 +142,28 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
 }
 
 auto KuakeClient::readFromServer() -> void {
-    // Drain: pop every queued incoming message. UV_EAGAIN (alive and empty)
-    // and UV_ENOTCONN (never connected) are the normal ways out. The drain
+    // Drain: pop every queued incoming message. UVStatus::ERROR_AGAIN (alive and empty)
+    // and UVStatus::ERROR_NOT_CONNECTED (never connected) are the normal ways out. The drain
     // runs before any transport status check so frames queued before a
     // terminal error are not skipped.
     while ( true ) {
         auto message = _session.tryPop();
 
         // NOTE: Signal that queue is empty, strange and unclear, change it.
-        if ( message._status == UV_EAGAIN ) {
+        if ( message._status == UVStatus::ERROR_AGAIN ) {
             break;
         }
 
-        if ( message._status == UV_ENOTCONN ) {
+        if ( message._status == UVStatus::ERROR_NOT_CONNECTED ) {
             break;
         }
 
-        if ( message._status != 0 ) {
+        if ( message._status != UVStatus::OK ) {
             // Any other status carries the terminal session error, log it once.
             if ( !_clientState._failureLogged ) {
                 _clientState._failureLogged = true;
 
-                log::warning( "kc: network session failed: {}", uv_strerror( message._status ) );
+                log::warning( "kc: network session failed: {}", uvStatusString( message._status ) );
             }
 
             break;
@@ -250,7 +252,7 @@ auto KuakeClient::sendKeyEvents() -> void {
 
     // Bump the sequence only on a successful queue: a failed send stays
     // silent and retries next frame with the same sequence.
-    if ( sendStatus == 0 ) {
+    if ( sendStatus == UVStatus::OK ) {
         ++_clientState._nextUserCmdSequence;
     }
 }

@@ -15,6 +15,7 @@ module;
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -39,6 +40,23 @@ export struct TcpListenAwaitable;
 export struct TcpAcceptAwaitable;
 export struct TcpReadAwaitable;
 export struct TcpWriteAwaitable;
+
+export enum UVStatus : int {
+    OK = 0,
+    ERROR_AGAIN = UV_EAGAIN,
+    ERROR_ALREADY = UV_EALREADY,
+    ERROR_CANCELED = UV_ECANCELED,
+    ERROR_INVALID = UV_EINVAL,
+    ERROR_MESSAGE_SIZE = UV_EMSGSIZE,
+    ERROR_NOT_CONNECTED = UV_ENOTCONN,
+    END_OF_FILE = UV_EOF,
+    ERROR_PROTOCOL = UV_EPROTO
+};
+
+export auto uvStatusString( UVStatus status ) -> std::string_view {
+    //
+    return uv_strerror( static_cast<int>( status ) );
+}
 
 auto asyncCallback( uv_async_t* handle ) -> void;
 

@@ -1,7 +1,6 @@
 module;
 
 #include <memory>
-#include <uv.h>
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>

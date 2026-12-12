@@ -22,11 +22,11 @@ export struct TcpListenAwaitable;
 export struct TcpAcceptAwaitable;
 
 export struct TcpListenResult {
-    int _status{ 0 };
+    UVStatus _status{ UVStatus::OK };
 };
 
 export struct TcpAcceptResult {
-    int _status{ 0 };
+    UVStatus _status{ UVStatus::OK };
     std::shared_ptr<TcpConnection> _connection{};
 };
 
@@ -52,12 +52,12 @@ export struct TcpListener final {
     }
 
     // Create a listener with an eagerly initialized uv handle.
-    static auto create( Scheduler* scheduler ) -> std::expected<std::shared_ptr<TcpListener>, int> {
+    static auto create( Scheduler* scheduler ) -> std::expected<std::shared_ptr<TcpListener>, UVStatus> {
         auto listener = std::make_shared<TcpListener>();
         listener->_scheduler = scheduler;
 
-        const auto status = uv_tcp_init( scheduler->loop(), &listener->_handle );
-        if ( status != 0 ) {
+        const auto status = static_cast<UVStatus>( uv_tcp_init( scheduler->loop(), &listener->_handle ) );
+        if ( status != UVStatus::OK ) {
             return std::unexpected{ status };
         }
 
@@ -193,7 +193,7 @@ auto Scheduler::close( const std::shared_ptr<TcpListener>& listener ) -> void {
 
 // Callbacks.
 
-auto completeListen( TcpListenAwaitable* operation, int status ) -> void {
+auto completeListen( TcpListenAwaitable* operation, UVStatus status ) -> void {
     if ( operation == nullptr ) {
         return;
     }
@@ -208,7 +208,7 @@ auto completeListen( TcpListenAwaitable* operation, int status ) -> void {
     }
 }
 
-auto completeAccept( TcpAcceptAwaitable* operation, int status ) -> void {
+auto completeAccept( TcpAcceptAwaitable* operation, UVStatus status ) -> void {
     if ( operation == nullptr ) {
         return;
     }
@@ -250,12 +250,12 @@ auto closeServer( const std::shared_ptr<TcpListener>& listener ) -> void {
 
     std::coroutine_handle<> listenCoroutine{};
     if ( listenOperation != nullptr ) {
-        listenCoroutine = listenOperation->complete( UV_ECANCELED );
+        listenCoroutine = listenOperation->complete( UVStatus::ERROR_CANCELED );
     }
 
     std::coroutine_handle<> acceptCoroutine{};
     if ( acceptOperation != nullptr ) {
-        acceptCoroutine = acceptOperation->complete( UV_ECANCELED );
+        acceptCoroutine = acceptOperation->complete( UVStatus::ERROR_CANCELED );
     }
 
     if ( listenCoroutine ) {
@@ -271,9 +271,10 @@ auto connectionCallback( uv_stream_t* stream, int status ) -> void {
     auto listener = *lifetime;
     auto operation = listener->_acceptOperation;
 
-    if ( status != 0 ) {
+    const auto connectionStatus = static_cast<UVStatus>( status );
+    if ( connectionStatus != UVStatus::OK ) {
         if ( operation != nullptr ) {
-            completeAccept( operation, status );
+            completeAccept( operation, connectionStatus );
         }
         return;
     }
@@ -288,8 +289,9 @@ auto connectionCallback( uv_stream_t* stream, int status ) -> void {
 
     auto connection = std::move( created.value() );
 
-    const auto acceptStatus = uv_accept( stream, reinterpret_cast<uv_stream_t*>( connection->nativeHandle() ) );
-    if ( operation == nullptr || operation->_completed || acceptStatus != 0 ) {
+    const auto acceptStatus =
+        static_cast<UVStatus>( uv_accept( stream, reinterpret_cast<uv_stream_t*>( connection->nativeHandle() ) ) );
+    if ( operation == nullptr || operation->_completed || acceptStatus != UVStatus::OK ) {
         listener->_scheduler->close( connection );
     }
 
@@ -297,13 +299,13 @@ auto connectionCallback( uv_stream_t* stream, int status ) -> void {
         return;
     }
 
-    if ( acceptStatus != 0 ) {
+    if ( acceptStatus != UVStatus::OK ) {
         completeAccept( operation, acceptStatus );
         return;
     }
 
     operation->_result._connection = std::move( connection );
-    completeAccept( operation, 0 );
+    completeAccept( operation, UVStatus::OK );
 }
 
 auto startListen( TcpListenAwaitable* operation ) -> void {
@@ -318,19 +320,19 @@ auto startListen( TcpListenAwaitable* operation ) -> void {
     operation->_listener = listener;
     listener->_listenOperation = operation;
 
-    auto status = 0;
+    auto status = UVStatus{ UVStatus::OK };
     sockaddr_in address{};
-    status = uv_ip4_addr( operation->_host.c_str(), static_cast<int>( operation->_port ), &address );
+    status = static_cast<UVStatus>( uv_ip4_addr( operation->_host.c_str(), static_cast<int>( operation->_port ), &address ) );
 
-    if ( status == 0 ) {
-        status = uv_tcp_bind( &listener->_handle, reinterpret_cast<const sockaddr*>( &address ), 0 );
+    if ( status == UVStatus::OK ) {
+        status = static_cast<UVStatus>( uv_tcp_bind( &listener->_handle, reinterpret_cast<const sockaddr*>( &address ), 0 ) );
     }
 
-    if ( status == 0 ) {
-        status = uv_listen( reinterpret_cast<uv_stream_t*>( &listener->_handle ), 1, connectionCallback );
+    if ( status == UVStatus::OK ) {
+        status = static_cast<UVStatus>( uv_listen( reinterpret_cast<uv_stream_t*>( &listener->_handle ), 1, connectionCallback ) );
     }
 
-    if ( status != 0 ) {
+    if ( status != UVStatus::OK ) {
         listener->_closed = true;
         closeServerHandle( listener );
         completeListen( operation, status );
@@ -338,19 +340,19 @@ auto startListen( TcpListenAwaitable* operation ) -> void {
         return;
     }
 
-    completeListen( operation, 0 );
+    completeListen( operation, UVStatus::OK );
 }
 
 auto startAccept( TcpAcceptAwaitable* operation ) -> void {
     auto listener = operation->_listener;
 
     if ( listener->_closed || !listener->_initialized ) {
-        completeAccept( operation, UV_ECANCELED );
+        completeAccept( operation, UVStatus::ERROR_CANCELED );
         return;
     }
 
     if ( listener->_acceptOperation != nullptr ) {
-        completeAccept( operation, UV_EALREADY );
+        completeAccept( operation, UVStatus::ERROR_ALREADY );
         return;
     }
 

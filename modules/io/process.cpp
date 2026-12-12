@@ -6,10 +6,10 @@ module;
 
 #include <uv.h>
 
-export module client : process;
+export module io : process;
 
 import log;
-import io;
+import : scheduler;
 
 namespace tire {
 

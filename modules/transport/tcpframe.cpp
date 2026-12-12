@@ -13,8 +13,6 @@ module;
 #include <utility>
 #include <vector>
 
-#include <uv.h>
-
 export module transport : tcpframe;
 
 namespace tire {

@@ -75,8 +75,7 @@ kuake_module(log BASE_DIR modules
              DEPS common)
 
 kuake_module(io       BASE_DIR modules
-                      DEPS log
-                      uv
+                      DEPS log uv
 )
 
 kuake_module(qcvm     BASE_DIR modules
@@ -181,7 +180,6 @@ kuake_module(transport BASE_DIR modules
                        common
                        time
                        log
-                       uv
 )
 
 kuake_module(engcontrol BASE_DIR modules)
@@ -216,12 +214,11 @@ kuake_module(client       BASE_DIR kuake/kc
                           pak
                           level
                           mdl
-                          image
+                           image
                           io
                           transport
-                          uv
                           console
-                          vkresources
+                           vkresources
                           protocol
                           bsp
 )
