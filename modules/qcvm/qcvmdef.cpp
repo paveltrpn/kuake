@@ -44,14 +44,14 @@ enum VariableTypesEnum {
 };
 
 /** native functions
-	 *
-	 * these functions are called from qc if the call opcode is <=0. first,
-	 * qcvm will see if the opcode number (made positive) is a valid index into
-	 * the array. if not, it will search the array for one with a name string
-	 * matching the function called from qc. NOTE: QCVM will update the opcode
-	 * in memory to point to the correct builtin array index. this will make
-	 * for slightly faster execution in further steps.
-	 */
+*
+* these functions are called from qc if the call opcode is <=0. first,
+* qcvm will see if the opcode number (made positive) is a valid index into
+* the array. if not, it will search the array for one with a name string
+* matching the function called from qc. NOTE: QCVM will update the opcode
+* in memory to point to the correct builtin array index. this will make
+* for slightly faster execution in further steps.
+*/
 struct qcvm_builtin {
     const char* name;
     int ( *func )( struct qcvm* qcvm, void* user );
