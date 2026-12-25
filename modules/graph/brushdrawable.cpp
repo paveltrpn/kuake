@@ -1,6 +1,5 @@
 module;
 
-#include <array>
 #include <cstddef>
 #include <memory>
 #include <span>
@@ -16,6 +15,7 @@ export module graph : brushdrawable;
 import common;
 import context;
 import image;
+import fileres;
 import vkresources;
 import bsp;
 
@@ -31,7 +31,8 @@ constexpr auto d_defaultBrushDrawableTexIndex = size_t{ 1 };
 
 export struct BrushRenderResources final {
 public:
-    BrushRenderResources( const Bsp* bsp, const std::array<std::byte, 768>& palette, VkDescriptorSetLayout setLayout ) {
+    BrushRenderResources( const Bsp* bsp, std::shared_ptr<Palette> palette, VkDescriptorSetLayout setLayout )
+        : _palette{ std::move( palette ) } {
         auto atlas = bsp->lightmapAtlas();
 
         // Shared magenta fallback for missing or empty miptex slots, every
@@ -46,7 +47,7 @@ public:
 
         for ( const auto& texture : textures ) {
             if ( ( texture._width > 0 ) && ( texture._height > 0 ) ) {
-                _baseTextures.emplace_back( std::make_unique<BspTextureImage>( texture, palette ) );
+                _baseTextures.emplace_back( std::make_unique<BspTextureImage>( texture, _palette ) );
             } else {
                 _baseTextures.emplace_back( nullptr );
             }
@@ -206,6 +207,8 @@ private:
     }
 
 private:
+    std::shared_ptr<Palette> _palette{};
+
     // One texture per miptex slot, nullptr marks a missing or empty slot
     // whose descriptor aliases the fallback texture view.
     std::vector<std::unique_ptr<BspTextureImage>> _baseTextures{};

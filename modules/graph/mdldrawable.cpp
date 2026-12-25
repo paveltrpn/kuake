@@ -1,6 +1,5 @@
 module;
 
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <memory>
@@ -28,13 +27,14 @@ namespace tire {
 // NOLINTNEXTLINE(cppcoreguidelines-virtual-class-destructor)
 export struct MdlDrawable final : public Leaf {
 public:
-    MdlDrawable( std::shared_ptr<Mdl> mdl, const std::array<std::byte, 768>& palette, VkDescriptorSetLayout skinLayout )
-        : _buffer{ std::make_unique<MdlBuffer>( mdl ) } {
+    MdlDrawable( std::shared_ptr<Mdl> mdl, std::shared_ptr<Palette> palette, VkDescriptorSetLayout skinLayout )
+        : _palette{ std::move( palette ) }
+        , _buffer{ std::make_unique<MdlBuffer>( mdl ) } {
         const auto& header = mdl->header();
         auto skins = mdl->skins();
 
         // Skin 0 image 0, expanded to RGBA by the Quake palette.
-        auto skin = QuakeImage{ header._skinWidth, header._skinHeight, std::move( skins[0]._images[0] ), palette };
+        auto skin = QuakeImage{ header._skinWidth, header._skinHeight, std::move( skins[0]._images[0] ), _palette };
 
         _texture = std::make_unique<TextureImage>( skin );
 
@@ -137,6 +137,7 @@ private:
     }
 
 private:
+    std::shared_ptr<Palette> _palette{};
     std::unique_ptr<MdlBuffer> _buffer{};
     std::unique_ptr<TextureImage> _texture{};
 

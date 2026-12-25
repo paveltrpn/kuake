@@ -1,9 +1,7 @@
 module;
 
-#include <array>
 #include <cstddef>
 #include <cstdio>
-#include <cstring>
 #include <format>
 #include <memory>
 #include <stdexcept>
@@ -33,23 +31,14 @@ namespace tire {
 // Quake units to scene units scale, mirrors updatescreen.cpp.
 constexpr auto d_worldScale = float{ 1.0f / 64.0f };
 
-auto loadPalette( const std::shared_ptr<tire::PakCollection>& paks ) -> std::array<std::byte, d_paletteLumpSize> {
-    const auto data = paks->getLump( d_paletteLumpPath );
+auto loadPalette( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared_ptr<Palette> {
+    auto data = paks->getLump( d_paletteLumpPath );
 
     if ( !data.has_value() ) {
         throw std::runtime_error( std::format( "pak: palette entry {} not found in loaded paks", d_paletteLumpPath ) );
     }
 
-    if ( data->size() != d_paletteLumpSize ) {
-        throw std::runtime_error( std::format( "pak: palette entry {} has size {} bytes, expected {}",
-                                               d_paletteLumpPath, data->size(), d_paletteLumpSize ) );
-    }
-
-    auto palette = std::array<std::byte, d_paletteLumpSize>{};
-
-    std::memcpy( palette.data(), data->data(), palette.size() );
-
-    return palette;
+    return std::make_shared<Palette>( std::move( *data ) );
 }
 
 // ============================================================================

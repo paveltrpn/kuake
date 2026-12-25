@@ -19,10 +19,6 @@ import : pak;
 
 namespace tire {
 
-// Quake palette lump: entry path inside the paks and its fixed byte size.
-export constexpr auto d_paletteLumpSize = size_t{ 768 };
-export constexpr auto d_paletteLumpPath = std::string_view{ "gfx/palette.lmp" };
-
 // ============================================================================
 // ============== PakCollection ===============================================
 // ============================================================================

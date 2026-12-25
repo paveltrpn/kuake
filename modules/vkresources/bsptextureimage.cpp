@@ -6,9 +6,10 @@ module;
 #include <cstdint>
 #include <cstring>
 #include <exception>
+#include <format>
+#include <memory>
 #include <print>
 #include <utility>
-#include <format>
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>
@@ -37,7 +38,8 @@ export struct BspTextureImage final {
     BspTextureImage( const BspTextureImage& other ) = delete;
 
     BspTextureImage( BspTextureImage&& other ) noexcept
-        : _mipLevels{ other._mipLevels }
+        : _palette{ std::move( other._palette ) }
+        , _mipLevels{ other._mipLevels }
         , _imageFormat{ other._imageFormat }
         , _imageExtent{ other._imageExtent } {
         //
@@ -52,9 +54,10 @@ export struct BspTextureImage final {
         _imageView = std::exchange( other._imageView, VK_NULL_HANDLE );
     }
 
-    BspTextureImage( const BspTexture& texture, const std::array<std::byte, 768>& palette )
-        : _imageFormat{ VK_FORMAT_R8G8B8A8_SRGB }
-        , _mipLevels{ static_cast<uint32_t>( d_mipLevels ) } {
+    BspTextureImage( const BspTexture& texture, std::shared_ptr<Palette> palette )
+        : _palette{ std::move( palette ) }
+        , _mipLevels{ static_cast<uint32_t>( d_mipLevels ) }
+        , _imageFormat{ VK_FORMAT_R8G8B8A8_SRGB } {
         //
 
         _imageExtent = VkExtent3D{
@@ -67,7 +70,7 @@ export struct BspTextureImage final {
         const auto stagingSize = computeStagingSize( texture );
 
         initBuffer( stagingSize );
-        fillBuffer( texture, palette );
+        fillBuffer( texture );
 
         initImage();
         initImageView();
@@ -88,6 +91,7 @@ export struct BspTextureImage final {
         if ( this != &other ) {
             clean();
 
+            _palette = std::move( other._palette );
             _mipLevels = other._mipLevels;
             _imageFormat = other._imageFormat;
             _imageExtent = other._imageExtent;
@@ -166,7 +170,7 @@ private:
 
     // Expands every mip level through QuakeImage and copies the RGBA bytes into
     // the staging buffer, one level after another at a running offset.
-    auto fillBuffer( const BspTexture& texture, const std::array<std::byte, 768>& palette ) -> void {
+    auto fillBuffer( const BspTexture& texture ) -> void {
         void* mappedPtr{};
         {
             const auto err = vmaMapMemory( Context::instance().allocator(), _bufferAllocation, &mappedPtr );
@@ -181,7 +185,7 @@ private:
             const auto levelHeight = std::max( texture._height >> i, 1u );
 
             auto levelImage = QuakeImage{ static_cast<int32_t>( levelWidth ), static_cast<int32_t>( levelHeight ),
-                                      texture._pixels[i], palette, texture._masked };
+                                      texture._pixels[i], _palette, texture._masked };
 
             const auto levelSize = static_cast<VkDeviceSize>( levelWidth ) * static_cast<VkDeviceSize>( levelHeight ) *
                                    static_cast<VkDeviceSize>( d_bytesPerTexel );
@@ -329,6 +333,8 @@ private:
     }
 
 private:
+    std::shared_ptr<Palette> _palette{};
+
     uint32_t _mipLevels{ d_mipLevels };
 
     VkFormat _imageFormat{};
