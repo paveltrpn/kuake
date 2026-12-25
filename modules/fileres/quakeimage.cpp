@@ -9,9 +9,9 @@ module;
 #include <stdexcept>
 #include <vector>
 
-export module image : qimage;
+export module fileres : quakeimage;
 
-import : image;
+import image;
 
 namespace tire {
 

@@ -21,7 +21,7 @@ export module vkresources : bsptextureimage;
 import bsp;
 import common;
 import context;
-import image;
+import fileres;
 
 namespace tire {
 

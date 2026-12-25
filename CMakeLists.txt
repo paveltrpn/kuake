@@ -121,6 +121,7 @@ kuake_module(vkresources  BASE_DIR modules
                           DEPS context
                           image
                           bsp
+                          fileres
 )
 
 kuake_module(pipeline     BASE_DIR modules
@@ -139,11 +140,12 @@ kuake_module(graph        BASE_DIR modules
                           models
                           bsp
                           protocol
+                          fileres
 )
 
 kuake_module(fileres BASE_DIR modules
                           DEPS log
-                          console
+                          image
                           common
 )
 
