@@ -105,6 +105,11 @@ private:
     // DEAR AGENT: introduce a concept for this.
     template <typename T>
     auto read() -> std::pair<T, int> {
+        // Do not read past file end.
+        if ( ( _offset + sizeof( T ) ) > _data.size() ) {
+            return std::make_pair( T{}, 0 );
+        }
+
         if constexpr ( std::is_same_v<T, int32_t> ) {
             auto value{ int32_t{} };
 
@@ -201,13 +206,21 @@ private:
     auto parseTexCoords( int32_t numVerts ) -> std::vector<MdlTexCoord> {
         auto texCoords = std::vector<MdlTexCoord>{};
 
+        auto canary = false;
+
         for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
-            const auto [onseam, _] = read<int32_t>();
-            const auto [s, _] = read<int32_t>();
-            const auto [t, _] = read<int32_t>();
+            const auto [onseam, oc] = read<int32_t>();
+            const auto [s, sc] = read<int32_t>();
+            const auto [t, tc] = read<int32_t>();
+
+            if ( ( canary = ( oc * sc * tc ) == 0 ) ) {
+                break;
+            };
 
             texCoords.emplace_back( onseam, s, t );
         }
+
+        exception::assert( !canary, [] { return "error while tex coords read"; } );
 
         return texCoords;
     }
@@ -216,15 +229,23 @@ private:
     auto parseTriangles( int32_t numTris ) -> std::vector<MdlTriangle> {
         auto triangles = std::vector<MdlTriangle>{};
 
-        for ( size_t i{ 0 }; i < static_cast<size_t>( numTris ); ++i ) {
-            const auto [facesFront, _] = read<int32_t>();
+        auto canary = false;
 
-            const auto [v0, _] = read<int32_t>();
-            const auto [v1, _] = read<int32_t>();
-            const auto [v2, _] = read<int32_t>();
+        for ( size_t i{ 0 }; i < static_cast<size_t>( numTris ); ++i ) {
+            const auto [facesFront, ffc] = read<int32_t>();
+
+            const auto [v0, v0c] = read<int32_t>();
+            const auto [v1, v1c] = read<int32_t>();
+            const auto [v2, v2c] = read<int32_t>();
+
+            if ( ( canary = ( ffc * v0c * v1c * v2c ) == 0 ) ) {
+                break;
+            };
 
             triangles.emplace_back( facesFront, vector3i{ v0, v1, v2 } );
         }
+
+        exception::assert( !canary, [] { return "error while geoemtry data read"; } );
 
         return triangles;
     }
@@ -232,16 +253,25 @@ private:
     // Reads one pose: bbox min and max, name and numVerts packed vertices,
     // 4 bytes each.
     auto readPose( int32_t numVerts ) -> MdlSimpleFrame {
-        const auto [bboxMin, _] = read<MdlVertex>();
-        const auto [bboxMax, _] = read<MdlVertex>();
-        const auto [name, _] = read<std::array<char, d_mdlNameSize>>();
+        const auto [bboxMin, bbmic] = read<MdlVertex>();
+        const auto [bboxMax, bbmac] = read<MdlVertex>();
+        const auto [name, nc] = read<std::array<char, d_mdlNameSize>>();
 
         auto verts = std::vector<MdlVertex>{};
 
+        auto canary = false;
+
         for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
-            const auto [vertex, _] = read<MdlVertex>();
+            const auto [vertex, vc] = read<MdlVertex>();
+
+            if ( ( canary = ( bbmic * bbmac * nc * vc ) == 0 ) ) {
+                break;
+            };
+
             verts.push_back( vertex );
         }
+
+        exception::assert( !canary, [] { return "error while read pose"; } );
 
         return MdlSimpleFrame{ bboxMin, bboxMax, name, std::move( verts ) };
     }
@@ -251,6 +281,8 @@ private:
     // field of their own.
     auto parseFrames( int32_t numVerts, int32_t numFrames ) -> std::vector<MdlFrame> {
         auto frames = std::vector<MdlFrame>{};
+
+        auto canary = false;
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numFrames ); ++i ) {
             const auto [rawType, _] = read<int32_t>();
@@ -266,18 +298,25 @@ private:
             } else {
                 frame._type = MdlFrameType::GROUP;
 
-                const auto [poses, _] = read<int32_t>();
+                const auto [poses, pc] = read<int32_t>();
 
-                const auto [min, _] = read<MdlVertex>();
-                const auto [max, _] = read<MdlVertex>();
+                const auto [min, mic] = read<MdlVertex>();
+                const auto [max, mac] = read<MdlVertex>();
 
                 frame._min = min;
                 frame._max = max;
 
                 for ( size_t j{ 0 }; j < poses; ++j ) {
-                    const auto [interval, _] = read<float>();
+                    const auto [interval, ic] = read<float>();
+
+                    if ( ( canary = ( pc * mic * mac * ic ) == 0 ) ) {
+                        break;
+                    };
+
                     frame._intervals.push_back( interval );
                 }
+
+                exception::assert( !canary, [] { return "error while parsing frames"; } );
 
                 for ( size_t j{ 0 }; j < poses; ++j ) {
                     auto pose = readPose( numVerts );
