@@ -42,14 +42,14 @@ public:
             _mdlHeader._version == 6, [] { return "unsupported version"; }, exception::ErrCode::RESOURCE );
 
         // === paranoid ===
-        // exception::require( _mdlHeader._numSkins == 1, [] { return "skin count != 1"; }, exception::ErrCode::RESOURCE );
+        exception::require( _mdlHeader._numSkins == 1, [] { return "skin count != 1"; }, exception::ErrCode::RESOURCE );
 
         // exception::require( ( _mdlHeader._skinWidth > 1 ) || ( _mdlHeader._skinHeight > 1 ),
         //                     [] { return "invalid skin dimansions"; }, exception::ErrCode::RESOURCE );
 
-        // exception::require( _mdlHeader._numVerts > 1, [] { return "no vertices"; }, exception::ErrCode::RESOURCE );
+        exception::require( _mdlHeader._numVerts > 1, [] { return "no vertices"; }, exception::ErrCode::RESOURCE );
 
-        // exception::require( _mdlHeader._numTris >= 1, [] { return "no triangles"; }, exception::ErrCode::RESOURCE );
+        exception::require( _mdlHeader._numTris >= 1, [] { return "no triangles"; }, exception::ErrCode::RESOURCE );
 
         // exception::require( _mdlHeader._numFrames >= 1, [] { return "no frames"; }, exception::ErrCode::RESOURCE );
         // ===============
@@ -57,33 +57,10 @@ public:
         // Skip header.
         _offset += sizeof( MdlHeader );
 
-        auto skins = parseSkins( _mdlHeader._numSkins, _mdlHeader._skinWidth, _mdlHeader._skinHeight );
-
-        // if ( !skins.has_value() ) {
-        // }
-
-        auto texCoords = parseTexCoords( _mdlHeader._numVerts );
-
-        // if ( !texCoords.has_value() ) {
-        // }
-
-        auto triangles = parseTriangles( _mdlHeader._numTris );
-
-        // if ( !triangles.has_value() ) {
-        // }
-
-        auto frames = parseFrames( _mdlHeader._numVerts, _mdlHeader._numFrames );
-
-        // if ( !frames.has_value() ) {
-        // }
-
-        _skins = std::move( skins );
-        _texCoords = std::move( texCoords );
-        _triangles = std::move( triangles );
-        _frames = std::move( frames );
-
-        // if ( _offset != _data.size() ) {
-        // }
+        _skins = parseSkins( _mdlHeader._numSkins, _mdlHeader._skinWidth, _mdlHeader._skinHeight );
+        _texCoords = parseTexCoords( _mdlHeader._numVerts );
+        _triangles = parseTriangles( _mdlHeader._numTris );
+        _frames = parseFrames( _mdlHeader._numVerts, _mdlHeader._numFrames );
     }
 
     Mdl( const Mdl& other ) = default;
@@ -127,51 +104,53 @@ public:
 private:
     // DEAR AGENT: introduce a concept for this.
     template <typename T>
-    auto read() -> T {
+    auto read() -> std::pair<T, int> {
         if constexpr ( std::is_same_v<T, int32_t> ) {
             auto value{ int32_t{} };
 
             std::memcpy( &value, _data.data() + _offset, sizeof( value ) );
             _offset += sizeof( value );
 
-            return value;
+            return std::make_pair( value, sizeof( T ) );
         } else if constexpr ( std::is_same_v<T, float> ) {
             auto value{ float{} };
 
             std::memcpy( &value, _data.data() + _offset, sizeof( value ) );
             _offset += sizeof( value );
 
-            return value;
+            return std::make_pair( value, sizeof( T ) );
         } else if constexpr ( std::is_same_v<T, MdlVertex> ) {
-            auto vertex = MdlVertex{};
+            auto value = MdlVertex{};
 
-            std::memcpy( &vertex, _data.data() + _offset, sizeof( vertex ) );
-            _offset += sizeof( vertex );
+            std::memcpy( &value, _data.data() + _offset, sizeof( value ) );
+            _offset += sizeof( value );
 
-            return vertex;
+            return std::make_pair( value, sizeof( T ) );
         } else if constexpr ( std::is_same_v<T, std::array<char, d_mdlNameSize>> ) {
-            auto name = std::array<char, d_mdlNameSize>{};
+            auto value = std::array<char, d_mdlNameSize>{};
 
-            std::memcpy( name.data(), _data.data() + _offset, d_mdlNameSize );
+            std::memcpy( value.data(), _data.data() + _offset, d_mdlNameSize );
             _offset += d_mdlNameSize;
 
-            return name;
+            return std::make_pair( value, sizeof( T ) );
         } else {
             static_assert( false, "unsupported type" );
         }
     }
 
-    auto read( size_t count ) -> std::vector<std::byte> {
+    auto read( size_t count ) -> std::pair<std::vector<std::byte>, int> {
+        if ( ( count <= 0 ) || ( _offset + count ) > _data.size() ) {
+            return std::make_pair( std::vector<std::byte>{}, 0 );
+        }
+
         auto bytes = std::vector<std::byte>{};
         bytes.resize( count );
 
-        if ( count > 0 ) {
-            std::memcpy( bytes.data(), _data.data() + _offset, count );
-        }
+        std::memcpy( bytes.data(), _data.data() + _offset, count );
 
         _offset += count;
 
-        return bytes;
+        return std::make_pair( bytes, count );
     }
 
     // Parses numSkins skin entries, each a single skinWidth * skinHeight
@@ -185,29 +164,29 @@ private:
         const auto imageSize = static_cast<size_t>( skinWidth ) * static_cast<size_t>( skinHeight );
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numSkins ); ++i ) {
-            const auto rawType = read<int32_t>();
+            const auto [rawType, _] = read<int32_t>();
 
             auto skin = MdlSkin{};
 
             if ( rawType == 0 ) {
                 skin._type = MdlSkinType::SINGLE;
 
-                auto image = read( imageSize );
+                auto [image, _] = read( imageSize );
                 skin._images.push_back( std::move( image ) );
 
             } else {
                 skin._type = MdlSkinType::GROUP;
 
-                const auto count = read<int32_t>();
+                const auto [count, _] = read<int32_t>();
                 const auto images = static_cast<size_t>( count );
 
                 for ( size_t j{ 0 }; j < images; ++j ) {
-                    const auto interval = read<float>();
+                    const auto [interval, _] = read<float>();
                     skin._intervals.push_back( interval );
                 }
 
                 for ( size_t j{ 0 }; j < images; ++j ) {
-                    auto image = read( imageSize );
+                    auto [image, _] = read( imageSize );
                     skin._images.push_back( std::move( image ) );
                 }
             }
@@ -223,17 +202,11 @@ private:
         auto texCoords = std::vector<MdlTexCoord>{};
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
-            const auto onseam = read<int32_t>();
-            const auto s = read<int32_t>();
-            const auto t = read<int32_t>();
+            const auto [onseam, _] = read<int32_t>();
+            const auto [s, _] = read<int32_t>();
+            const auto [t, _] = read<int32_t>();
 
-            auto texCoord = MdlTexCoord{};
-
-            texCoord._onseam = onseam;
-            texCoord._s = s;
-            texCoord._t = t;
-
-            texCoords.push_back( texCoord );
+            texCoords.emplace_back( onseam, s, t );
         }
 
         return texCoords;
@@ -244,20 +217,13 @@ private:
         auto triangles = std::vector<MdlTriangle>{};
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numTris ); ++i ) {
-            const auto facesFront = read<int32_t>();
+            const auto [facesFront, _] = read<int32_t>();
 
-            const auto vertex0 = read<int32_t>();
-            const auto vertex1 = read<int32_t>();
-            const auto vertex2 = read<int32_t>();
+            const auto [v0, _] = read<int32_t>();
+            const auto [v1, _] = read<int32_t>();
+            const auto [v2, _] = read<int32_t>();
 
-            auto triangle = MdlTriangle{};
-
-            triangle._facesFront = facesFront;
-            triangle._vertex[0] = vertex0;
-            triangle._vertex[1] = vertex1;
-            triangle._vertex[2] = vertex2;
-
-            triangles.push_back( triangle );
+            triangles.emplace_back( facesFront, vector3i{ v0, v1, v2 } );
         }
 
         return triangles;
@@ -266,14 +232,14 @@ private:
     // Reads one pose: bbox min and max, name and numVerts packed vertices,
     // 4 bytes each.
     auto readPose( int32_t numVerts ) -> MdlSimpleFrame {
-        const auto bboxMin = read<MdlVertex>();
-        const auto bboxMax = read<MdlVertex>();
-        const auto name = read<std::array<char, d_mdlNameSize>>();
+        const auto [bboxMin, _] = read<MdlVertex>();
+        const auto [bboxMax, _] = read<MdlVertex>();
+        const auto [name, _] = read<std::array<char, d_mdlNameSize>>();
 
         auto verts = std::vector<MdlVertex>{};
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
-            const auto vertex = read<MdlVertex>();
+            const auto [vertex, _] = read<MdlVertex>();
             verts.push_back( vertex );
         }
 
@@ -287,7 +253,7 @@ private:
         auto frames = std::vector<MdlFrame>{};
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numFrames ); ++i ) {
-            const auto rawType = read<int32_t>();
+            const auto [rawType, _] = read<int32_t>();
 
             auto frame = MdlFrame{};
 
@@ -300,13 +266,16 @@ private:
             } else {
                 frame._type = MdlFrameType::GROUP;
 
-                const auto poses = static_cast<size_t>( read<int32_t>() );
+                const auto [poses, _] = read<int32_t>();
 
-                frame._min = read<MdlVertex>();
-                frame._max = read<MdlVertex>();
+                const auto [min, _] = read<MdlVertex>();
+                const auto [max, _] = read<MdlVertex>();
+
+                frame._min = min;
+                frame._max = max;
 
                 for ( size_t j{ 0 }; j < poses; ++j ) {
-                    const auto interval = read<float>();
+                    const auto [interval, _] = read<float>();
                     frame._intervals.push_back( interval );
                 }
 
