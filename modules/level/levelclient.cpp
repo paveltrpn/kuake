@@ -31,16 +31,6 @@ namespace tire {
 // Quake units to scene units scale, mirrors updatescreen.cpp.
 constexpr auto d_worldScale = float{ 1.0f / 64.0f };
 
-auto loadPalette( const std::shared_ptr<tire::PakCollection>& paks ) -> std::shared_ptr<Palette> {
-    auto data = paks->getLump( d_paletteLumpPath );
-
-    if ( !data.has_value() ) {
-        throw std::runtime_error( std::format( "pak: palette entry {} not found in loaded paks", d_paletteLumpPath ) );
-    }
-
-    return std::make_shared<Palette>( std::move( *data ) );
-}
-
 // ============================================================================
 // ============== LevelClient =================================================
 // ============================================================================
@@ -142,7 +132,11 @@ private:
         //
         // Quake palette from the loaded paks.
 
-        const auto palette = loadPalette( _paks );
+        auto paletteData = _paks->getLump( d_paletteLumpPath );
+
+        exception::assert( paletteData.has_value(), [] { return "palette not exist!"; } );
+
+        const auto palette = std::make_shared<Palette>( std::move( *paletteData ) );
 
         const auto setLayout = _pipelineBsp->descSetsLayout()[0];
 
