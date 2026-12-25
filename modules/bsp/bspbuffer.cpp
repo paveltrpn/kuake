@@ -162,8 +162,9 @@ private:
         {
             const auto err = vmaCreateBuffer( allocator, &stagingBufferInfo, &stagingAllocInfo, &_stagingBuffer,
                                               &_stagingAllocation, nullptr );
-            exception::assert( ( err == VK_SUCCESS ), [&]{ return std::format( "failed to create staging buffer with code {}!",
-                                                                               string_VkResult( err ) ); } );
+            exception::assert( ( err == VK_SUCCESS ), [err] {
+                return std::format( "failed to create staging buffer with code {}!", string_VkResult( err ) );
+            } );
         }
 
         auto stagingMappedInfo = VmaAllocationInfo{};
@@ -190,8 +191,9 @@ private:
         {
             const auto err = vmaCreateBuffer( allocator, &deviceBufferInfo, &deviceAllocInfo, &_deviceBuffer,
                                               &_deviceAllocation, nullptr );
-            exception::assert( ( err == VK_SUCCESS ), [&]{ return std::format( "failed to create device buffer with code {}!",
-                                                                               string_VkResult( err ) ); } );
+            exception::assert( ( err == VK_SUCCESS ), [err] {
+                return std::format( "failed to create device buffer with code {}!", string_VkResult( err ) );
+            } );
         }
 
         // Blocking copy: the scope waits on its fence before returning, so the
