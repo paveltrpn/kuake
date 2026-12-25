@@ -25,7 +25,7 @@ import image;
 
 namespace tire {
 
-// RGBA bytes per texel, QImage expands every mip level to this format.
+// RGBA bytes per texel, QuakeImage expands every mip level to this format.
 constexpr auto d_bytesPerTexel = uint32_t{ 4 };
 
 // ============================================================================
@@ -164,7 +164,7 @@ private:
         }
     }
 
-    // Expands every mip level through QImage and copies the RGBA bytes into
+    // Expands every mip level through QuakeImage and copies the RGBA bytes into
     // the staging buffer, one level after another at a running offset.
     auto fillBuffer( const BspTexture& texture, const std::array<std::byte, 768>& palette ) -> void {
         void* mappedPtr{};
@@ -180,7 +180,7 @@ private:
             const auto levelWidth = std::max( texture._width >> i, 1u );
             const auto levelHeight = std::max( texture._height >> i, 1u );
 
-            auto levelImage = QImage{ static_cast<int32_t>( levelWidth ), static_cast<int32_t>( levelHeight ),
+            auto levelImage = QuakeImage{ static_cast<int32_t>( levelWidth ), static_cast<int32_t>( levelHeight ),
                                       texture._pixels[i], palette, texture._masked };
 
             const auto levelSize = static_cast<VkDeviceSize>( levelWidth ) * static_cast<VkDeviceSize>( levelHeight ) *

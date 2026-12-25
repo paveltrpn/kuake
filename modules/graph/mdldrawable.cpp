@@ -34,7 +34,7 @@ public:
         auto skins = mdl->skins();
 
         // Skin 0 image 0, expanded to RGBA by the Quake palette.
-        auto skin = QImage{ header._skinWidth, header._skinHeight, std::move( skins[0]._images[0] ), palette };
+        auto skin = QuakeImage{ header._skinWidth, header._skinHeight, std::move( skins[0]._images[0] ), palette };
 
         _texture = std::make_unique<TextureImage>( skin );
 

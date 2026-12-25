@@ -27,7 +27,7 @@ using paletteLumpType = std::array<std::byte, d_maxPaletteLumpSize>;
 export constexpr auto d_fullbrightStart = uint8_t{ 224 };
 
 // ============================================================================
-// ======================= QImage =============================================
+// ======================= QuakeImage =============================================
 // ============================================================================
 
 // Quake 1 palette-indexed image, name refers to "Quake Image", not a Qt
@@ -35,7 +35,7 @@ export constexpr auto d_fullbrightStart = uint8_t{ 224 };
 //
 // Expands 768-byte palette indexed bytes to RGBA. The palette holds 256 RGB
 // triplets, 3 bytes per entry, and is consumed by the expansion, not stored:
-// QImage is a pure expansion, consumers needing the palette at runtime (mdl
+// QuakeImage is a pure expansion, consumers needing the palette at runtime (mdl
 // skin remaps) pass it separately.
 //
 // Two source formats are accepted:
@@ -50,14 +50,14 @@ export constexpr auto d_fullbrightStart = uint8_t{ 224 };
 // gray ramp, entry i must be (ramp[i], ramp[i], ramp[i]) from black at 0 up
 // to (235, 235, 235) at 15. Malformed palettes and malformed or truncated
 // lumps throw std::runtime_error.
-export struct QImage : public Image {
+export struct QuakeImage : public Image {
     // Construct from a ".lmp" blob: 8-byte header holding two little-endian
     // int32 width and height values followed by exactly width * height
     // palette indices. Truncated lumps are rejected, no silent truncation.
     //
     // Masked textures (Quake '{' prefixed ones) map palette index 255 to
     // transparent (alpha 0), all other indices expand to alpha 255.
-    QImage( std::vector<std::byte> data, const paletteLumpType& palette, bool masked = false );
+    QuakeImage( std::vector<std::byte> data, const paletteLumpType& palette, bool masked = false );
 
     // Construct from raw palette indices with explicit dimensions, the BSP
     // miptex level 0 and mdl skin format. Trailing bytes beyond width *
@@ -65,16 +65,16 @@ export struct QImage : public Image {
     //
     // Masked textures (Quake '{' prefixed ones) map palette index 255 to
     // transparent (alpha 0), all other indices expand to alpha 255.
-    QImage( int32_t width, int32_t height, std::vector<std::byte> pixels, const paletteLumpType& palette,
+    QuakeImage( int32_t width, int32_t height, std::vector<std::byte> pixels, const paletteLumpType& palette,
             bool masked = false );
 
-    QImage( const QImage& other ) = default;
-    QImage( QImage&& other ) noexcept = default;
+    QuakeImage( const QuakeImage& other ) = default;
+    QuakeImage( QuakeImage&& other ) noexcept = default;
 
-    auto operator=( const QImage& other ) -> QImage& = default;
-    auto operator=( QImage&& other ) noexcept -> QImage& = default;
+    auto operator=( const QuakeImage& other ) -> QuakeImage& = default;
+    auto operator=( QuakeImage&& other ) noexcept -> QuakeImage& = default;
 
-    ~QImage() = default;
+    ~QuakeImage() = default;
 
 private:
     // Palette sanity check: indices 0-15 must be the standard Quake gray
@@ -108,7 +108,7 @@ private:
         -> void;
 };
 
-QImage::QImage( std::vector<std::byte> data, const paletteLumpType& palette, bool masked ) {
+QuakeImage::QuakeImage( std::vector<std::byte> data, const paletteLumpType& palette, bool masked ) {
     checkPalette( palette );
 
     constexpr size_t lmpHeaderSize{ 8 };
@@ -139,7 +139,7 @@ QImage::QImage( std::vector<std::byte> data, const paletteLumpType& palette, boo
     expand( w, h, data.data() + lmpHeaderSize, palette, masked );
 }
 
-QImage::QImage( int32_t width, int32_t height, std::vector<std::byte> pixels, const paletteLumpType& palette,
+QuakeImage::QuakeImage( int32_t width, int32_t height, std::vector<std::byte> pixels, const paletteLumpType& palette,
                 bool masked ) {
     checkPalette( palette );
 
@@ -157,7 +157,7 @@ QImage::QImage( int32_t width, int32_t height, std::vector<std::byte> pixels, co
     expand( width, height, pixels.data(), palette, masked );
 }
 
-auto QImage::expand( int32_t width, int32_t height, const std::byte* pixels, const paletteLumpType& palette,
+auto QuakeImage::expand( int32_t width, int32_t height, const std::byte* pixels, const paletteLumpType& palette,
                      bool masked ) -> void {
     _width = width;
     _height = height;
