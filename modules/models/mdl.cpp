@@ -41,7 +41,7 @@ public:
         exception::require(
             _mdlHeader._version == 6, [] { return "unsupported version"; }, exception::ErrCode::RESOURCE );
 
-        // === paranoid ===
+        // === PARANOID ===
         exception::require( _mdlHeader._numSkins == 1, [] { return "skin count != 1"; }, exception::ErrCode::RESOURCE );
 
         // exception::require( ( _mdlHeader._skinWidth > 1 ) || ( _mdlHeader._skinHeight > 1 ),
@@ -168,8 +168,6 @@ private:
 
         const auto imageSize = static_cast<size_t>( skinWidth ) * static_cast<size_t>( skinHeight );
 
-        auto canary = false;
-
         for ( size_t i{ 0 }; i < static_cast<size_t>( numSkins ); ++i ) {
             const auto [rawType, rtc] = read<int32_t>();
 
@@ -180,9 +178,8 @@ private:
 
                 auto [image, ic] = read( imageSize );
 
-                if ( ( canary = ( rtc * ic ) == 0 ) ) {
-                    break;
-                };
+                const auto canary = ( rtc * ic ) == 0;
+                exception::require( !canary, [] { return "error while parse skins"; } );
 
                 skin._images.push_back( std::move( image ) );
 
@@ -195,29 +192,21 @@ private:
                 for ( size_t j{ 0 }; j < images; ++j ) {
                     const auto [interval, ic] = read<float>();
 
-                    if ( ( canary = ( rtc * cc * ic ) == 0 ) ) {
-                        break;
-                    };
+                    const auto canary = ( rtc * cc * ic ) == 0;
+                    exception::require( !canary, [] { return "error while parse skin intervals"; } );
 
                     skin._intervals.push_back( interval );
                 }
 
-                exception::require( !canary, [] { return "error while parse skin intervals"; } );
-
                 for ( size_t j{ 0 }; j < images; ++j ) {
                     auto [image, ic] = read( imageSize );
 
-                    if ( ( canary = ( rtc * cc * ic ) == 0 ) ) {
-                        break;
-                    };
+                    const auto canary = ( rtc * cc * ic ) == 0;
+                    exception::require( !canary, [] { return "error while parse skin images"; } );
 
                     skin._images.push_back( std::move( image ) );
                 }
-
-                exception::require( !canary, [] { return "error while parse skin images"; } );
             }
-
-            exception::require( !canary, [] { return "error while parse skins"; } );
 
             skins.push_back( std::move( skin ) );
         }
@@ -229,21 +218,16 @@ private:
     auto parseTexCoords( int32_t numVerts ) -> std::vector<MdlTexCoord> {
         auto texCoords = std::vector<MdlTexCoord>{};
 
-        auto canary = false;
-
         for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
             const auto [onseam, oc] = read<int32_t>();
             const auto [s, sc] = read<int32_t>();
             const auto [t, tc] = read<int32_t>();
 
-            if ( ( canary = ( oc * sc * tc ) == 0 ) ) {
-                break;
-            };
+            const auto canary = ( oc * sc * tc ) == 0;
+            exception::require( !canary, [] { return "error while tex coords read"; } );
 
             texCoords.emplace_back( onseam, s, t );
         }
-
-        exception::require( !canary, [] { return "error while tex coords read"; } );
 
         return texCoords;
     }
@@ -252,8 +236,6 @@ private:
     auto parseTriangles( int32_t numTris ) -> std::vector<MdlTriangle> {
         auto triangles = std::vector<MdlTriangle>{};
 
-        auto canary = false;
-
         for ( size_t i{ 0 }; i < static_cast<size_t>( numTris ); ++i ) {
             const auto [facesFront, ffc] = read<int32_t>();
 
@@ -261,14 +243,11 @@ private:
             const auto [v1, v1c] = read<int32_t>();
             const auto [v2, v2c] = read<int32_t>();
 
-            if ( ( canary = ( ffc * v0c * v1c * v2c ) == 0 ) ) {
-                break;
-            };
+            const auto canary = ( ffc * v0c * v1c * v2c ) == 0;
+            exception::require( !canary, [] { return "error while geoemtry data read"; } );
 
             triangles.emplace_back( facesFront, vector3i{ v0, v1, v2 } );
         }
-
-        exception::require( !canary, [] { return "error while geoemtry data read"; } );
 
         return triangles;
     }
@@ -282,19 +261,14 @@ private:
 
         auto verts = std::vector<MdlVertex>{};
 
-        auto canary = false;
-
         for ( size_t i{ 0 }; i < static_cast<size_t>( numVerts ); ++i ) {
             const auto [vertex, vc] = read<MdlVertex>();
 
-            if ( ( canary = ( bbmic * bbmac * nc * vc ) == 0 ) ) {
-                break;
-            };
+            const auto canary = ( bbmic * bbmac * nc * vc ) == 0;
+            exception::require( !canary, [] { return "error while read pose"; } );
 
             verts.push_back( vertex );
         }
-
-        exception::require( !canary, [] { return "error while read pose"; } );
 
         return MdlSimpleFrame{ bboxMin, bboxMax, name, std::move( verts ) };
     }
@@ -304,8 +278,6 @@ private:
     // field of their own.
     auto parseFrames( int32_t numVerts, int32_t numFrames ) -> std::vector<MdlFrame> {
         auto frames = std::vector<MdlFrame>{};
-
-        auto canary = false;
 
         for ( size_t i{ 0 }; i < static_cast<size_t>( numFrames ); ++i ) {
             const auto [rawType, _] = read<int32_t>();
@@ -332,14 +304,11 @@ private:
                 for ( size_t j{ 0 }; j < poses; ++j ) {
                     const auto [interval, ic] = read<float>();
 
-                    if ( ( canary = ( pc * mic * mac * ic ) == 0 ) ) {
-                        break;
-                    };
+                    const auto canary = ( pc * mic * mac * ic ) == 0;
+                    exception::require( !canary, [] { return "error while parsing frames"; } );
 
                     frame._intervals.push_back( interval );
                 }
-
-                exception::require( !canary, [] { return "error while parsing frames"; } );
 
                 for ( size_t j{ 0 }; j < poses; ++j ) {
                     auto pose = readPose( numVerts );
