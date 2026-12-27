@@ -1,5 +1,6 @@
 module;
 
+#include <concepts>
 #include <cstddef>
 #include <cstring>
 #include <optional>
@@ -11,11 +12,11 @@ import : progs;
 namespace tire {
 
 // ============================================================================
-// ============== EdictsVector ============================================
+// ============== EdictsVector ================================================
 // ============================================================================
 
 export template <typename T, size_t N>
-struct EdictsVector final {
+requires std::same_as<T, edict_t> struct EdictsVector final {
 public:
     using edict_type = T;
 
