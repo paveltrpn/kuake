@@ -26,3 +26,26 @@ export struct link_s {
 };
 
 export using link_t = link_s;
+
+export auto ClearLink( link_t* l ) -> void {
+    l->prev = l->next = l;
+}
+
+export auto RemoveLink( link_t* l ) -> void {
+    l->next->prev = l->prev;
+    l->prev->next = l->next;
+}
+
+export auto InsertLinkBefore( link_t* l, link_t* before ) -> void {
+    l->next = before;
+    l->prev = before->prev;
+    l->prev->next = l;
+    l->next->prev = l;
+}
+
+export auto InsertLinkAfter( link_t* l, link_t* after ) -> void {
+    l->next = after->next;
+    l->prev = after;
+    l->prev->next = l;
+    l->next->prev = l;
+}
