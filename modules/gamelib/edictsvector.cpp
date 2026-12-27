@@ -14,79 +14,6 @@ import : progs;
 namespace tire {
 
 // ============================================================================
-// ============== FreeEdictList ===============================================
-// ============================================================================
-
-export struct FreeEdictList final {
-public:
-    FreeEdictList() {
-        //
-        ClearLink( &_sentinel );
-    }
-
-    FreeEdictList( const FreeEdictList& rhs ) = delete;
-    FreeEdictList( FreeEdictList&& rhs ) = delete;
-
-    auto operator=( const FreeEdictList& rhs ) -> FreeEdictList& = delete;
-    auto operator=( FreeEdictList&& rhs ) -> FreeEdictList& = delete;
-
-    ~FreeEdictList() = default;
-
-    auto add( edict_t* entity ) -> void {
-        if ( entity == nullptr ) {
-            return;
-        }
-
-        remove( entity );
-        InsertLinkBefore( &entity->freechain, &_sentinel );
-        entity->free = true;
-    }
-
-    auto remove( edict_t* entity ) -> void {
-        if ( entity == nullptr ) {
-            return;
-        }
-
-        auto* const link = &entity->freechain;
-        if ( link->prev != nullptr && link->next != nullptr ) {
-            RemoveLink( link );
-            link->prev = nullptr;
-            link->next = nullptr;
-        }
-
-        entity->free = false;
-    }
-
-    [[nodiscard]]
-    auto empty() const -> bool {
-        return _sentinel.next == &_sentinel;
-    }
-
-    [[nodiscard]]
-    auto front() -> edict_t* {
-        if ( empty() ) {
-            return nullptr;
-        }
-
-        auto* const bytes = reinterpret_cast<std::byte*>( _sentinel.next ) - offsetof( edict_t, freechain );
-        return reinterpret_cast<edict_t*>( bytes );
-    }
-
-    [[nodiscard]]
-    auto front() const -> const edict_t* {
-        if ( empty() ) {
-            return nullptr;
-        }
-
-        const auto* const bytes = reinterpret_cast<const std::byte*>( _sentinel.next ) - offsetof( edict_t, freechain );
-        return reinterpret_cast<const edict_t*>( bytes );
-    }
-
-private:
-    link_t _sentinel{};
-};
-
-// ============================================================================
 // ============== EdictsVector ================================================
 // ============================================================================
 
@@ -102,6 +29,8 @@ public:
         : _entityFieldOffset{ offsetof( edict_type, v ) }
         , _entityCapacity{ N } {
         //
+        ClearLink( &_freeEdicts );
+
         // NOTE: Calculate edict_t struct layout form progs.dat. Simplify it!
         //
         // Byte size of all entity fields declared in progs.dat.
@@ -170,7 +99,14 @@ public:
             return;
         }
 
-        _freeEdicts.add( entityAt( entityIndex ) );
+        auto* const entity = entityAt( entityIndex );
+        entity->free = true;
+
+        if ( entity->freechain.prev != nullptr ) {
+            RemoveLink( &entity->freechain );
+        }
+
+        InsertLinkBefore( &entity->freechain, &_freeEdicts );
     }
 
     auto removeFromFreeList( size_t entityIndex ) -> void {
@@ -178,18 +114,55 @@ public:
             return;
         }
 
-        _freeEdicts.remove( entityAt( entityIndex ) );
+        auto* const entity = entityAt( entityIndex );
+        entity->free = false;
+
+        if ( entity->freechain.prev != nullptr && entity->freechain.next != nullptr ) {
+            RemoveLink( &entity->freechain );
+            entity->freechain.prev = nullptr;
+            entity->freechain.next = nullptr;
+        }
+    }
+
+    auto addToAreaList( size_t entityIndex, link_t* listHead ) -> void {
+        if ( entityIndex >= _activeEntityCount || listHead == nullptr ) {
+            return;
+        }
+
+        auto* const entity = entityAt( entityIndex );
+        if ( entity->area.prev != nullptr ) {
+            RemoveLink( &entity->area );
+        }
+
+        InsertLinkBefore( &entity->area, listHead );
+    }
+
+    auto removeFromAreaList( size_t entityIndex ) -> void {
+        if ( entityIndex >= _activeEntityCount ) {
+            return;
+        }
+
+        auto* const entity = entityAt( entityIndex );
+        if ( entity->area.prev == nullptr || entity->area.next == nullptr ) {
+            return;
+        }
+
+        RemoveLink( &entity->area );
+        entity->area.prev = nullptr;
+        entity->area.next = nullptr;
     }
 
     [[nodiscard]]
     auto firstFreeEdict() const -> std::optional<size_t> {
-        const auto* entity = _freeEdicts.front();
-        if ( entity == nullptr ) {
+        if ( _freeEdicts.next == &_freeEdicts ) {
             return std::nullopt;
         }
 
-        const auto* bytes = reinterpret_cast<const std::byte*>( entity );
-        return static_cast<size_t>( bytes - _entityStorage ) / _edictSize;
+        const auto* const bytes = reinterpret_cast<const std::byte*>( _freeEdicts.next ) - offsetof( edict_type, freechain );
+        const auto* const entity = reinterpret_cast<const edict_type*>( bytes );
+        const auto* const entityBytes = reinterpret_cast<const std::byte*>( entity );
+
+        return static_cast<size_t>( entityBytes - _entityStorage ) / _edictSize;
     }
 
     [[nodiscard]]
@@ -343,7 +316,7 @@ private:
     // considered active.
     size_t _activeEntityCount{};
 
-    FreeEdictList _freeEdicts{};
+    link_t _freeEdicts{};
 };
 
 }  // namespace tire
