@@ -60,11 +60,11 @@ Follow it and all will be ok.
 - Do not use ancient c++ patterns like private constructors or something, use latest c++ fetures, final classes, defaulted and deleted speacial members and other.  
 - Place class methods and class members like this - public then protected then private, do not mess a data members and class mthods in same group, keep it under different acces modifiers groups.  
 - Special class methods must be defined first, then section for public, protected and private methods, then same for data members.  
-- Never use exceptions for function, return value error handling. If function must return value and durning evaluation this value can be undefined use std::optional or std::expected.  
+- Prefer to use return value error handling. If function must return value and durning evaluation this value can be undefined use std::optional or std::expected.  
 - Never use prefixes in error messages - i.e. `some source: error was detected...`, use simple error description `seome error was occured`.
-- When exceptions is used never throw nothing except types from `common/exceptions`, i do not needed in exception types garbage.  
+- When exceptions is used never throw nothing except helpers functions from `common/exceptions`, i do not needed in exception types garbage.  
+- Exception logic is this - `exception::fatal` throws a not recoverable error, it caches on call stack bottom and serves for gracefull shutdown. `exceptions::requires` throw a `bad_value` exception and it means an error that potentially can be resolved, and if not it rethrow a `fatal` exception.  
 - It is not necessary to return const references to class data memebers in class accesors - always return by value.  
-- Place declarations in header and definition in cpp files always!  
 
 - Use standart c++ library facilities. Use library specific types only if library strongly requires it!  
 - Prefer std::format string facilities over old strams API. Prefer stringstream only as performans goal.  
