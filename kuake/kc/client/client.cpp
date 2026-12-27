@@ -42,7 +42,7 @@ export struct KuakeClient final
     auto operator=( const KuakeClient& other ) -> KuakeClient& = delete;
     auto operator=( KuakeClient&& other ) -> KuakeClient& = delete;
 
-    KuakeClient( std::shared_ptr<tire::PakCollection> paks, bool alone, std::optional<std::string> execString )
+    KuakeClient( std::shared_ptr<tire::Storage> paks, bool alone, std::optional<std::string> execString )
         : _paks{ std::move( paks ) }
         , _isImAlone{ alone } {
         //
@@ -195,7 +195,7 @@ private:
     sproto::ClientState _clientState{};
 
     // Pak files storage.
-    std::shared_ptr<tire::PakCollection> _paks{};
+    std::shared_ptr<tire::Storage> _paks{};
 
     // The loaded level.
     std::shared_ptr<LevelClient> _level{};

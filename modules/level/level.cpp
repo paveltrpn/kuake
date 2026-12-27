@@ -28,7 +28,7 @@ export struct Level {
 public:
     Level() = delete;
 
-    Level( std::shared_ptr<tire::PakCollection> paks )
+    Level( std::shared_ptr<tire::Storage> paks )
         : _paks{ std::move( paks ) } {
         //
     }
@@ -68,7 +68,7 @@ protected:
 
 protected:
     // This session pak files, where all resources placed.
-    std::shared_ptr<tire::PakCollection> _paks{};
+    std::shared_ptr<tire::Storage> _paks{};
 
     // Active loaded level.
     std::unique_ptr<Bsp> _level{};

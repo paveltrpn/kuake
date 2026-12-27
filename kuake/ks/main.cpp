@@ -34,7 +34,7 @@ auto main( int argc, char** argv ) -> int {
         }
     }
 
-    auto paks = std::shared_ptr<tire::PakCollection>{};
+    auto paks = std::shared_ptr<tire::Storage>{};
     auto server = std::shared_ptr<tire::KuakeServer>{};
 
     const auto finalize = [&server]() -> void {
@@ -83,7 +83,7 @@ auto main( int argc, char** argv ) -> int {
     // Read available pak files. If not exist then nothing to start.
     {
         try {
-            paks = std::make_shared<tire::PakCollection>( idPath );
+            paks = std::make_shared<tire::Storage>( idPath );
         } catch ( const tire::exception::fatal& e ) {
             std::println( "Pak initialization exception:\n{}!", e.what() );
             finalize();

@@ -36,7 +36,7 @@ export struct KuakeServer final {
 
     KuakeServer() = delete;
 
-    explicit KuakeServer( std::shared_ptr<tire::PakCollection> paks, bool didicated,
+    explicit KuakeServer( std::shared_ptr<tire::Storage> paks, bool didicated,
                           std::optional<std::string> execString )
         : _paks{ std::move( paks ) }
         , _didicated{ didicated } {
@@ -238,7 +238,7 @@ private:
     bool _didicated{};
 
     // Pak files storage.
-    std::shared_ptr<tire::PakCollection> _paks{};
+    std::shared_ptr<tire::Storage> _paks{};
 
     // The loaded level, owns the collision world and QC game.
     std::shared_ptr<LevelServer> _level{};

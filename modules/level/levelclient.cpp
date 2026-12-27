@@ -38,7 +38,7 @@ constexpr auto d_worldScale = float{ 1.0f / 64.0f };
 export struct LevelClient final : Level {
     LevelClient() = delete;
 
-    LevelClient( std::shared_ptr<tire::PakCollection> paks )
+    LevelClient( std::shared_ptr<tire::Storage> paks )
         : Level{ std::move( paks ) }
         , _levelGraph{ std::make_shared<Locale>() } {
         //

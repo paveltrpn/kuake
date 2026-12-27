@@ -12,7 +12,7 @@ module;
 #include <utility>
 #include <vector>
 
-export module fileres : pakcollection;
+export module fileres : storage;
 
 import common;
 import log;
@@ -23,12 +23,12 @@ import : pak;
 namespace tire {
 
 // ============================================================================
-// ============== PakCollection ===============================================
+// ============== Storage =====================================================
 // ============================================================================
 
-export struct PakCollection final {
+export struct Storage final {
 public:
-    explicit PakCollection( const std::filesystem::path& idDir )
+    explicit Storage( const std::filesystem::path& idDir )
         : _paks{} {
         //
         if ( !std::filesystem::exists( idDir ) || !std::filesystem::is_directory( idDir ) ) {
@@ -64,12 +64,12 @@ public:
         }
     }
 
-    PakCollection( const PakCollection& rhs ) = delete;
-    PakCollection( PakCollection&& rhs ) = default;
-    auto operator=( const PakCollection& rhs ) -> PakCollection& = delete;
-    auto operator=( PakCollection&& rhs ) -> PakCollection& = default;
+    Storage( const Storage& rhs ) = delete;
+    Storage( Storage&& rhs ) = default;
+    auto operator=( const Storage& rhs ) -> Storage& = delete;
+    auto operator=( Storage&& rhs ) -> Storage& = default;
 
-    ~PakCollection() = default;
+    ~Storage() = default;
 
     [[nodiscard]]
     auto paks() const -> std::vector<std::shared_ptr<Pak>> {
