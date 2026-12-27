@@ -17,7 +17,7 @@ import algebra;
 import log;
 import progdat;
 
-import : entitiesvector;
+import : edictsvector;
 import : qcvm;
 import : qcvmdef;
 import : progs;
@@ -54,7 +54,7 @@ auto G_EDICTNUM( QCVM* vm, int32_t parm ) -> int32_t {
     const auto* edict = reinterpret_cast<uint8_t*>( G_EDICT( vm, parm ) );
     const auto* entities = reinterpret_cast<const uint8_t*>( vm->_entitiesData->entityStorage() );
 
-    return static_cast<int32_t>( ( edict - entities ) / static_cast<ptrdiff_t>( vm->_entitiesData->entityStride() ) );
+    return static_cast<int32_t>( ( edict - entities ) / static_cast<ptrdiff_t>( vm->_entitiesData->edictSize() ) );
 }
 
 auto G_STRING( QCVM* vm, int32_t parm ) -> const char* {

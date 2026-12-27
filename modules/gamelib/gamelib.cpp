@@ -30,7 +30,7 @@ import log;
 import progdat;
 
 import : progs;
-import : entitiesvector;
+import : edictsvector;
 import : qcvm;
 import : qcvmdef;
 import : world;
@@ -106,7 +106,7 @@ public:
 
         _worldHull = worldHull;
 
-        _entitiesData = std::make_shared<EntitiesVector<edict_t, d_maxEdicts>>( _progData->numEntityFields() );
+        _entitiesData = std::make_shared<EdictsVector<edict_t, d_maxEdicts>>( _progData->numEntityFields() );
 
         _vm._entitiesData = _entitiesData;
 
@@ -801,8 +801,8 @@ private:
     }
 
 public:
-    // Entities vector shared with the vm.
-    std::shared_ptr<EntitiesVector<edict_t, d_maxEdicts>> _entitiesData{};
+    // Edicts vector shared with the vm.
+    std::shared_ptr<EdictsVector<edict_t, d_maxEdicts>> _entitiesData{};
 
     // Progs bytecode data shared with the vm.
     std::shared_ptr<ProgData> _progData{};

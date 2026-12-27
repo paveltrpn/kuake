@@ -18,7 +18,7 @@ export module gamelib : qcvm;
 
 import progdat;
 
-import : entitiesvector;
+import : edictsvector;
 import : qcvmdef;
 import : tempstrings;
 
@@ -64,13 +64,13 @@ public:
             return ResultCodesEnum::QCVM_NO_ENTITIES;
         }
 
-        const auto requiredStride =
+        const auto requiredSize =
             _entitiesData->entityFieldOffset() + _progData->numEntityFields() * sizeof( uint32_t );
-        if ( _entitiesData->entityStride() < requiredStride ) {
+        if ( _entitiesData->edictSize() < requiredSize ) {
             return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
 
-        if ( _entitiesData->storageSize() < _entitiesData->entityStride() ) {
+        if ( _entitiesData->storageSize() < _entitiesData->edictSize() ) {
             return ResultCodesEnum::QCVM_NO_ENTITIES;
         }
 
@@ -699,7 +699,7 @@ public:
     // Progs data blob shared with the game.
     std::shared_ptr<ProgData> _progData{};
 
-    // Entities vector shared with the game.
+    // Edicts vector shared with the game.
     //
     // +-- edict 0 ------------------------------------------------+
     // |   служебные поля | entvars_t v | дополнительные QC-поля  |
@@ -708,8 +708,8 @@ public:
     // |   служебные поля | entvars_t v | дополнительные QC-поля  |
     // +-----------------------------------------------------------+
     //                               ...
-    //                      шаг = sizeof(edict_t)
-    std::shared_ptr<EntitiesVector<edict_t, d_maxEdicts>> _entitiesData{};
+    //                      шаг = edictSize()
+    std::shared_ptr<EdictsVector<edict_t, d_maxEdicts>> _entitiesData{};
 
     // Tempstrings data blob.
     std::shared_ptr<TempStrings> _tempStringsData{};

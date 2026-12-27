@@ -4,22 +4,22 @@ module;
 #include <cstring>
 #include <optional>
 
-export module gamelib : entitiesvector;
+export module gamelib : edictsvector;
 
 import : progs;
 
 namespace tire {
 
 // ============================================================================
-// ============== EntitiesVector ============================================
+// ============== EdictsVector ============================================
 // ============================================================================
 
 export template <typename T, size_t N>
-struct EntitiesVector final {
+struct EdictsVector final {
 public:
     using entity_type = T;
 
-    EntitiesVector( size_t numEntityFields )
+    EdictsVector( size_t numEntityFields )
         : _entityFieldOffset{ offsetof( entity_type, v ) }
         , _entityCapacity{ N } {
         //
@@ -28,14 +28,14 @@ public:
         // Byte size of all entity fields declared in progs.dat.
         const auto fieldSize = numEntityFields * 4;
 
-        // Stride before alignment: edict header plus entity fields.
-        const auto unalignedStride = _entityFieldOffset + fieldSize;
+        // Byte size before alignment: edict header plus entity fields.
+        const auto unalignedSize = _entityFieldOffset + fieldSize;
         const auto alignment = alignof( entity_type );
 
-        _entityStride = ( ( unalignedStride + alignment - 1 ) / alignment ) * alignment;
+        _edictSize = ( ( unalignedSize + alignment - 1 ) / alignment ) * alignment;
 
         const auto maxAlignSize = sizeof( std::max_align_t );
-        const auto storageSize = _entityCapacity * _entityStride;
+        const auto storageSize = _entityCapacity * _edictSize;
 
         // Max-aligned allocation units covering the whole storage.
         const auto storageUnits = ( storageSize + maxAlignSize - 1 ) / maxAlignSize;
@@ -45,13 +45,13 @@ public:
         std::memset( _entityStorage, 0, storageUnits * maxAlignSize );
     }
 
-    EntitiesVector( const EntitiesVector& rhs ) = delete;
-    EntitiesVector( EntitiesVector&& rhs ) = delete;
+    EdictsVector( const EdictsVector& rhs ) = delete;
+    EdictsVector( EdictsVector&& rhs ) = delete;
 
-    auto operator=( const EntitiesVector& rhs ) -> EntitiesVector& = delete;
-    auto operator=( EntitiesVector&& rhs ) -> EntitiesVector& = delete;
+    auto operator=( const EdictsVector& rhs ) -> EdictsVector& = delete;
+    auto operator=( EdictsVector&& rhs ) -> EdictsVector& = delete;
 
-    ~EntitiesVector() {
+    ~EdictsVector() {
         //
         delete[] _entityStorage;
     }
@@ -65,13 +65,13 @@ public:
     [[nodiscard]]
     auto storageSize() const -> size_t {
         //
-        return _entityCapacity * _entityStride;
+        return _entityCapacity * _edictSize;
     }
 
     [[nodiscard]]
-    auto entityStride() const -> size_t {
+    auto edictSize() const -> size_t {
         //
-        return _entityStride;
+        return _edictSize;
     }
 
     [[nodiscard]]
@@ -115,24 +115,24 @@ public:
 
     auto bytesAt( size_t entityIndex ) -> std::byte* {
         //
-        return _entityStorage + entityIndex * _entityStride;
+        return _entityStorage + entityIndex * _edictSize;
     }
 
     [[nodiscard]]
     auto bytesAt( size_t entityIndex ) const -> const std::byte* {
         //
-        return _entityStorage + entityIndex * _entityStride;
+        return _entityStorage + entityIndex * _edictSize;
     }
 
     auto entityAt( size_t entityIndex ) -> entity_type* {
         //
-        return reinterpret_cast<entity_type*>( _entityStorage + entityIndex * _entityStride );
+        return reinterpret_cast<entity_type*>( _entityStorage + entityIndex * _edictSize );
     }
 
     [[nodiscard]]
     auto entityAt( size_t entityIndex ) const -> const entity_type* {
         //
-        return reinterpret_cast<const entity_type*>( _entityStorage + entityIndex * _entityStride );
+        return reinterpret_cast<const entity_type*>( _entityStorage + entityIndex * _edictSize );
     }
 
     auto zeroSlot( size_t entityIndex ) -> void {
@@ -140,7 +140,7 @@ public:
             return;
         }
 
-        std::memset( bytesAt( entityIndex ), 0, _entityStride );
+        std::memset( bytesAt( entityIndex ), 0, _edictSize );
     }
 
     auto disableSlot( size_t entityIndex ) -> void {
@@ -169,11 +169,11 @@ public:
             return;
         }
 
-        std::memmove( bytesAt( at + 1 ), bytesAt( at ), ( _activeEntityCount - at ) * _entityStride );
+        std::memmove( bytesAt( at + 1 ), bytesAt( at ), ( _activeEntityCount - at ) * _edictSize );
 
         auto* const inserted = bytesAt( at );
         std::memcpy( inserted, &entity, sizeof( entity_type ) );
-        std::memset( inserted + sizeof( entity_type ), 0, _entityStride - sizeof( entity_type ) );
+        std::memset( inserted + sizeof( entity_type ), 0, _edictSize - sizeof( entity_type ) );
         entityAt( at )->free = false;
 
         ++_activeEntityCount;
@@ -188,9 +188,9 @@ private:
     // Max-aligned raw storage for all entity slots.
     std::byte* _entityStorage{};
 
-    // Byte distance between consecutive entity
-    // slots, including dynamic fields and padding.
-    size_t _entityStride{};
+    // Byte size of an aligned edict slot,
+    // including dynamic fields and padding.
+    size_t _edictSize{};
 
     // Byte offset of the entity
     // fields within each storage slot.
