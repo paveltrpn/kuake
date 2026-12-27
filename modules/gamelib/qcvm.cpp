@@ -538,9 +538,10 @@ public:
 private:
     // Цикл выполнения (PR_ExecuteProgram).
     //
-    // Виртуальная машина работает как регистрово-подобная/адресная машина
+    // Виртуальная машина работает как регистровая/адресная машина
     // над плоским массивом pr_globals. Инструкции читают и
-    // пишут значения по индексам a, b, c, а c часто служит адресом результата.
+    // пишут значения по индексам `a`, `b`, `c`. А `c` часто
+    // служит адресом результата.
     auto executeProgram() -> ResultCodesEnum {
         while ( true ) {
             auto result = step();
@@ -681,7 +682,7 @@ private:
     }
 
     auto fieldPointer( uint32_t e, int32_t o ) -> uint32_t* {
-        auto* entity = _entitiesData->bytesAt( static_cast<size_t>( e ) );
+        auto* entity = _entitiesData->bytesAt( e );
         return reinterpret_cast<uint32_t*>( entity + _entitiesData->entityFieldOffset() ) + o;
     }
 
