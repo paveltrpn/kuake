@@ -17,10 +17,10 @@ namespace tire {
 export template <typename T, size_t N>
 struct EdictsVector final {
 public:
-    using entity_type = T;
+    using edict_type = T;
 
     EdictsVector( size_t numEntityFields )
-        : _entityFieldOffset{ offsetof( entity_type, v ) }
+        : _entityFieldOffset{ offsetof( edict_type, v ) }
         , _entityCapacity{ N } {
         //
         // NOTE: Calculate edict_t struct layout form progs.dat. Simplify it!
@@ -30,7 +30,7 @@ public:
 
         // Byte size before alignment: edict header plus entity fields.
         const auto unalignedSize = _entityFieldOffset + fieldSize;
-        const auto alignment = alignof( entity_type );
+        const auto alignment = alignof( edict_type );
 
         _edictSize = ( ( unalignedSize + alignment - 1 ) / alignment ) * alignment;
 
@@ -124,15 +124,15 @@ public:
         return _entityStorage + entityIndex * _edictSize;
     }
 
-    auto entityAt( size_t entityIndex ) -> entity_type* {
+    auto entityAt( size_t entityIndex ) -> edict_type* {
         //
-        return reinterpret_cast<entity_type*>( _entityStorage + entityIndex * _edictSize );
+        return reinterpret_cast<edict_type*>( _entityStorage + entityIndex * _edictSize );
     }
 
     [[nodiscard]]
-    auto entityAt( size_t entityIndex ) const -> const entity_type* {
+    auto entityAt( size_t entityIndex ) const -> const edict_type* {
         //
-        return reinterpret_cast<const entity_type*>( _entityStorage + entityIndex * _edictSize );
+        return reinterpret_cast<const edict_type*>( _entityStorage + entityIndex * _edictSize );
     }
 
     auto zeroSlot( size_t entityIndex ) -> void {
@@ -153,18 +153,18 @@ public:
         en->free = true;
     }
 
-    auto operator[]( size_t entityIndex ) -> entity_type* {
+    auto operator[]( size_t entityIndex ) -> edict_type* {
         //
         return entityAt( entityIndex );
     }
 
     [[nodiscard]]
-    auto operator[]( size_t entityIndex ) const -> const entity_type* {
+    auto operator[]( size_t entityIndex ) const -> const edict_type* {
         //
         return entityAt( entityIndex );
     }
 
-    auto insert( size_t at, entity_type entity ) -> void {
+    auto insert( size_t at, edict_type entity ) -> void {
         if ( _activeEntityCount >= _entityCapacity || at > _activeEntityCount ) {
             return;
         }
@@ -172,14 +172,14 @@ public:
         std::memmove( bytesAt( at + 1 ), bytesAt( at ), ( _activeEntityCount - at ) * _edictSize );
 
         auto* const inserted = bytesAt( at );
-        std::memcpy( inserted, &entity, sizeof( entity_type ) );
-        std::memset( inserted + sizeof( entity_type ), 0, _edictSize - sizeof( entity_type ) );
+        std::memcpy( inserted, &entity, sizeof( edict_type ) );
+        std::memset( inserted + sizeof( edict_type ), 0, _edictSize - sizeof( edict_type ) );
         entityAt( at )->free = false;
 
         ++_activeEntityCount;
     }
 
-    auto push_back( entity_type entity ) -> void {
+    auto push_back( edict_type entity ) -> void {
         //
         insert( _activeEntityCount, entity );
     }
