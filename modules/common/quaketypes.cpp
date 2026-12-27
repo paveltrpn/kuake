@@ -49,3 +49,15 @@ export auto InsertLinkAfter( link_t* l, link_t* after ) -> void {
     l->prev->next = l;
     l->next->prev = l;
 }
+
+// TODO: Better place for this?
+struct areanode_s {
+    int axis;
+    float dist;
+    struct areanode_s* children[2];
+
+    link_t trigger_edicts;
+    link_t solid_edicts;
+};
+
+using areanode_t = areanode_s;

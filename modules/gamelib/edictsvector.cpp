@@ -19,7 +19,10 @@ namespace tire {
 
 export struct FreeEdictList final {
 public:
-    FreeEdictList() { ClearLink( &_sentinel ); }
+    FreeEdictList() {
+        //
+        ClearLink( &_sentinel );
+    }
 
     FreeEdictList( const FreeEdictList& rhs ) = delete;
     FreeEdictList( FreeEdictList&& rhs ) = delete;
@@ -76,73 +79,6 @@ public:
         }
 
         const auto* const bytes = reinterpret_cast<const std::byte*>( _sentinel.next ) - offsetof( edict_t, freechain );
-        return reinterpret_cast<const edict_t*>( bytes );
-    }
-
-private:
-    link_t _sentinel{};
-};
-
-// ============================================================================
-// ============== AreaEdictList ===============================================
-// ============================================================================
-
-export struct AreaEdictList final {
-public:
-    AreaEdictList() { ClearLink( &_sentinel ); }
-
-    AreaEdictList( const AreaEdictList& rhs ) = delete;
-    AreaEdictList( AreaEdictList&& rhs ) = delete;
-
-    auto operator=( const AreaEdictList& rhs ) -> AreaEdictList& = delete;
-    auto operator=( AreaEdictList&& rhs ) -> AreaEdictList& = delete;
-
-    ~AreaEdictList() = default;
-
-    auto add( edict_t* entity ) -> void {
-        if ( entity == nullptr ) {
-            return;
-        }
-
-        remove( entity );
-        InsertLinkBefore( &entity->area, &_sentinel );
-    }
-
-    auto remove( edict_t* entity ) -> void {
-        if ( entity == nullptr ) {
-            return;
-        }
-
-        auto* const link = &entity->area;
-        if ( link->prev != nullptr && link->next != nullptr ) {
-            RemoveLink( link );
-            link->prev = nullptr;
-            link->next = nullptr;
-        }
-    }
-
-    [[nodiscard]]
-    auto empty() const -> bool {
-        return _sentinel.next == &_sentinel;
-    }
-
-    [[nodiscard]]
-    auto front() -> edict_t* {
-        if ( empty() ) {
-            return nullptr;
-        }
-
-        auto* const bytes = reinterpret_cast<std::byte*>( _sentinel.next ) - offsetof( edict_t, area );
-        return reinterpret_cast<edict_t*>( bytes );
-    }
-
-    [[nodiscard]]
-    auto front() const -> const edict_t* {
-        if ( empty() ) {
-            return nullptr;
-        }
-
-        const auto* const bytes = reinterpret_cast<const std::byte*>( _sentinel.next ) - offsetof( edict_t, area );
         return reinterpret_cast<const edict_t*>( bytes );
     }
 
