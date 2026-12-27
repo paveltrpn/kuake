@@ -15,11 +15,11 @@ export module gamelib : cmds;
 
 import algebra;
 import log;
+import progdat;
 
 import : entitiesvector;
 import : qcvm;
 import : qcvmdef;
-import : progdata;
 import : progs;
 import : gamelib;
 

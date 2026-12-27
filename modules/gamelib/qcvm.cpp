@@ -16,8 +16,9 @@ module;
 
 export module gamelib : qcvm;
 
+import progdat;
+
 import : entitiesvector;
-import : progdata;
 import : qcvmdef;
 import : tempstrings;
 
@@ -698,6 +699,15 @@ public:
     std::shared_ptr<ProgData> _progData{};
 
     // Entities vector shared with the game.
+    //
+    // +-- edict 0 ------------------------------------------------+
+    // |   служебные поля | entvars_t v | дополнительные QC-поля  |
+    // +-----------------------------------------------------------+
+    // +-- edict 1 ------------------------------------------------+
+    // |   служебные поля | entvars_t v | дополнительные QC-поля  |
+    // +-----------------------------------------------------------+
+    //                               ...
+    //                      шаг = sizeof(edict_t)
     std::shared_ptr<EntitiesVector<edict_t, d_maxEdicts>> _entitiesData{};
 
     // Tempstrings data blob.

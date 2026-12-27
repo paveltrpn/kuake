@@ -27,12 +27,12 @@ import algebra;
 import bsp;
 import engcontrol;
 import log;
+import progdat;
 
 import : progs;
 import : entitiesvector;
 import : qcvm;
 import : qcvmdef;
-import : progdata;
 import : world;
 import : phys;
 import : move;
@@ -70,10 +70,14 @@ public:
 
     ~GameLib() = default;
 
-    auto initialize( std::vector<std::byte> progsBytes, std::string_view mapName, const HullSct& worldHull,
+    auto initialize( std::shared_ptr<ProgData> progData, std::string_view mapName, const HullSct& worldHull,
                      const EntityRawData& spawnEntity ) -> ResultCodesEnum {
         if ( _initialized ) {
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
+        }
+
+        if ( !progData ) {
+            return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
 
         // =============================================================================
@@ -97,12 +101,7 @@ public:
         }
         // =============================================================================
 
-        try {
-            _progData = std::make_shared<ProgData>( std::move( progsBytes ) );
-        } catch ( const exception::bad_value& e ) {
-            exception::assert( false, [&]{ return std::format( "bad value exception caught, message:\n{}", e.what() ); } );
-        }
-
+        _progData = std::move( progData );
         _vm._progData = _progData;
 
         _worldHull = worldHull;

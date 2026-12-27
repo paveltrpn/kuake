@@ -1,9 +1,8 @@
 module;
 
 export module gamelib;
-export import : progdefs;
+export import progdat;
 export import : qcvmdef;
-export import : progdata;
 export import : entitiesvector;
 export import : tempstrings;
 export import : qcvm;

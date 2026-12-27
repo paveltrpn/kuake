@@ -6,8 +6,7 @@ export module gamelib : progs;
 
 import common;
 import protocol;
-
-import : progdefs;
+import progdat;
 
 namespace tire {
 

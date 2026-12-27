@@ -10,13 +10,12 @@ module;
 #include <string_view>
 #include <vector>
 
-export module gamelib : progdata;
+export module progdat : progdat;
 
 import common;
 import log;
 
-import : progdefs;
-import : qcvmdef;
+import : progdef;
 
 namespace tire {
 

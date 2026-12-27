@@ -54,13 +54,8 @@ export struct LevelServer final : Level {
             throw std::runtime_error( std::format( "levelserver: no info_player_start found in {}", levelName ) );
         }
 
-        auto progsBytes = _paks->getLump( "progs.dat" );
-        if ( !progsBytes.has_value() ) {
-            throw std::runtime_error( "levelserver: progs.dat not found in loaded paks" );
-        }
-
         _game = std::make_unique<GameLib>();
-        const auto result = _game->initialize( std::move( *progsBytes ), levelName, worldHull(), *spawnEntity );
+        const auto result = _game->initialize( _paks->progData(), levelName, worldHull(), *spawnEntity );
         if ( result != ResultCodesEnum::QCVM_OK ) {
             throw std::runtime_error(
                 std::format( "levelserver: QC world initialization failed: {}", resultString( result ) ) );

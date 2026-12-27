@@ -8,6 +8,8 @@ module;
 
 export module gamelib : qcvmdef;
 
+import progdat;
+
 namespace tire {
 
 //
@@ -135,89 +137,6 @@ export struct QCVMBuiltinSct {
     const char* _name;
     QCVMBuiltinCallbackType _func;
     GameLib* _user;
-};
-
-export struct QCVMHeaderSct {
-    // QuakeC program format version (version 6 in vanilla).
-    uint32_t _version;
-
-    // CRC used to verify compatibility
-    // with the expected QuakeC definitions.
-    uint32_t _crc;
-
-    // Byte offset to the statement table.
-    uint32_t _ofsStatements;
-
-    // Number of QCVMStatementSct
-    // entries in the statement table.
-    uint32_t _numStatements;
-
-    // Byte offset to the global variable definitions.
-    uint32_t _ofsGlobalVars;
-
-    // Number of QCVMVarSct entries in
-    // the global variable definition table.
-    uint32_t _numGlobalVars;
-
-    // Byte offset to the entity field definitions.
-    uint32_t _ofsFieldVars;
-
-    // Number of QCVMVarSct entries in
-    // the entity field definition table.
-    uint32_t _numFieldVars;
-
-    // Byte offset to the function table.
-    uint32_t _ofsFunctions;
-
-    // Number of QCVMFunctionSct entries, including
-    // the null function at index zero.
-    uint32_t _numFunctions;
-
-    // Byte offset to the string table.
-    uint32_t _ofsStrings;
-
-    // Total size of the string table in bytes,
-    // including null terminators.
-    uint32_t _lenStrings;
-
-    // Byte offset to the global value storage.
-    uint32_t _ofsGlobals;
-
-    // Number of 32-bit storage slots in
-    // the global value storage.
-    uint32_t _numGlobals;
-
-    // Number of 32-bit storage slots
-    // required for each entity's fields.
-    uint32_t _numEntityFields;
-};
-
-export struct QCVMStatementSct {
-    uint16_t _opcode;
-    std::array<int16_t, 3> _vars;
-};
-
-export struct QCVMFunctionSct {
-    int32_t _firstStatement;
-    int32_t _firstParm;
-    int32_t _numLocals;
-    int32_t _profile;
-    int32_t _ofsName;
-    int32_t _ofsFilename;
-    int32_t _numParms;
-    std::array<uint8_t, 8> _parmSizes;
-};
-
-export struct QCVMVarSct {
-    uint16_t _type;
-    uint16_t _ofs;
-    int32_t _name;
-};
-
-export union QCVMGlobal {
-    float _f;
-    int32_t _i;
-    uint32_t _ui;
 };
 
 export struct QCVMStackSct {

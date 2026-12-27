@@ -78,6 +78,11 @@ kuake_module(io       BASE_DIR modules
                       DEPS log uv
 )
 
+kuake_module(progdat BASE_DIR modules
+                     DEPS common
+                     log
+)
+
 kuake_module(gamelib     BASE_DIR modules
                        DEPS log
                        common
@@ -85,6 +90,7 @@ kuake_module(gamelib     BASE_DIR modules
                        protocol
                        bsp
                        engcontrol
+                       progdat
 )
 
 kuake_module(image         BASE_DIR modules
@@ -147,6 +153,7 @@ kuake_module(fileres BASE_DIR modules
                           DEPS log
                           image
                           common
+                          progdat
 )
 
 kuake_module(protocol BASE_DIR modules

@@ -9,11 +9,14 @@ module;
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 export module fileres : pakcollection;
 
+import common;
 import log;
+import progdat;
 
 import : pak;
 
@@ -48,6 +51,17 @@ public:
         if ( _paks.empty() ) {
             throw std::runtime_error( std::format( "No pak0.pak found in {}", idDir.string() ) );
         }
+
+        auto progsBytes = getLump( "progs.dat" );
+        if ( !progsBytes.has_value() ) {
+            throw exception::fatal{ "progs.dat not found in loaded paks" };
+        }
+
+        try {
+            _progData = std::make_shared<ProgData>( std::move( progsBytes.value() ) );
+        } catch ( const exception::bad_value& e ) {
+            throw exception::fatal{ std::format( "bad value exception caught, message:\n{}", e.what() ) };
+        }
     }
 
     PakCollection( const PakCollection& rhs ) = delete;
@@ -61,6 +75,12 @@ public:
     auto paks() const -> std::vector<std::shared_ptr<Pak>> {
         //
         return _paks;
+    }
+
+    [[nodiscard]]
+    auto progData() const -> std::shared_ptr<ProgData> {
+        //
+        return _progData;
     }
 
     // Lookup by exact pak name, e.g. "pak0". Linear search by pak stem over
@@ -112,6 +132,7 @@ public:
 
 private:
     std::vector<std::shared_ptr<Pak>> _paks{};
+    std::shared_ptr<ProgData> _progData{};
 };
 
 }  // namespace tire
