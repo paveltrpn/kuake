@@ -32,15 +32,10 @@ export struct LevelServer final : Level {
         : Level{ std::move( paks ) } {
         //
         auto progsBytes = _paks->getLump( "progs.dat" );
-        if ( !progsBytes.has_value() ) {
-            throw exception::fatal{ "progs.dat not found in loaded paks" };
-        }
+        exceptions::assert( progsBytes.has_value(),
+                            [] { return std::format( "progs.dat not found in loaded paks" ); } );
 
-        try {
-            _progData = std::make_shared<ProgData>( std::move( progsBytes.value() ) );
-        } catch ( const exception::bad_value& e ) {
-            throw exception::fatal{ std::format( "bad value exception caught, message:\n{}", e.what() ) };
-        }
+        _progData = std::make_shared<ProgData>( std::move( progsBytes.value() ) );
 
         _game = std::make_unique<GameLib>();
     }
