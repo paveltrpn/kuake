@@ -548,6 +548,7 @@ public:
 
         const auto found = std::find_if( _modelPrecaches.begin(), _modelPrecaches.end(),
                                          [name]( const std::string& candidate ) -> bool { return candidate == name; } );
+
         if ( found == _modelPrecaches.end() ) {
             log::error( "qc: setmodel without precache: {}", name );
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
