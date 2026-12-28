@@ -87,7 +87,7 @@ export struct KuakeClient final
         // call: $ paklist {_noargs_}
         tire::EngineControl::addCommand( "paklist", [this]( const tire::CmdArgs& args ) -> void {
             for ( const auto& pak : _paks->paks() ) {
-                std::println( "pak: {} ({} entries)", pak->path().stem().string(), pak->entries().size() );
+                std::println( "pak: {} ({} entries)", pak._name, pak._entryCount );
             }
         } );
 

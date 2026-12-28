@@ -63,7 +63,7 @@ Follow it and all will be ok.
 - Prefer to use return value error handling. If function must return value and durning evaluation this value can be undefined use std::optional or std::expected.  
 - Never use prefixes in error messages - i.e. `some source: error was detected...`, use simple error description `seome error was occured`.
 - When exceptions is used never throw nothing except helpers functions from `common/exceptions`, i do not needed in exception types garbage.  
-- Exception logic is this - `exception::fatal` throws a not recoverable error, it caches on call stack bottom and serves for gracefull shutdown. `exceptions::requires` throw a `bad_value` exception and it means an error that potentially can be resolved, and if not it rethrow a `fatal` exception.  
+- Exception logic is this - `exception::assert` throws a not recoverable error (a `exceptions::fatal`), it caches on call stack bottom and serves for gracefull shutdown. `exceptions::requires` throw a `bad_value` exception and it means an error that potentially can be resolved, and if not it rethrow a `fatal` exception. Do not throw exceptions directly (except only rethrowing), use helper function `assert` and `requires`.  
 - It is not necessary to return const references to class data memebers in class accesors - always return by value.  
 
 - Use standart c++ library facilities. Use library specific types only if library strongly requires it!  

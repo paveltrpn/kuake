@@ -14,8 +14,14 @@ module;
 export module fileres : storage;
 
 import log;
+import : pak;
 
 namespace tire {
+
+export struct PakInfo {
+    std::string _name{};
+    size_t _entryCount{};
+};
 
 // ============================================================================
 // ============== Storage =====================================================
@@ -56,22 +62,15 @@ public:
     ~Storage() = default;
 
     [[nodiscard]]
-    auto paks() const -> std::vector<std::shared_ptr<Pak>> {
-        //
-        return _paks;
-    }
+    auto paks() const -> std::vector<PakInfo> {
+        auto result = std::vector<PakInfo>{};
+        result.reserve( _paks.size() );
 
-    // Lookup by exact pak name, e.g. "pak0". Linear search by pak stem over
-    // the load-ordered list.
-    [[nodiscard]]
-    auto pak( std::string_view name ) const -> std::optional<std::shared_ptr<Pak>> {
-        for ( const auto& loaded : _paks ) {
-            if ( loaded->path().stem().string() == name ) {
-                return loaded;
-            }
+        for ( const auto& pak : _paks ) {
+            result.push_back( PakInfo{ pak->path().stem().string(), pak->entries().size() } );
         }
 
-        return std::nullopt;
+        return result;
     }
 
     // Entry names of a particular pak in pak directory order, nullopt when
@@ -102,6 +101,20 @@ public:
 
             if ( data.has_value() ) {
                 return data;
+            }
+        }
+
+        return std::nullopt;
+    }
+
+private:
+    // Lookup by exact pak name, e.g. "pak0". Linear search by pak stem over
+    // the load-ordered list.
+    [[nodiscard]]
+    auto pak( std::string_view name ) const -> std::optional<std::shared_ptr<Pak>> {
+        for ( const auto& loaded : _paks ) {
+            if ( loaded->path().stem().string() == name ) {
+                return loaded;
             }
         }
 
