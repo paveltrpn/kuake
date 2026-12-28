@@ -15,8 +15,6 @@ export module fileres : storage;
 
 import log;
 
-import : pak;
-
 namespace tire {
 
 // ============================================================================

@@ -10,7 +10,7 @@ module;
 #include <cstring>
 #include <unordered_map>
 
-export module fileres : pak;
+module fileres : pak;
 
 import common;
 
@@ -22,7 +22,7 @@ namespace tire {
 // ============== Pak =========================================================
 // ============================================================================
 
-export struct Pak final {
+struct Pak final {
 public:
     explicit Pak( const std::filesystem::path& path )
         : _path{ path }
@@ -30,7 +30,7 @@ public:
         , _entries{}
         , _cache{} {
         //
-        exception::require( _pakFile.is_open(), [&]{ return std::format( "cannot open file: {}", _path.string() ); } );
+        exception::require( _pakFile.is_open(), [&] { return std::format( "cannot open file: {}", _path.string() ); } );
 
         _pakFile.seekg( 0, std::ios::end );
 
@@ -40,16 +40,18 @@ public:
 
         _fileSize = fileBytes;
 
-        exception::require( _fileSize >= sizeof( PakHeaderRaw ), [&]{ return std::format( "short read on header: {}", _path.string() ); } );
+        exception::require( _fileSize >= sizeof( PakHeaderRaw ),
+                            [&] { return std::format( "short read on header: {}", _path.string() ); } );
 
         auto header = PakHeaderRaw{};
 
         _pakFile.read( reinterpret_cast<char*>( &header ), static_cast<std::streamsize>( sizeof( PakHeaderRaw ) ) );
 
-        exception::require( static_cast<bool>( _pakFile ), [&]{ return std::format( "short read on header: {}", _path.string() ); } );
+        exception::require( static_cast<bool>( _pakFile ),
+                            [&] { return std::format( "short read on header: {}", _path.string() ); } );
 
         exception::require( std::memcmp( header._id, pakMagic, d_pakMagicSize ) == 0,
-                            [&]{ return std::format( "bad magic, not a PAK file: {}", _path.string() ); } );
+                            [&] { return std::format( "bad magic, not a PAK file: {}", _path.string() ); } );
 
         const auto dirOffset{ static_cast<size_t>( header._offset ) };
         const auto dirSize{ static_cast<size_t>( header._size ) };
@@ -137,11 +139,13 @@ private:
 
     // Called in constructor.
     auto parseDirectory( size_t dirOffset, size_t dirSize ) -> void {
-        exception::require( ( dirSize % d_pakEntrySize ) == 0,
-                            [&]{ return std::format( "directory size {} is not a multiple of {}: {}", dirSize, d_pakEntrySize,
-                                                     _path.string() ); } );
+        exception::require( ( dirSize % d_pakEntrySize ) == 0, [&] {
+            return std::format( "directory size {} is not a multiple of {}: {}", dirSize, d_pakEntrySize,
+                                _path.string() );
+        } );
 
-        exception::require( ( dirOffset + dirSize ) <= _fileSize, [&]{ return std::format( "truncated directory: {}", _path.string() ); } );
+        exception::require( ( dirOffset + dirSize ) <= _fileSize,
+                            [&] { return std::format( "truncated directory: {}", _path.string() ); } );
 
         auto dirBytes = std::vector<std::byte>{};
         dirBytes.resize( dirSize );
@@ -151,7 +155,8 @@ private:
 
             _pakFile.read( reinterpret_cast<char*>( dirBytes.data() ), static_cast<std::streamsize>( dirSize ) );
 
-            exception::require( static_cast<bool>( _pakFile ), [&]{ return std::format( "short read on file: {}", _path.string() ); } );
+            exception::require( static_cast<bool>( _pakFile ),
+                                [&] { return std::format( "short read on file: {}", _path.string() ); } );
         }
 
         const auto entryCount{ dirSize / d_pakEntrySize };
