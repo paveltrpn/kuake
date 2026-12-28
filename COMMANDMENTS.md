@@ -93,6 +93,8 @@ Follow it and all will be ok.
   
 - Define module partition level variables as `auto pv_{someName} = type{initializer};`. Prefix `pv_` is refer to "partition variable". Never export it.
   
+- If you need introduce a new function or method that must return multiple values prefer using `pair` or `tuple` if count of returning values <= 4. Introduce a didicated struct only if more return values is necessary.  
+  
 ### Project specific
 - This project is implementing a quake 1 like engine about.  
   
