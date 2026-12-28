@@ -4,6 +4,8 @@ module;
 
 export module common : quaketypes;
 
+namespace tire {
+
 export using byte = uint8_t;
 export using qboolean = int32_t;
 
@@ -61,3 +63,5 @@ struct areanode_s {
 };
 
 using areanode_t = areanode_s;
+
+}  // namespace tire
