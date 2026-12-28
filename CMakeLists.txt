@@ -123,13 +123,6 @@ kuake_module(program      BASE_DIR modules
                           SPIRV
 )
 
-kuake_module(vkresources  BASE_DIR modules
-                          DEPS context
-                          image
-                          models
-                          fileres
-)
-
 kuake_module(pipeline     BASE_DIR modules
                           DEPS log
                           context
@@ -138,8 +131,7 @@ kuake_module(pipeline     BASE_DIR modules
 )
 
 kuake_module(graph        BASE_DIR modules
-                          DEPS vkresources
-                          pipeline
+                          DEPS pipeline
                           algebra
                           mesh
                           context
@@ -166,6 +158,7 @@ kuake_module(models       BASE_DIR modules
                           pipeline
                           algebra
                           image
+                          fileres
 )
 
 kuake_module(level BASE_DIR modules
@@ -176,7 +169,6 @@ kuake_module(level BASE_DIR modules
                           engcontrol
                           context
                           image
-                          vkresources
                           pipeline
                           program
                           gamelib
@@ -201,7 +193,6 @@ kuake_module(console      BASE_DIR modules
                           engcontrol
                           program
                           pipeline
-                          vkresources
                           vulkan
 )
 
@@ -225,7 +216,6 @@ kuake_module(client       BASE_DIR kuake/kc
                           io
                           transport
                           console
-                           vkresources
                           protocol
 )
 

@@ -16,7 +16,6 @@ import common;
 import context;
 import image;
 import fileres;
-import vkresources;
 import models;
 
 import : leaf;

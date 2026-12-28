@@ -27,7 +27,6 @@ import engcontrol;
 import image;
 import program;
 import pipeline;
-import vkresources;
 
 import : consoledata;
 import : consolerender;

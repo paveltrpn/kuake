@@ -1,15 +1,10 @@
 module;
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <cstdint>
 #include <cstring>
 #include <exception>
-#include <format>
-#include <memory>
 #include <print>
 #include <utility>
+#include <format>
 
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_core.h>
@@ -17,35 +12,24 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-export module vkresources : bsptextureimage;
+export module context : textureimage;
 
-import models;
 import common;
-import context;
-import fileres;
+import : context;
+import image;
 
 namespace tire {
 
-// RGBA bytes per texel, QuakeImage expands every mip level to this format.
-constexpr auto d_bytesPerTexel = uint32_t{ 4 };
+export struct TextureImage final {
+    TextureImage() = delete;
+    TextureImage( const TextureImage& other ) = delete;
 
-// ============================================================================
-// ============================ BspTextureImage ===============================
-// ============================================================================
+    TextureImage( TextureImage&& other ) noexcept {
+        _mipLevels = other._mipLevels;
+        _imageFormat = other._imageFormat;
+        _imageExtent = other._imageExtent;
 
-export struct BspTextureImage final {
-    BspTextureImage() = delete;
-    BspTextureImage( const BspTextureImage& other ) = delete;
-
-    BspTextureImage( BspTextureImage&& other ) noexcept
-        : _palette{ std::move( other._palette ) }
-        , _mipLevels{ other._mipLevels }
-        , _imageFormat{ other._imageFormat }
-        , _imageExtent{ other._imageExtent } {
-        //
-
-        _buffer = std::exchange( other._buffer, VK_NULL_HANDLE );
-
+        buffer = std::exchange( other.buffer, VK_NULL_HANDLE );
         _bufferAllocation = std::exchange( other._bufferAllocation, VK_NULL_HANDLE );
 
         _image = std::exchange( other._image, VK_NULL_HANDLE );
@@ -54,25 +38,26 @@ export struct BspTextureImage final {
         _imageView = std::exchange( other._imageView, VK_NULL_HANDLE );
     }
 
-    BspTextureImage( const BspTexture& texture, std::shared_ptr<Palette> palette )
-        : _palette{ std::move( palette ) }
-        , _mipLevels{ static_cast<uint32_t>( d_mipLevels ) }
-        , _imageFormat{ VK_FORMAT_R8G8B8A8_SRGB } {
+    // Construct from any RGBAImage implementation. Upload pipeline: staging
+    // buffer, device image, view, layout transfer and mipmap generation.
+    explicit TextureImage( const RGBAImage& image )
+        : _imageFormat{ VK_FORMAT_R8G8B8A8_SRGB } {
         //
+        const VkDeviceSize imageSize = static_cast<VkDeviceSize>( image.width() ) *
+                                       static_cast<VkDeviceSize>( image.height() ) *
+                                       static_cast<VkDeviceSize>( image.components() );
 
         _imageExtent = VkExtent3D{
             //
-            .width = texture._width,
-            .height = texture._height,
+            .width = static_cast<uint32_t>( image.width() ),
+            .height = static_cast<uint32_t>( image.height() ),
             .depth = 1,
         };
 
-        const auto stagingSize = computeStagingSize( texture );
+        initBuffer( imageSize );
+        fillBuffer( image.data(), imageSize );
 
-        initBuffer( stagingSize );
-        fillBuffer( texture );
-
-        initImage();
+        initImage( imageSize );
         initImageView();
 
         {
@@ -80,23 +65,23 @@ export struct BspTextureImage final {
             command.begin();
 
             transferLayoutCmd( command.buffer() );
+            generateMipmapsCmd( command.buffer() );
 
             command.end();
         }
     }
 
-    auto operator=( const BspTextureImage& other ) -> BspTextureImage& = delete;
+    auto operator=( const TextureImage& other ) -> TextureImage& = delete;
 
-    auto operator=( BspTextureImage&& other ) noexcept -> BspTextureImage& {
+    auto operator=( TextureImage&& other ) noexcept -> TextureImage& {
         if ( this != &other ) {
             clean();
 
-            _palette = std::move( other._palette );
             _mipLevels = other._mipLevels;
             _imageFormat = other._imageFormat;
             _imageExtent = other._imageExtent;
 
-            _buffer = std::exchange( other._buffer, VK_NULL_HANDLE );
+            buffer = std::exchange( other.buffer, VK_NULL_HANDLE );
             _bufferAllocation = std::exchange( other._bufferAllocation, VK_NULL_HANDLE );
 
             _image = std::exchange( other._image, VK_NULL_HANDLE );
@@ -114,7 +99,7 @@ export struct BspTextureImage final {
         return _imageView;
     }
 
-    ~BspTextureImage() {
+    ~TextureImage() {
         //
         clean();
     };
@@ -124,27 +109,11 @@ export struct BspTextureImage final {
         auto device = Context::instance().device();
 
         vmaDestroyImage( allocator, _image, _imageAllocation );
-        vmaDestroyBuffer( allocator, _buffer, _bufferAllocation );
+        vmaDestroyBuffer( allocator, buffer, _bufferAllocation );
         vkDestroyImageView( device, _imageView, nullptr );
     }
 
 private:
-    // Total staging byte count, every mip level expanded to RGBA.
-    [[nodiscard]]
-    auto computeStagingSize( const BspTexture& texture ) const -> VkDeviceSize {
-        auto size = VkDeviceSize{ 0 };
-
-        for ( size_t i{ 0 }; i < static_cast<size_t>( _mipLevels ); ++i ) {
-            const auto levelWidth = std::max( texture._width >> i, 1u );
-            const auto levelHeight = std::max( texture._height >> i, 1u );
-
-            size += static_cast<VkDeviceSize>( levelWidth ) * static_cast<VkDeviceSize>( levelHeight ) *
-                    static_cast<VkDeviceSize>( d_bytesPerTexel );
-        }
-
-        return size;
-    }
-
     auto initBuffer( VkDeviceSize size ) -> void {
         const auto bufferInfo = VkBufferCreateInfo{
             //
@@ -160,17 +129,14 @@ private:
         };
 
         {
-            const auto err = vmaCreateBuffer( Context::instance().allocator(), &bufferInfo, &vmaallocInfo, &_buffer,
+            const auto err = vmaCreateBuffer( Context::instance().allocator(), &bufferInfo, &vmaallocInfo, &buffer,
                                               &_bufferAllocation, nullptr );
-            // NOTE: fatal.
             exception::assert( ( err == VK_SUCCESS ), [&]{ return std::format( "failed to create staging buffer with code {}!",
                                                                                string_VkResult( err ) ); } );
         }
     }
 
-    // Expands every mip level through QuakeImage and copies the RGBA bytes into
-    // the staging buffer, one level after another at a running offset.
-    auto fillBuffer( const BspTexture& texture ) -> void {
+    auto fillBuffer( const void* data, VkDeviceSize size ) -> void {
         void* mappedPtr{};
         {
             const auto err = vmaMapMemory( Context::instance().allocator(), _bufferAllocation, &mappedPtr );
@@ -178,27 +144,12 @@ private:
                                                                                string_VkResult( err ) ); } );
         }
 
-        auto offset = VkDeviceSize{ 0 };
-
-        for ( size_t i{ 0 }; i < static_cast<size_t>( _mipLevels ); ++i ) {
-            const auto levelWidth = std::max( texture._width >> i, 1u );
-            const auto levelHeight = std::max( texture._height >> i, 1u );
-
-            auto levelImage = QuakeImage{ static_cast<int32_t>( levelWidth ), static_cast<int32_t>( levelHeight ),
-                                      texture._pixels[i], _palette, texture._masked };
-
-            const auto levelSize = static_cast<VkDeviceSize>( levelWidth ) * static_cast<VkDeviceSize>( levelHeight ) *
-                                   static_cast<VkDeviceSize>( d_bytesPerTexel );
-
-            std::memcpy( static_cast<std::byte*>( mappedPtr ) + offset, levelImage.data(), levelSize );
-
-            offset += levelSize;
-        }
+        std::memcpy( mappedPtr, data, size );
 
         vmaUnmapMemory( Context::instance().allocator(), _bufferAllocation );
     }
 
-    auto initImage() -> void {
+    auto initImage( VkDeviceSize size ) -> void {
         const auto imgCreateInfo = VkImageCreateInfo{
             //
             .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
@@ -210,7 +161,7 @@ private:
             .arrayLayers = 1,
             .samples = VK_SAMPLE_COUNT_1_BIT,
             .tiling = VK_IMAGE_TILING_OPTIMAL,
-            .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+            .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
             .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
         };
@@ -229,9 +180,6 @@ private:
         }
     }
 
-    // Barriers the image into the transfer-receive layout, copies the staging
-    // buffer into all mip levels at once and barriers it into the shader-read
-    // layout, no blits, the file mip chain is uploaded as-is.
     auto transferLayoutCmd( VkCommandBuffer cBuf ) -> void {
         const auto range = VkImageSubresourceRange{
             //
@@ -257,52 +205,99 @@ private:
         vkCmdPipelineBarrier( cBuf, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0,
                               nullptr, 1, &imageTransferBarrier );
 
-        auto copyRegions = std::array<VkBufferImageCopy, d_mipLevels>{};
-        auto offset = VkDeviceSize{ 0 };
-
-        for ( size_t i{ 0 }; i < static_cast<size_t>( _mipLevels ); ++i ) {
-            const auto levelWidth = std::max( _imageExtent.width >> i, 1u );
-            const auto levelHeight = std::max( _imageExtent.height >> i, 1u );
-
-            const auto imageSubresource = VkImageSubresourceLayers{
-                //
-                .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                .mipLevel = static_cast<uint32_t>( i ),
-                .baseArrayLayer = 0,
-                .layerCount = 1,
-            };
-
-            copyRegions[i] = VkBufferImageCopy{
-                //
-                .bufferOffset = offset,
-                .bufferRowLength = 0,
-                .bufferImageHeight = 0,
-                .imageSubresource = imageSubresource,
-                .imageExtent = VkExtent3D{ .width = levelWidth, .height = levelHeight, .depth = 1 },
-            };
-
-            offset += static_cast<VkDeviceSize>( levelWidth ) * static_cast<VkDeviceSize>( levelHeight ) *
-                      static_cast<VkDeviceSize>( d_bytesPerTexel );
-        }
-
-        // Copy the staging buffer into all mip levels.
-        vkCmdCopyBufferToImage( cBuf, _buffer, _image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                                static_cast<uint32_t>( copyRegions.size() ), copyRegions.data() );
-
-        const auto imageShaderBarrier = VkImageMemoryBarrier{
+        const auto imageSubresource = VkImageSubresourceLayers{
             //
-            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-            .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
-            .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
-            .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-            .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-            .image = _image,
-            .subresourceRange = range,
+            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .mipLevel = 0,
+            .baseArrayLayer = 0,
+            .layerCount = 1,
         };
 
-        // Barrier the image into the shader-read layout.
+        const auto copyRegion = VkBufferImageCopy{
+            //
+            .bufferOffset = 0,           .bufferRowLength = 0,
+            .bufferImageHeight = 0,      .imageSubresource = imageSubresource,
+            .imageExtent = _imageExtent,
+        };
+
+        // Copy the buffer into the image.
+        vkCmdCopyBufferToImage( cBuf, buffer, _image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copyRegion );
+    }
+
+    auto generateMipmapsCmd( VkCommandBuffer cBuf ) -> void {
+        const auto subResource = VkImageSubresourceRange{
+            //
+            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .baseMipLevel = 0,
+            .levelCount = 1,
+            .baseArrayLayer = 0,
+            .layerCount = 1,
+        };
+
+        VkImageMemoryBarrier barrier{
+            //
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = _image,
+            .subresourceRange = subResource,
+        };
+
+        auto mipWidth = static_cast<int32_t>( _imageExtent.width );
+        auto mipHeight = static_cast<int32_t>( _imageExtent.height );
+
+        for ( uint32_t i = 1; i < _mipLevels; i++ ) {
+            barrier.subresourceRange.baseMipLevel = i - 1;
+            barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+            barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+            barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+            barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+
+            vkCmdPipelineBarrier( cBuf, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr,
+                                  0, nullptr, 1, &barrier );
+
+            VkImageBlit blit{};
+            blit.srcOffsets[0] = { 0, 0, 0 };
+            blit.srcOffsets[1] = { mipWidth, mipHeight, 1 };
+            blit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+            blit.srcSubresource.mipLevel = i - 1;
+            blit.srcSubresource.baseArrayLayer = 0;
+            blit.srcSubresource.layerCount = 1;
+            blit.dstOffsets[0] = { 0, 0, 0 };
+            blit.dstOffsets[1] = { mipWidth > 1 ? mipWidth / 2 : 1, mipHeight > 1 ? mipHeight / 2 : 1, 1 };
+            blit.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+            blit.dstSubresource.mipLevel = i;
+            blit.dstSubresource.baseArrayLayer = 0;
+            blit.dstSubresource.layerCount = 1;
+
+            vkCmdBlitImage( cBuf, _image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, _image,
+                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR );
+
+            barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+            barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+            barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+
+            vkCmdPipelineBarrier( cBuf, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0,
+                                  nullptr, 0, nullptr, 1, &barrier );
+
+            if ( mipWidth > 1 ) {
+                mipWidth /= 2;
+            }
+
+            if ( mipHeight > 1 ) {
+                mipHeight /= 2;
+            }
+        }
+
+        barrier.subresourceRange.baseMipLevel = _mipLevels - 1;
+        barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+
         vkCmdPipelineBarrier( cBuf, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0,
-                              nullptr, 0, nullptr, 1, &imageShaderBarrier );
+                              nullptr, 0, nullptr, 1, &barrier );
     }
 
     auto initImageView() -> void {
@@ -312,13 +307,14 @@ private:
             .levelCount = _mipLevels,
             .baseArrayLayer = 0,
             .layerCount = 1,
+
         };
 
-        const auto imageinfo = VkImageViewCreateInfo{
+        VkImageViewCreateInfo imageinfo = {
             .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
             .image = _image,
             .viewType = VK_IMAGE_VIEW_TYPE_2D,
-            .format = _imageFormat,
+            .format = VK_FORMAT_R8G8B8A8_SRGB,
             .components = { VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_G, VK_COMPONENT_SWIZZLE_B,
                             VK_COMPONENT_SWIZZLE_A },
             .subresourceRange = subResRange,
@@ -326,21 +322,23 @@ private:
 
         {
             const auto err = vkCreateImageView( Context::instance().device(), &imageinfo, nullptr, &_imageView );
-            // NOTE: fatal.
             exception::assert( ( err == VK_SUCCESS ), [&]{ return std::format( "failed to create image view with code {}!",
                                                                                string_VkResult( err ) ); } );
         }
     }
 
+    [[nodiscard]]
+    auto mipLevels() const -> uint32_t {
+        //
+        return _mipLevels;
+    }
+
 private:
-    std::shared_ptr<Palette> _palette{};
-
-    uint32_t _mipLevels{ d_mipLevels };
-
+    uint32_t _mipLevels{ 8 };
     VkFormat _imageFormat{};
     VkExtent3D _imageExtent{};
 
-    VkBuffer _buffer{ VK_NULL_HANDLE };
+    VkBuffer buffer{ VK_NULL_HANDLE };
     VmaAllocation _bufferAllocation{ VK_NULL_HANDLE };
 
     VkImage _image{ VK_NULL_HANDLE };

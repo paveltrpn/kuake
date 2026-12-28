@@ -13,7 +13,6 @@ export module graph : mdldrawable;
 import common;
 import context;
 import fileres;
-import vkresources;
 import models;
 
 import : leaf;
