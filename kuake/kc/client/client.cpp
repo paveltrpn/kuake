@@ -1,7 +1,6 @@
 module;
 
 #include <memory>
-#include <stdexcept>
 #include <print>
 
 #include <GLFW/glfw3.h>
@@ -149,9 +148,7 @@ private:
     auto sendKeyEvents() -> void;
 
     // Render interface entry points, implemented in the hostframe partition.
-    auto preLoop() -> void override;
     auto updateScreen() -> void override;
-    auto postLoop() -> void override;
 
     // GLFW related.
     auto initWindowAndContext() -> void;

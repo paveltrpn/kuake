@@ -1,7 +1,5 @@
 module;
 
-#include <memory>
-
 export module client : render;
 
 namespace tire {
@@ -21,9 +19,7 @@ export struct Render {
 
     virtual ~Render() = default;
 
-    virtual auto preLoop() -> void = 0;
     virtual auto updateScreen() -> void = 0;
-    virtual auto postLoop() -> void = 0;
 };
 
 }  // namespace tire

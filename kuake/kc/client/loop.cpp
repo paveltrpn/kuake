@@ -21,18 +21,16 @@ namespace tire {
 constexpr auto d_serverHost = std::string_view{ "127.0.0.1" };
 constexpr auto d_serverPort = uint16_t{ 45454 };
 
-auto KuakeClient::preLoop() -> void {
+auto KuakeClient::loop() -> void {
     _session.startClient( std::string{ d_serverHost }, d_serverPort );
 
     _level->loadLevel( sproto::d_defaultMap );
-}
-
-auto KuakeClient::loop() -> void {
-    preLoop();
 
     tire::log::notice( "Render loop starts here..." );
 
-    auto oldTime = tire::Time::instance().sysDoubleTime();
+    const auto time = tire::Time::ptr();
+
+    auto oldTime = time->sysDoubleTime();
 
     // Host_frame, actually.
     while ( _isRun ) {
@@ -48,11 +46,11 @@ auto KuakeClient::loop() -> void {
 
         tire::EngineControl::execute();
 
-        const auto newTime = tire::Time::instance().sysDoubleTime();
+        const auto newTime = time->sysDoubleTime();
         const auto frameDt = newTime - oldTime;
         oldTime = newTime;
 
-        tire::Time::instance().hostAdvanceTime( frameDt );
+        time->hostAdvanceTime( frameDt );
 
         readFromServer();
 
@@ -63,10 +61,6 @@ auto KuakeClient::loop() -> void {
         updateScreen();
     }
 
-    postLoop();
-}
-
-auto KuakeClient::postLoop() -> void {
     tire::log::info( "Post loop, wait device idle..." );
 
     // We should wait for the logical device to finish operations
@@ -78,6 +72,6 @@ auto KuakeClient::postLoop() -> void {
     _session.close();
 
     windowShouldClose();
-};
+}
 
 }  // namespace tire
