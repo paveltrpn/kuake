@@ -9,6 +9,7 @@ module;
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 export module fileres : storage;
@@ -17,11 +18,6 @@ import log;
 import : pak;
 
 namespace tire {
-
-export struct PakInfo {
-    std::string _name{};
-    size_t _entryCount{};
-};
 
 // ============================================================================
 // ============== Storage =====================================================
@@ -62,12 +58,12 @@ public:
     ~Storage() = default;
 
     [[nodiscard]]
-    auto paks() const -> std::vector<PakInfo> {
-        auto result = std::vector<PakInfo>{};
+    auto paks() const -> std::vector<std::tuple<std::string, size_t>> {
+        auto result = std::vector<std::tuple<std::string, size_t>>{};
         result.reserve( _paks.size() );
 
         for ( const auto& pak : _paks ) {
-            result.push_back( PakInfo{ pak->path().stem().string(), pak->entries().size() } );
+            result.emplace_back( pak->path().stem().string(), pak->entries().size() );
         }
 
         return result;
