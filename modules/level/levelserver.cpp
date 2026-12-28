@@ -48,6 +48,7 @@ export struct LevelServer final : Level {
         _planes = _level->planes();
         _clipNodes = _level->clipNodes();
         _models = _level->models();
+
         const auto spawnEntity = _level->classnameGet( "info_player_start" );
 
         if ( !spawnEntity.has_value() ) {
@@ -66,6 +67,7 @@ export struct LevelServer final : Level {
     auto releaseLevel() -> void override {
         //
         _game.reset();
+
         _planes = std::vector<BspPlane>{};
         _clipNodes = std::vector<BspClipNodeShort>{};
         _models = std::vector<BspModel>{};
@@ -128,6 +130,7 @@ private:
     std::vector<BspPlane> _planes{};
     std::vector<BspClipNodeShort> _clipNodes{};
     std::vector<BspModel> _models{};
+
     std::unique_ptr<GameLib> _game{};
 };
 
