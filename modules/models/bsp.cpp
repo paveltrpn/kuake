@@ -17,7 +17,7 @@ module;
 #include <vector>
 #include <format>
 
-export module bsp : bsp;
+export module models : bsp;
 
 import algebra;
 import log;

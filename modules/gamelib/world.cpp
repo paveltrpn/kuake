@@ -7,7 +7,7 @@ module;
 export module gamelib : world;
 
 import algebra;
-import bsp;
+import models;
 
 namespace tire {
 

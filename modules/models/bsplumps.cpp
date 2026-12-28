@@ -5,7 +5,7 @@ module;
 #include <string>
 #include <vector>
 
-export module bsp : bsplumps;
+export module models : bsplumps;
 
 import algebra;
 

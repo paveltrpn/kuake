@@ -19,7 +19,7 @@ module;
 
 export module vkresources : bsptextureimage;
 
-import bsp;
+import models;
 import common;
 import context;
 import fileres;

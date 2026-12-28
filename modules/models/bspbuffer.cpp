@@ -15,7 +15,7 @@ module;
 
 #include "vma/vk_mem_alloc.h"
 
-export module bsp : bspbuffer;
+export module models : bspbuffer;
 
 import : bspdef;
 

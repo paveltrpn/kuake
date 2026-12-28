@@ -6,7 +6,7 @@ export module graph : brushdrawvisitor;
 
 import algebra;
 import pipeline;
-import bsp;
+import models;
 
 import : brushdrawable;
 import : visitor;

@@ -17,7 +17,7 @@ import context;
 import image;
 import fileres;
 import vkresources;
-import bsp;
+import models;
 
 import : leaf;
 

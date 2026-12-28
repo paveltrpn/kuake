@@ -13,7 +13,7 @@ export module level : levelserver;
 
 import gamelib;
 import protocol;
-import bsp;
+import models;
 
 import : level;
 

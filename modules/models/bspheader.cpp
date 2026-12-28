@@ -2,7 +2,7 @@ module;
 
 #include <cstdint>
 
-export module bsp : bspheader;
+export module models : bspheader;
 
 namespace tire {
 

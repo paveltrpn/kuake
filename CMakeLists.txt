@@ -88,7 +88,7 @@ kuake_module(gamelib     BASE_DIR modules
                        common
                        algebra
                        protocol
-                       bsp
+                       models
                        engcontrol
                        progdat
 )
@@ -126,7 +126,7 @@ kuake_module(program      BASE_DIR modules
 kuake_module(vkresources  BASE_DIR modules
                           DEPS context
                           image
-                          bsp
+                          models
                           fileres
 )
 
@@ -144,7 +144,6 @@ kuake_module(graph        BASE_DIR modules
                           mesh
                           context
                           models
-                          bsp
                           protocol
                           fileres
 )
@@ -167,16 +166,6 @@ kuake_module(models       BASE_DIR modules
                           pipeline
                           algebra
                           image
-                          vkresources
-)
-
-kuake_module(bsp BASE_DIR modules
-                          DEPS log
-                          common
-                          engcontrol
-                          context
-                          image
-                          pipeline
 )
 
 kuake_module(level BASE_DIR modules
@@ -190,7 +179,6 @@ kuake_module(level BASE_DIR modules
                           vkresources
                           pipeline
                           program
-                          bsp
                           gamelib
 )
 
@@ -239,7 +227,6 @@ kuake_module(client       BASE_DIR kuake/kc
                           console
                            vkresources
                           protocol
-                          bsp
 )
 
 kuake_module(server         BASE_DIR kuake/ks
@@ -252,7 +239,7 @@ kuake_module(server         BASE_DIR kuake/ks
                             protocol
                             level
                             fileres
-                            bsp
+                            models
                             gamelib
 )
 

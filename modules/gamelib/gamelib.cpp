@@ -24,7 +24,7 @@ export module gamelib : gamelib;
 import common;
 import protocol;
 import algebra;
-import bsp;
+import models;
 import engcontrol;
 import log;
 import progdat;

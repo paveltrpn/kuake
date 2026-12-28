@@ -15,7 +15,6 @@ import engcontrol;
 import graph;
 import models;
 import fileres;
-import bsp;
 import gamelib;
 
 namespace tire {

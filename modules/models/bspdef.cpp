@@ -7,7 +7,7 @@ module;
 #include <cstdint>
 #include <optional>
 
-export module bsp : bspdef;
+export module models : bspdef;
 
 import algebra;
 
