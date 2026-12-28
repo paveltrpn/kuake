@@ -29,7 +29,7 @@ export struct LevelServer final : Level {
     LevelServer( std::shared_ptr<tire::Storage> paks )
         : Level{ std::move( paks ) } {
         //
-        _game = std::make_unique<GameLibServer>();
+        _game = std::make_unique<GameLib>();
     }
 
     LevelServer( const LevelServer& other ) = delete;

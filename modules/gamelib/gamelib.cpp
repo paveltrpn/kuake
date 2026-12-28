@@ -58,7 +58,7 @@ auto gameLibStateCallback( QCVM* vm, float frame, int32_t think, void* user ) ->
 // ============== GameLib =====================================================
 // ============================================================================
 
-export struct GameLib {
+export struct GameLib final {
 public:
     GameLib() = default;
 
