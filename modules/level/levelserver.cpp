@@ -34,9 +34,9 @@ export struct LevelServer final : Level {
         auto progsBytes = _paks->getLump( "progs.dat" );
         exception::assert( progsBytes.has_value(), [] { return std::format( "progs.dat not found in loaded paks" ); } );
 
-        _progData = std::make_shared<ProgData>( std::move( progsBytes.value() ) );
+        auto progData = std::make_shared<ProgData>( std::move( progsBytes.value() ) );
 
-        _game = std::make_unique<GameLib>();
+        _game = std::make_unique<GameLib>( std::move( progData ) );
     }
 
     LevelServer( const LevelServer& other ) = delete;
@@ -62,8 +62,7 @@ export struct LevelServer final : Level {
             throw std::runtime_error( std::format( "levelserver: no info_player_start found in {}", levelName ) );
         }
 
-        _game = std::make_unique<GameLib>();
-        const auto result = _game->initialize( _progData, levelName, worldHull(), *spawnEntity );
+        const auto result = _game->initialize( levelName, worldHull(), *spawnEntity );
         if ( result != ResultCodesEnum::QCVM_OK ) {
             throw std::runtime_error(
                 std::format( "levelserver: QC world initialization failed: {}", resultString( result ) ) );
@@ -139,7 +138,6 @@ private:
     std::vector<BspModel> _models{};
 
     std::unique_ptr<GameLib> _game{};
-    std::shared_ptr<ProgData> _progData{};
 };
 
 }  // namespace tire

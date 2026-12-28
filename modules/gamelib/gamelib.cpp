@@ -60,7 +60,10 @@ auto gameLibStateCallback( QCVM* vm, float frame, int32_t think, void* user ) ->
 
 export struct GameLib final {
 public:
-    GameLib() = default;
+    explicit GameLib( std::shared_ptr<ProgData> progData )
+        : _progData{ std::move( progData ) } {
+        //
+    }
 
     GameLib( const GameLib& rhs ) = delete;
     GameLib( GameLib&& rhs ) = delete;
@@ -70,14 +73,10 @@ public:
 
     ~GameLib() = default;
 
-    auto initialize( std::shared_ptr<ProgData> progData, std::string_view mapName, const HullSct& worldHull,
-                     const EntityRawData& spawnEntity ) -> ResultCodesEnum {
+    auto initialize( std::string_view mapName, const HullSct& worldHull, const EntityRawData& spawnEntity )
+        -> ResultCodesEnum {
         if ( _initialized ) {
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
-        }
-
-        if ( !progData ) {
-            return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
 
         // =============================================================================
@@ -101,7 +100,6 @@ public:
         }
         // =============================================================================
 
-        _progData = std::move( progData );
         _vm._progData = _progData;
 
         _worldHull = worldHull;
@@ -115,10 +113,6 @@ public:
             if ( result != ResultCodesEnum::QCVM_OK ) {
                 return result;
             }
-        }
-
-        if ( _progData->strings().empty() ) {
-            return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
 
         for ( auto& builtin : _vm._builtins ) {
