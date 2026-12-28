@@ -11,9 +11,11 @@ module;
 
 export module level : levelserver;
 
+import common;
 import gamelib;
 import protocol;
 import models;
+import progdat;
 
 import : level;
 
@@ -29,6 +31,17 @@ export struct LevelServer final : Level {
     LevelServer( std::shared_ptr<tire::Storage> paks )
         : Level{ std::move( paks ) } {
         //
+        auto progsBytes = _paks->getLump( "progs.dat" );
+        if ( !progsBytes.has_value() ) {
+            throw exception::fatal{ "progs.dat not found in loaded paks" };
+        }
+
+        try {
+            _progData = std::make_shared<ProgData>( std::move( progsBytes.value() ) );
+        } catch ( const exception::bad_value& e ) {
+            throw exception::fatal{ std::format( "bad value exception caught, message:\n{}", e.what() ) };
+        }
+
         _game = std::make_unique<GameLib>();
     }
 
@@ -56,7 +69,7 @@ export struct LevelServer final : Level {
         }
 
         _game = std::make_unique<GameLib>();
-        const auto result = _game->initialize( _paks->progData(), levelName, worldHull(), *spawnEntity );
+        const auto result = _game->initialize( _progData, levelName, worldHull(), *spawnEntity );
         if ( result != ResultCodesEnum::QCVM_OK ) {
             throw std::runtime_error(
                 std::format( "levelserver: QC world initialization failed: {}", resultString( result ) ) );
@@ -132,6 +145,7 @@ private:
     std::vector<BspModel> _models{};
 
     std::unique_ptr<GameLib> _game{};
+    std::shared_ptr<ProgData> _progData{};
 };
 
 }  // namespace tire

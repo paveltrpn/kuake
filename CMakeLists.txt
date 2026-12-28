@@ -144,7 +144,6 @@ kuake_module(fileres BASE_DIR modules
                           DEPS log
                           image
                           common
-                          progdat
 )
 
 kuake_module(protocol BASE_DIR modules
@@ -172,6 +171,7 @@ kuake_module(level BASE_DIR modules
                           pipeline
                           program
                           gamelib
+                          progdat
 )
 
 kuake_module(transport BASE_DIR modules
