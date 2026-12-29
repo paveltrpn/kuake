@@ -38,6 +38,12 @@ export constexpr auto d_buttonJump = uint8_t{ 2 };
 // test scene.
 export constexpr auto d_defaultMap = std::string_view{ "maps/e1m2.bsp" };
 
+export constexpr auto d_serverHost = std::string_view{ "127.0.0.1" };
+export constexpr auto d_serverPort = uint16_t{ 45454 };
+
+export constexpr auto d_serverTickMilliseconds = double{ 16.0 };
+export constexpr auto d_serverKeepaliveTimeoutSeconds = double{ 5.0 };
+
 export struct MoveIntentSct {
     bool _forward{ false };
     bool _back{ false };

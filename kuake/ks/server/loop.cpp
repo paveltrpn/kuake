@@ -18,13 +18,8 @@ import : server;
 
 namespace tire {
 
-constexpr auto d_serverHost = std::string_view{ "127.0.0.1" };
-constexpr auto d_serverPort = uint16_t{ 45454 };
-constexpr auto d_serverTickMilliseconds = double{ 16.0 };
-constexpr auto d_serverKeepaliveTimeoutSeconds = double{ 5.0 };
-
 auto KuakeServer::loop() -> int {
-    _session.startServer( std::string{ d_serverHost }, d_serverPort );
+    _session.startServer( std::string{ sproto::d_serverHost }, sproto::d_serverPort );
 
     _lastTickTime = Time::sysDoubleTime();
 
@@ -74,7 +69,7 @@ auto KuakeServer::loop() -> int {
 
         checkKeepAlive();
 
-        Time::sysSleep( d_serverTickMilliseconds );
+        Time::sysSleep( sproto::d_serverTickMilliseconds );
     }
 
     return 0;
@@ -104,7 +99,7 @@ auto KuakeServer::checkSessionError() -> void {
 auto KuakeServer::checkKeepAlive() -> void {
     const auto delay = _lastTickTime - _lastKeepaliveReceivedTime;
 
-    if ( delay > d_serverKeepaliveTimeoutSeconds ) {
+    if ( delay > sproto::d_serverKeepaliveTimeoutSeconds ) {
         log::info( "ks: no keepalive for {:.3f} s, shutting down", delay );
         _isRun = false;
     }
