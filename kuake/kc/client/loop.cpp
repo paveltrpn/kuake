@@ -18,11 +18,8 @@ import : client;
 
 namespace tire {
 
-constexpr auto d_serverHost = std::string_view{ "127.0.0.1" };
-constexpr auto d_serverPort = uint16_t{ 45454 };
-
 auto KuakeClient::preLoop() -> void {
-    _session.startClient( std::string{ d_serverHost }, d_serverPort );
+    _session.startClient( std::string{ sproto::d_serverHost }, sproto::d_serverPort );
 
     _level->loadLevel( sproto::d_defaultMap );
 }
