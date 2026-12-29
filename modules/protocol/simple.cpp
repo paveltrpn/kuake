@@ -83,6 +83,15 @@ export constexpr auto d_sigonSpawnAccepted = uint32_t{ 3 };
 export constexpr auto d_sigonSpawnMap = uint32_t{ 4 };
 export constexpr auto d_sigonDropMap = uint32_t{ 5 };
 
+//
+// client to server
+//
+export constexpr auto d_clcBad = uint8_t{ 0 };
+export constexpr auto d_clcNop = uint8_t{ 1 };
+export constexpr auto d_clcDisconnect = uint8_t{ 2 };
+export constexpr auto d_clcMove = uint8_t{ 3 };       // [usercmd_t]
+export constexpr auto d_clcStringCmd = uint8_t{ 4 };  // [string] message
+
 export enum GameMsgType : uint8_t {
     //
     MOVE = 1,
