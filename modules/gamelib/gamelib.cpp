@@ -52,11 +52,18 @@ constexpr auto d_spawnflagNotNormal = int32_t{ 512 };
 constexpr auto d_spawnflagNotHard = int32_t{ 1024 };
 constexpr auto d_spawnflagNotDeathmatch = int32_t{ 2048 };
 constexpr auto d_spawnflagNotCoop = int32_t{ 4096 };
+constexpr auto d_solidNot = float{ 0.0f };
+constexpr auto d_solidTrigger = float{ 1.0f };
 constexpr auto d_solidSlidebox = float{ 3.0f };
 constexpr auto d_solidBsp = float{ 4.0f };
 constexpr auto d_movetypeWalk = float{ 3.0f };
 constexpr auto d_movetypePush = float{ 7.0f };
+constexpr auto d_moveNormal = int32_t{ 0 };
+constexpr auto d_moveNoMonsters = int32_t{ 1 };
+constexpr auto d_moveMissile = int32_t{ 2 };
+constexpr auto d_flMonster = int32_t{ 32 };
 constexpr auto d_flOnground = int32_t{ 512 };
+constexpr auto d_dropDistance = float{ 256.0f };
 constexpr auto d_flJumpReleased = int32_t{ 4096 };
 
 auto gameLibStateCallback( QCVM* vm, float frame, int32_t think, void* user ) -> ResultCodesEnum;
@@ -80,8 +87,8 @@ public:
 
     ~GameLib() = default;
 
-    auto initialize( std::string_view mapName, const HullSct& worldHull, const std::vector<EntityRawData>& entities )
-        -> ResultCodesEnum {
+    auto initialize( std::string_view mapName, const HullSct& worldHull, std::span<const BspModel> bspModels,
+                     const std::vector<EntityRawData>& entities ) -> ResultCodesEnum {
         if ( _initialized ) {
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
         }
@@ -91,9 +98,15 @@ public:
             return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
 
+        if ( bspModels.empty() ) {
+            log::error( "map model list is empty" );
+            return ResultCodesEnum::QCVM_INVALID_PROGS;
+        }
+
         _vm._progData = _progData;
 
         _worldHull = worldHull;
+        _bspModels = bspModels;
 
         _entitiesData = std::make_shared<EdictsVector<edict_t, d_maxEdicts>>( _progData->numEntityFields() );
 
@@ -681,6 +694,52 @@ public:
         return linkEdict( entityNumber );
     }
 
+    auto traceLine( const algebra::vector3f& start, const algebra::vector3f& end, int32_t moveType,
+                    int32_t passingEntity ) -> std::expected<TraceSct, ResultCodesEnum> {
+        return moveTrace( start, algebra::vector3f{}, algebra::vector3f{}, end, moveType, passingEntity );
+    }
+
+    auto dropToFloor( int32_t self ) -> std::expected<bool, ResultCodesEnum> {
+        if ( !validActiveEntity( self ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        auto* entity = edict( self );
+        const auto flags = int32Value( entity->v.flags );
+        if ( !flags.has_value() ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto start = algebra::vector3f{ entity->v.origin };
+        auto end = start;
+        end[2] -= d_dropDistance;
+
+        const auto traceResult = moveTrace( start, algebra::vector3f{ entity->v.mins },
+                                            algebra::vector3f{ entity->v.maxs }, end, d_moveNormal, self );
+        if ( !traceResult.has_value() ) {
+            return std::unexpected( traceResult.error() );
+        }
+
+        const auto& trace = traceResult.value();
+        if ( trace._fraction == 1.0f || trace._allSolid ) {
+            return false;
+        }
+
+        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            entity->v.origin[i] = trace._endPos[i];
+        }
+
+        const auto linkResult = linkEdict( self );
+        if ( linkResult != ResultCodesEnum::QCVM_OK ) {
+            return std::unexpected( linkResult );
+        }
+
+        entity->v.flags = static_cast<float>( flags.value() | d_flOnground );
+        entity->v.groundentity = trace._entity;
+
+        return true;
+    }
+
     auto setSize( int32_t entityNumber, const algebra::vector3f& mins, const algebra::vector3f& maxs )
         -> ResultCodesEnum {
         if ( !validActiveEntity( entityNumber ) ) {
@@ -708,6 +767,8 @@ public:
         const auto* name = _vm.stringFromOffset( stringOffset );
 
         auto modelindex = 0.0f;
+        auto inlineIndex = std::optional<int32_t>{};
+
         if ( name[0] == '*' ) {
             const auto index = inlineModelIndex( name );
             const auto found = std::find_if( _inlineModels.begin(), _inlineModels.end(),
@@ -721,6 +782,7 @@ public:
             }
 
             modelindex = static_cast<float>( index.value() );
+            inlineIndex = index.value();
         } else {
             const auto found =
                 std::find_if( _modelPrecaches.begin(), _modelPrecaches.end(),
@@ -738,10 +800,20 @@ public:
         entity->v.model = stringOffset;
         entity->v.modelindex = modelindex;
 
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
-            entity->v.mins[i] = 0.0f;
-            entity->v.maxs[i] = 0.0f;
-            entity->v.size[i] = 0.0f;
+        if ( inlineIndex.has_value() ) {
+            const auto& model = _bspModels[static_cast<size_t>( inlineIndex.value() )];
+
+            for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+                entity->v.mins[i] = model._mins[i];
+                entity->v.maxs[i] = model._maxs[i];
+                entity->v.size[i] = model._maxs[i] - model._mins[i];
+            }
+        } else {
+            for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+                entity->v.mins[i] = 0.0f;
+                entity->v.maxs[i] = 0.0f;
+                entity->v.size[i] = 0.0f;
+            }
         }
 
         return linkEdict( entityNumber );
@@ -831,6 +903,186 @@ private:
         return !entity->free;
     }
 
+    [[nodiscard]]
+    auto finiteVector( const algebra::vector3f& value ) const -> bool {
+        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            if ( !std::isfinite( value[i] ) ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    [[nodiscard]]
+    auto int32Value( float value ) const -> std::optional<int32_t> {
+        const auto wideValue = static_cast<double>( value );
+        if ( !std::isfinite( value ) || wideValue < static_cast<double>( std::numeric_limits<int32_t>::lowest() ) ||
+             wideValue > static_cast<double>( std::numeric_limits<int32_t>::max() ) ) {
+            return std::nullopt;
+        }
+
+        return static_cast<int32_t>( value );
+    }
+
+    auto moveTrace( const algebra::vector3f& start, const algebra::vector3f& mins, const algebra::vector3f& maxs,
+                    const algebra::vector3f& end, int32_t moveType, int32_t passingEntity )
+        -> std::expected<TraceSct, ResultCodesEnum> {
+        if ( !validActiveEntity( passingEntity ) || _bspModels.empty() ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        if ( moveType < d_moveNormal || moveType > d_moveMissile || !finiteVector( start ) || !finiteVector( mins ) ||
+             !finiteVector( maxs ) || !finiteVector( end ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            if ( mins[i] > maxs[i] ) {
+                return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+            }
+        }
+
+        const auto* world = edict( d_worldEntity );
+        if ( !finiteVector( algebra::vector3f{ world->v.origin } ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto worldTrace = traceBrushModel( _bspModels.front(), _worldHull._clipNodes, _worldHull._planes,
+                                                 algebra::vector3f{ world->v.origin }, mins, maxs, start, end );
+        if ( !worldTrace.has_value() ) {
+            return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
+        }
+
+        auto result = worldTrace.value();
+
+        auto secondaryMins = mins;
+        auto secondaryMaxs = maxs;
+        if ( moveType == d_moveMissile ) {
+            secondaryMins = { -15.0f, -15.0f, -15.0f };
+            secondaryMaxs = { 15.0f, 15.0f, 15.0f };
+        }
+
+        auto boxMins = algebra::vector3f{};
+        auto boxMaxs = algebra::vector3f{};
+        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            if ( end[i] > start[i] ) {
+                boxMins[i] = start[i] + secondaryMins[i] - 1.0f;
+                boxMaxs[i] = end[i] + secondaryMaxs[i] + 1.0f;
+            } else {
+                boxMins[i] = end[i] + secondaryMins[i] - 1.0f;
+                boxMaxs[i] = start[i] + secondaryMaxs[i] + 1.0f;
+            }
+        }
+
+        const auto* passing = edict( passingEntity );
+
+        for ( size_t i{ 1 }; i < _entitiesData->activeEntityCount(); ++i ) {
+            if ( result._allSolid ) {
+                break;
+            }
+
+            const auto entityNumber = static_cast<int32_t>( i );
+            const auto* touch = edict( entityNumber );
+
+            if ( touch->free || entityNumber == passingEntity || touch->v.solid == d_solidNot ||
+                 touch->v.solid == d_solidTrigger ) {
+                continue;
+            }
+
+            if ( moveType == d_moveNoMonsters && touch->v.solid != d_solidBsp ) {
+                continue;
+            }
+
+            if ( passing->v.size[0] != 0.0f && touch->v.size[0] == 0.0f ) {
+                continue;
+            }
+
+            if ( touch->v.owner == passingEntity || passing->v.owner == entityNumber ) {
+                continue;
+            }
+
+            if ( !finiteVector( algebra::vector3f{ touch->v.origin } ) ||
+                 !finiteVector( algebra::vector3f{ touch->v.mins } ) ||
+                 !finiteVector( algebra::vector3f{ touch->v.maxs } ) ||
+                 !finiteVector( algebra::vector3f{ touch->v.absmin } ) ||
+                 !finiteVector( algebra::vector3f{ touch->v.absmax } ) ) {
+                return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+            }
+
+            auto outside = false;
+            for ( size_t axis{}; axis < algebra::vector3f::size; ++axis ) {
+                if ( boxMins[axis] > touch->v.absmax[axis] || boxMaxs[axis] < touch->v.absmin[axis] ) {
+                    outside = true;
+                    break;
+                }
+            }
+
+            if ( outside ) {
+                continue;
+            }
+
+            const auto touchFlags = int32Value( touch->v.flags );
+            if ( !touchFlags.has_value() ) {
+                return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+            }
+
+            auto candidateMins = mins;
+            auto candidateMaxs = maxs;
+            if ( ( touchFlags.value() & d_flMonster ) != 0 ) {
+                candidateMins = secondaryMins;
+                candidateMaxs = secondaryMaxs;
+            }
+
+            auto candidate = TraceSct{};
+            if ( touch->v.solid == d_solidBsp ) {
+                const auto modelIndexValue = touch->v.modelindex;
+                const auto modelIndex = int32Value( modelIndexValue );
+                const auto modelName = std::string_view{ _vm.stringFromOffset( touch->v.model ) };
+                const auto inlineIndex = inlineModelIndex( modelName );
+
+                if ( touch->v.movetype != d_movetypePush || !modelIndex.has_value() ||
+                     std::trunc( modelIndexValue ) != modelIndexValue || modelIndex.value() <= d_worldEntity ||
+                     modelIndex.value() >= d_maxMapModels ||
+                     static_cast<size_t>( modelIndex.value() ) >= _bspModels.size() || !inlineIndex.has_value() ||
+                     inlineIndex.value() != modelIndex.value() ) {
+                    return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+                }
+
+                const auto brushTrace = traceBrushModel(
+                    _bspModels[static_cast<size_t>( modelIndex.value() )], _worldHull._clipNodes, _worldHull._planes,
+                    algebra::vector3f{ touch->v.origin }, candidateMins, candidateMaxs, start, end );
+                if ( !brushTrace.has_value() ) {
+                    return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
+                }
+
+                candidate = brushTrace.value();
+            } else {
+                for ( size_t axis{}; axis < algebra::vector3f::size; ++axis ) {
+                    if ( touch->v.mins[axis] > touch->v.maxs[axis] ) {
+                        return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+                    }
+                }
+
+                candidate = traceEntityBox( algebra::vector3f{ touch->v.origin }, algebra::vector3f{ touch->v.mins },
+                                            algebra::vector3f{ touch->v.maxs }, candidateMins, candidateMaxs, start,
+                                            end );
+            }
+
+            candidate._entity = entityNumber;
+
+            if ( candidate._allSolid || candidate._startSolid || candidate._fraction < result._fraction ) {
+                const auto previousStartSolid = result._startSolid;
+                result = candidate;
+                if ( previousStartSolid ) {
+                    result._startSolid = true;
+                }
+            }
+        }
+
+        return result;
+    }
+
     auto clearEntityVars( edict_t* entity ) -> void {
         //
         std::memset( &entity->v, 0, _progData->numEntityFields() * sizeof( uint32_t ) );
@@ -911,7 +1163,7 @@ private:
         auto index = int32_t{};
         const auto result = std::from_chars( suffix.data(), suffix.data() + suffix.size(), index );
         if ( result.ec != std::errc{} || result.ptr != suffix.data() + suffix.size() || index <= 0 ||
-             index >= d_maxMapModels ) {
+             index >= d_maxMapModels || static_cast<size_t>( index ) >= _bspModels.size() ) {
             return std::nullopt;
         }
 
@@ -1237,6 +1489,7 @@ public:
 
     //
     HullSct _worldHull{};
+    std::span<const BspModel> _bspModels{};
 
     //
     float _time{ 1.0f };

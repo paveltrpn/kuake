@@ -5,6 +5,7 @@ module;
 #include <cstddef>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <numbers>
 #include <span>
 #include <string>
@@ -374,7 +375,56 @@ traceline (vector1, vector2, tryents)
 =================
 */
 auto PF_traceline( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
-    return unsupportedFunction( "traceline" );
+    float startX{};
+    float startY{};
+    float startZ{};
+    float endX{};
+    float endY{};
+    float endZ{};
+    std::tie( startX, startY, startZ ) = G_VECTOR( vm, d_ofsParm0 );
+    std::tie( endX, endY, endZ ) = G_VECTOR( vm, d_ofsParm1 );
+
+    const auto start = vector3f{ startX, startY, startZ };
+    const auto end = vector3f{ endX, endY, endZ };
+    const auto moveTypeValue = G_FLOAT( vm, d_ofsParm2 );
+
+    for ( size_t i{}; i < vector3f::size; ++i ) {
+        if ( !std::isfinite( start[i] ) || !std::isfinite( end[i] ) ) {
+            return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+        }
+    }
+
+    const auto wideMoveType = static_cast<double>( moveTypeValue );
+    if ( !std::isfinite( moveTypeValue ) ||
+         wideMoveType < static_cast<double>( std::numeric_limits<int32_t>::lowest() ) ||
+         wideMoveType > static_cast<double>( std::numeric_limits<int32_t>::max() ) ) {
+        return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+    }
+
+    const auto moveType = static_cast<int32_t>( moveTypeValue );
+    const auto passingEntity = G_INT( vm, d_ofsParm3 );
+    const auto traceResult = gm->traceLine( start, end, moveType, passingEntity );
+    if ( !traceResult.has_value() ) {
+        return traceResult.error();
+    }
+
+    const auto& trace = traceResult.value();
+    auto* globals = vm->_progData->globalsTyped();
+
+    globals->trace_allsolid = static_cast<float>( trace._allSolid );
+    globals->trace_startsolid = static_cast<float>( trace._startSolid );
+    globals->trace_fraction = trace._fraction;
+    globals->trace_plane_dist = trace._plane._dist;
+    globals->trace_ent = trace._entity;
+    globals->trace_inopen = static_cast<float>( trace._inOpen );
+    globals->trace_inwater = static_cast<float>( trace._inWater );
+
+    for ( size_t i{}; i < vector3f::size; ++i ) {
+        globals->trace_endpos[i] = trace._endPos[i];
+        globals->trace_plane_normal[i] = trace._plane._normal[i];
+    }
+
+    return ResultCodesEnum::QCVM_OK;
 }
 
 /*
@@ -612,7 +662,12 @@ void() droptofloor
 ===============
 */
 auto PF_droptofloor( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
-    return unsupportedFunction( "droptofloor" );
+    const auto dropped = gm->dropToFloor( vm->_progData->globalsTyped()->self );
+    if ( !dropped.has_value() ) {
+        return dropped.error();
+    }
+
+    return vm->returnFloat( static_cast<float>( dropped.value() ) );
 }
 
 /*

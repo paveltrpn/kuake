@@ -1,7 +1,9 @@
 module;
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <utility>
 
@@ -46,6 +48,8 @@ export struct TraceSct {
     vector3f _endPos{};
 
     TracePlaneSct _plane{};
+
+    int32_t _entity{};
 };
 
 // Contents at a point inside the hull (SV_HullPointContents parity): walks
@@ -181,20 +185,11 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
     return { trace, false };
 }
 
-// Traces a box through the hull (SV_ClipMoveToEntity parity): both
-// endpoints are shifted by the hull size offset (hull clip_mins minus the
-// traced box mins, zero for the standing player box against hull 1). A
-// pass-through trace reports the full endpoint, an impact reports the
-// crossing point shifted back to world space.
-export auto traceBox( const HullSct& hull, const vector3f& start, const vector3f& mins, const vector3f& maxs,
-                      const vector3f& end ) -> TraceSct {
-    (void)maxs;
-
+auto traceHull( const HullSct& hull, const vector3f& start, const vector3f& end, const vector3f& offset ) -> TraceSct {
     auto trace = TraceSct{};
     trace._allSolid = true;
     trace._endPos = end;
 
-    const auto offset = hull._clipMins - mins;
     const auto startLocal = start - offset;
     const auto endLocal = end - offset;
 
@@ -214,6 +209,101 @@ export auto traceBox( const HullSct& hull, const vector3f& start, const vector3f
     }
 
     return trace;
+}
+
+// Traces a box through the hull (SV_ClipMoveToEntity parity): both
+// endpoints are shifted by the hull size offset (hull clip_mins minus the
+// traced box mins, zero for the standing player box against hull 1). A
+// pass-through trace reports the full endpoint, an impact reports the
+// crossing point shifted back to world space.
+export auto traceBox( const HullSct& hull, const vector3f& start, const vector3f& mins, const vector3f& maxs,
+                      const vector3f& end ) -> TraceSct {
+    (void)maxs;
+
+    return traceHull( hull, start, end, hull._clipMins - mins );
+}
+
+export auto traceBrushModel( const BspModel& model, std::span<const BspClipNodeShort> clipNodes,
+                             std::span<const BspPlane> planes, const vector3f& entityOrigin, const vector3f& mins,
+                             const vector3f& maxs, const vector3f& start, const vector3f& end )
+    -> std::optional<TraceSct> {
+    const auto width = maxs[0] - mins[0];
+    auto hullIndex = int32_t{ 2 };
+
+    if ( width < 3.0f ) {
+        hullIndex = 0;
+    } else if ( width <= 32.0f ) {
+        hullIndex = 1;
+    }
+
+    auto hull = HullSct{
+        ._firstClipNode = model._headnode[static_cast<size_t>( hullIndex )],
+        ._clipNodes = clipNodes,
+        ._planes = planes,
+        ._clipMins = {},
+        ._clipMaxs = {},
+    };
+
+    if ( hullIndex == 1 ) {
+        hull._clipMins = { -16.0f, -16.0f, -24.0f };
+        hull._clipMaxs = { 16.0f, 16.0f, 32.0f };
+    } else if ( hullIndex == 2 ) {
+        hull._clipMins = { -32.0f, -32.0f, -24.0f };
+        hull._clipMaxs = { 32.0f, 32.0f, 64.0f };
+    }
+
+    if ( hull._firstClipNode >= 0 && static_cast<size_t>( hull._firstClipNode ) >= clipNodes.size() ) {
+        return std::nullopt;
+    }
+
+    const auto offset = entityOrigin + hull._clipMins - mins;
+
+    return traceHull( hull, start, end, offset );
+}
+
+export auto traceEntityBox( const vector3f& entityOrigin, const vector3f& entityMins, const vector3f& entityMaxs,
+                            const vector3f& mins, const vector3f& maxs, const vector3f& start, const vector3f& end )
+    -> TraceSct {
+    const auto hullMins = entityMins - maxs;
+    const auto hullMaxs = entityMaxs - mins;
+
+    auto clipNodes = std::array<BspClipNodeShort, 6>{};
+    auto planes = std::array<BspPlane, 6>{};
+
+    for ( size_t i{}; i < clipNodes.size(); ++i ) {
+        const auto axis = i / 2;
+        const auto side = i & 1U;
+        const auto oppositeSide = side ^ 1U;
+
+        clipNodes[i]._planeNum = static_cast<int32_t>( i );
+        clipNodes[i]._children[side] = static_cast<int16_t>( d_contentsEmpty );
+
+        if ( i + 1 < clipNodes.size() ) {
+            clipNodes[i]._children[oppositeSide] = static_cast<int16_t>( i + 1 );
+        } else {
+            clipNodes[i]._children[oppositeSide] = static_cast<int16_t>( d_contentsSolid );
+        }
+
+        planes[i]._type = static_cast<int32_t>( axis );
+        planes[i]._normal[axis] = 1.0f;
+    }
+
+    planes[0]._dist = hullMaxs[0];
+    planes[1]._dist = hullMins[0];
+    planes[2]._dist = hullMaxs[1];
+    planes[3]._dist = hullMins[1];
+    planes[4]._dist = hullMaxs[2];
+    planes[5]._dist = hullMins[2];
+
+    const auto hull = HullSct{
+        ._firstClipNode = 0,
+        ._clipNodes = clipNodes,
+        ._planes = planes,
+        ._clipMins = hullMins,
+        ._clipMaxs = hullMaxs,
+    };
+
+    return traceHull( hull, start, end, entityOrigin );
 }
 
 }  // namespace tire

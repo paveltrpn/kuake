@@ -62,7 +62,7 @@ export struct LevelServer final : Level {
 
         _game = std::make_unique<GameLib>( std::move( progData ) );
 
-        const auto result = _game->initialize( levelName, worldHull(), entities );
+        const auto result = _game->initialize( levelName, worldHull(), _models, entities );
         if ( result != ResultCodesEnum::QCVM_OK ) {
             throw std::runtime_error( std::format( "QC world initialization failed: {}", resultString( result ) ) );
         }
