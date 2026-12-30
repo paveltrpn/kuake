@@ -78,6 +78,7 @@ export struct LevelServer final : Level {
         _planes = std::vector<BspPlane>{};
         _clipNodes = std::vector<BspClipNodeShort>{};
         _models = std::vector<BspModel>{};
+
         _level.reset();
     }
 

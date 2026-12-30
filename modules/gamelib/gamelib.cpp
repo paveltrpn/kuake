@@ -592,6 +592,7 @@ public:
         return std::generate_canonical<float, std::numeric_limits<float>::digits>( _rng );
     }
 
+    [[nodiscard]]
     auto cvarValue( std::string_view name ) const -> float {
         const auto* cvar = EngineControl::cvar()->findVar( name );
         if ( cvar == nullptr ) {
