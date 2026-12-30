@@ -349,7 +349,7 @@ public:
                 }
 
                 player->v.waterlevel = 0.0f;
-                player->v.watertype = 0.0f;
+                player->v.watertype = static_cast<float>( d_contentsEmpty );
 
                 auto state = stateFromEdict( player );
 

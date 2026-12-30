@@ -196,7 +196,7 @@ auto clipVelocity( const vector3f& in, const vector3f& normal, float overbounce 
 // ============================================================================
 
 // Working result of one full slide attempt: moved origin, clipped velocity
-// and whether a plane blocked the move.
+// and whether a wall or step plane blocked the move.
 export struct FlyMoveSct {
     vector3f _origin{};
     vector3f _velocity{};
@@ -255,8 +255,10 @@ export auto flyMove( const HullSct& hull, vector3f origin, const vector3f& veloc
             break;  // Moved the entire distance.
         }
 
-        // Clipped against a plane, remember it and spend the time.
-        result._blocked = true;
+        // Clipped against a plane; remember wall/step contacts and spend the time.
+        if ( trace._plane._normal[2] == 0.0f ) {
+            result._blocked = true;
+        }
 
         timeLeft -= timeLeft * trace._fraction;
 
@@ -302,23 +304,28 @@ export auto flyMove( const HullSct& hull, vector3f origin, const vector3f& veloc
 
         if ( found ) {
             result._velocity = clipped;
-
-            continue;
-        }
-
-        // Every per-plane clip conflicted: follow the two-plane crease
-        // (Quake corner parity), a single plane always clips.
-        if ( numPlanes == 1 ) {
-            result._velocity = clipVelocity( originalVelocity, planes[0], 1.0f );
         } else {
+            // Every per-plane clip conflicted: only a two-plane crease can continue.
+            if ( numPlanes != 2 ) {
+                result._velocity = { 0.0f, 0.0f, 0.0f };
+
+                return result;
+            }
+
             const auto a = planes[0];
             const auto b = planes[1];
 
             const auto dir = a.cross( b );
 
-            const auto along = dir.dot( primalVelocity );
+            const auto along = dir.dot( result._velocity );
 
             result._velocity = dir * along;
+        }
+
+        if ( result._velocity.dot( primalVelocity ) <= 0.0f ) {
+            result._velocity = { 0.0f, 0.0f, 0.0f };
+
+            return result;
         }
     }
 

@@ -31,12 +31,6 @@ export struct LevelServer final : Level {
     LevelServer( std::shared_ptr<tire::Storage> paks )
         : Level{ std::move( paks ) } {
         //
-        auto progsBytes = _paks->getLump( "progs.dat" );
-        exception::assert( progsBytes.has_value(), [] { return std::format( "progs.dat not found in loaded paks" ); } );
-
-        auto progData = std::make_shared<ProgData>( std::move( progsBytes.value() ) );
-
-        _game = std::make_unique<GameLib>( std::move( progData ) );
     }
 
     LevelServer( const LevelServer& other ) = delete;
@@ -52,6 +46,11 @@ export struct LevelServer final : Level {
         //
         loadMapBsp( levelName );
 
+        auto progsBytes = _paks->getLump( "progs.dat" );
+        exception::assert( progsBytes.has_value(), [] { return std::format( "progs.dat not found in loaded paks" ); } );
+
+        auto progData = std::make_shared<ProgData>( std::move( progsBytes.value() ) );
+
         _planes = _level->planes();
         _clipNodes = _level->clipNodes();
         _models = _level->models();
@@ -61,6 +60,8 @@ export struct LevelServer final : Level {
         if ( !spawnEntity.has_value() ) {
             throw std::runtime_error( std::format( "levelserver: no info_player_start found in {}", levelName ) );
         }
+
+        _game = std::make_unique<GameLib>( std::move( progData ) );
 
         const auto result = _game->initialize( levelName, worldHull(), *spawnEntity );
         if ( result != ResultCodesEnum::QCVM_OK ) {

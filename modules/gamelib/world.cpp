@@ -3,6 +3,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 
 export module gamelib : world;
 
@@ -69,9 +70,9 @@ auto hullPointContents( const HullSct& hull, int32_t num, const vector3f& p ) ->
 // Recurses the clipnode tree from p1 to p2 (SV_RecursiveHullCheck parity):
 // negative children are leaf contents, the crossing midpoint is offset
 // d_distEpsilon into the near side and a solid impact records the plane.
-// The updated trace is returned through every recursion level.
+// Each result carries the trace and whether recursion should continue.
 auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f, const vector3f& p1, const vector3f& p2,
-                         TraceSct trace ) -> TraceSct {
+                         TraceSct trace ) -> std::pair<TraceSct, bool> {
     if ( num < 0 ) {
         if ( num != d_contentsSolid ) {
             trace._allSolid = false;
@@ -85,7 +86,7 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
             trace._startSolid = true;
         }
 
-        return trace;  // Hit the empty (or solid) leaf side.
+        return { trace, true };  // Hit the empty (or solid) leaf side.
     }
 
     const auto& node = hull._clipNodes[static_cast<size_t>( num )];
@@ -130,7 +131,14 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
     }
 
     // Move up to the node plane.
-    trace = recursiveHullCheck( hull, node._children[static_cast<size_t>( side )], p1f, midf, p1, mid, trace );
+    const auto nearResult =
+        recursiveHullCheck( hull, node._children[static_cast<size_t>( side )], p1f, midf, p1, mid, trace );
+
+    if ( !nearResult.second ) {
+        return nearResult;
+    }
+
+    trace = nearResult.first;
 
     // Pass the plane when the far side is not solid at the crossing point.
     if ( hullPointContents( hull, node._children[static_cast<size_t>( side ^ 1 )], mid ) != d_contentsSolid ) {
@@ -139,7 +147,7 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
 
     // The other side of the node is solid: this is the impact point.
     if ( trace._allSolid ) {
-        return trace;  // Never got out of the solid area.
+        return { trace, false };  // Never got out of the solid area.
     }
 
     if ( side == 1 ) {
@@ -159,7 +167,7 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
             trace._allSolid = true;
             trace._fraction = 0.0f;
 
-            return trace;
+            return { trace, false };
         }
 
         midf = p1f + ( ( p2f - p1f ) * frac );
@@ -170,7 +178,7 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
     trace._fraction = midf;
     trace._endPos = mid;
 
-    return trace;
+    return { trace, false };
 }
 
 // Traces a box through the hull (SV_ClipMoveToEntity parity): both
@@ -190,7 +198,8 @@ export auto traceBox( const HullSct& hull, const vector3f& start, const vector3f
     const auto startLocal = start - offset;
     const auto endLocal = end - offset;
 
-    trace = recursiveHullCheck( hull, hull._firstClipNode, 0.0f, 1.0f, startLocal, endLocal, trace );
+    const auto checkResult = recursiveHullCheck( hull, hull._firstClipNode, 0.0f, 1.0f, startLocal, endLocal, trace );
+    trace = checkResult.first;
 
     if ( trace._fraction != 1.0f ) {
         trace._endPos += offset;

@@ -59,7 +59,7 @@ auto KuakeClient::loop() -> void {
 
         sendKeyEvents();
 
-        // Execute commands from console strings buffer.
+        // Execute commands collected in strings buffer.
         EngineControl::execute();
 
         const auto newTime = Time::sysDoubleTime();
