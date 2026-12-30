@@ -67,7 +67,7 @@ auto KuakeServer::loop() -> int {
 auto KuakeServer::advanceGame( float tickDt ) -> void {
     const auto result = _level->runFrame( tickDt );
     if ( result != ResultCodesEnum::QCVM_OK ) {
-        log::error( "ks: QC frame failed: {}", resultString( result ) );
+        log::error( "QC frame failed: {}", resultString( result ) );
         _isRun = false;
         return;
     }
@@ -80,7 +80,7 @@ auto KuakeServer::checkSessionError() -> void {
     // A terminal tryPop status carries the session error, log it
     // once and give up, listen and accept failures are terminal.
     if ( ( _sessionError != UVStatus::OK ) && ( _session.status() == NetSessionStatus::FAILED ) ) {
-        log::error( "ks: network session failed: {}", uvStatusString( _sessionError ) );
+        log::error( "network session failed: {}", uvStatusString( _sessionError ) );
         _isRun = false;
     }
 }
@@ -89,7 +89,7 @@ auto KuakeServer::checkKeepAlive() -> void {
     const auto delay = _lastTickTime - _lastKeepaliveReceivedTime;
 
     if ( delay > sproto::d_serverKeepaliveTimeoutSeconds ) {
-        log::info( "ks: no keepalive for {:.3f} s, shutting down", delay );
+        log::info( "no keepalive for {:.3f} s, shutting down", delay );
         _isRun = false;
     }
 }
@@ -100,7 +100,7 @@ auto KuakeServer::checkKeepAlive() -> void {
 // ticks.
 auto KuakeServer::handleMessage( std::span<std::byte> payload ) -> void {
     if ( payload.empty() ) {
-        log::warning( "ks: empty message, dropped" );
+        log::warning( "empty message, dropped" );
 
         return;
     }
@@ -119,7 +119,7 @@ auto KuakeServer::handleMessage( std::span<std::byte> payload ) -> void {
         return;
     }
 
-    log::warning( "ks: unexpected message before signon, dropped" );
+    log::warning( "unexpected message before signon, dropped" );
 }
 
 }  // namespace tire
