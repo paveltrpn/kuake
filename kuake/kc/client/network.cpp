@@ -44,35 +44,25 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
 
     switch ( type ) {
         case sproto::d_svcSnapshot: {
-            const auto snapshot = sproto::decodeSnapshot( payload );
+            const auto [snapshot, _] = sproto::decodeSnapshot( payload );
 
-            if ( !snapshot ) {
-                log::warning( "malformed snapshot message, dropped" );
-                break;
-            }
-
-            _clientState._lastSnapshot = *snapshot;
+            _clientState._lastSnapshot = snapshot;
 
             if ( !_clientState._anglesLatched ) {
                 _clientState._anglesLatched = true;
 
-                setViewAngles( snapshot->_viewAngles );
+                setViewAngles( snapshot._viewAngles );
             }
 
             break;
         }
 
         case sproto::d_svcKeepalive: {
-            const auto keepalive = msgcodec::readFloat( payload, 1 );
-
-            if ( !keepalive ) {
-                log::warning( "unexpected keepalive message" );
-                break;
-            }
+            const auto [keepalive, _] = msgcodec::readFloat( payload, 1 );
 
             ++_clientState._keepaliveCount;
 
-            _clientState._lastKeepaliveTime = *keepalive;
+            _clientState._lastKeepaliveTime = keepalive;
 
             break;
         }
@@ -120,15 +110,9 @@ auto KuakeClient::readFromServer() -> void {
                     continue;
                 }
 
-                const auto code = msgcodec::readUint32( *message, 1 );
+                const auto [code, _] = msgcodec::readUint32( *message, 1 );
 
-                if ( !code ) {
-                    log::warning( "short signon message, dropped" );
-
-                    continue;
-                }
-
-                if ( *code == sproto::d_sigonSpawnAccepted ) {
+                if ( code == sproto::d_sigonSpawnAccepted ) {
                     _clientState._signonState = sproto::SignonEnum::SPAWNED;
 
                     log::info( "spawn accepted" );
@@ -136,7 +120,7 @@ auto KuakeClient::readFromServer() -> void {
                     continue;
                 }
 
-                if ( *code == sproto::d_sigonKickMe ) {
+                if ( code == sproto::d_sigonKickMe ) {
                     log::warning( "signon kick received" );
 
                     _isRun = false;

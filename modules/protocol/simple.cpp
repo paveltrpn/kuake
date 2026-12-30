@@ -4,7 +4,7 @@ module;
 #include <cstdint>
 #include <array>
 #include <algorithm>
-#include <expected>
+#include <utility>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -187,50 +187,40 @@ export auto encodeUserCmd( const UserCmdSct& cmd, float clientTime ) -> std::vec
     return payload;
 }
 
-export auto decodeUserCmd( std::span<const std::byte> payload ) -> std::expected<UserCmdSct, ParseError> {
+export auto decodeUserCmd( std::span<const std::byte> payload ) -> std::pair<UserCmdSct, size_t> {
     if ( payload.size() < 34 ) {
-        return std::unexpected( ParseError::InsufficientData );
+        return { {}, 0 };
     }
 
     const auto type = std::to_integer<uint8_t>( payload.front() );
 
     if ( type != d_clcMove ) {
-        return std::unexpected( ParseError::InvalidMessageType );
+        return { {}, 0 };
     }
 
     auto cmd = UserCmdSct{};
 
-    const auto sequence = msgcodec::readUint32( payload, 1 );
-    if ( !sequence ) {
-        return std::unexpected( sequence.error() );
-    }
-    cmd._sequence = *sequence;
+    const auto [sequence, _] = msgcodec::readUint32( payload, 1 );
+    cmd._sequence = sequence;
 
-    const auto clientTime = msgcodec::readFloat( payload, 5 );
-    if ( !clientTime ) {
-        return std::unexpected( clientTime.error() );
-    }
-    cmd._clientTime = *clientTime;
+    const auto [clientTime, _] = msgcodec::readFloat( payload, 5 );
+    cmd._clientTime = clientTime;
 
-    const auto pitch = msgcodec::readFloat( payload, 9 );
-    const auto yaw = msgcodec::readFloat( payload, 13 );
-    const auto roll = msgcodec::readFloat( payload, 17 );
-    const auto forward = msgcodec::readFloat( payload, 21 );
-    const auto side = msgcodec::readFloat( payload, 25 );
-    const auto up = msgcodec::readFloat( payload, 29 );
-    const auto buttons = msgcodec::readUint8( payload, 33 );
+    const auto [pitch, _] = msgcodec::readFloat( payload, 9 );
+    const auto [yaw, _] = msgcodec::readFloat( payload, 13 );
+    const auto [roll, _] = msgcodec::readFloat( payload, 17 );
+    const auto [forward, _] = msgcodec::readFloat( payload, 21 );
+    const auto [side, _] = msgcodec::readFloat( payload, 25 );
+    const auto [up, _] = msgcodec::readFloat( payload, 29 );
+    const auto [buttons, _] = msgcodec::readUint8( payload, 33 );
 
-    if ( !pitch || !yaw || !roll || !forward || !side || !up || !buttons ) {
-        return std::unexpected( ParseError::MalformedPayload );
-    }
+    cmd._viewAngles = { pitch, yaw, roll };
+    cmd._forwardMove = forward;
+    cmd._sideMove = side;
+    cmd._upMove = up;
+    cmd._buttons = buttons;
 
-    cmd._viewAngles = { *pitch, *yaw, *roll };
-    cmd._forwardMove = *forward;
-    cmd._sideMove = *side;
-    cmd._upMove = *up;
-    cmd._buttons = *buttons;
-
-    return cmd;
+    return { cmd, 34 };
 }
 
 // Build SNAPSHOT: [SNAPSHOT][uint32 sequence][float serverTime]
@@ -255,57 +245,42 @@ export auto encodeSnapshot( const SnapshotSct& snapshot ) -> std::vector<std::by
     return payload;
 }
 
-export auto decodeSnapshot( std::span<const std::byte> payload ) -> std::expected<SnapshotSct, ParseError> {
+export auto decodeSnapshot( std::span<const std::byte> payload ) -> std::pair<SnapshotSct, size_t> {
     if ( payload.size() < 45 ) {
-        return std::unexpected( ParseError::InsufficientData );
+        return { {}, 0 };
     }
 
     const auto type = std::to_integer<uint8_t>( payload.front() );
 
     if ( type != d_svcSnapshot ) {
-        return std::unexpected( ParseError::InvalidMessageType );
+        return { {}, 0 };
     }
 
     auto snapshot = SnapshotSct{};
 
-    const auto sequence = msgcodec::readUint32( payload, 1 );
-    if ( !sequence ) {
-        return std::unexpected( sequence.error() );
-    }
+    const auto [sequence, _] = msgcodec::readUint32( payload, 1 );
+    snapshot._sequence = sequence;
 
-    snapshot._sequence = *sequence;
+    const auto [serverTime, _] = msgcodec::readFloat( payload, 5 );
+    snapshot._serverTime = serverTime;
 
-    const auto serverTime = msgcodec::readFloat( payload, 5 );
-    if ( !serverTime ) {
-        return std::unexpected( serverTime.error() );
-    }
-    snapshot._serverTime = *serverTime;
+    auto readVec3 = [&]( size_t offset ) -> std::pair<std::array<float, 3>, size_t> {
+        const auto [x, _] = msgcodec::readFloat( payload, offset );
+        const auto [y, _] = msgcodec::readFloat( payload, offset + 4 );
+        const auto [z, _] = msgcodec::readFloat( payload, offset + 8 );
 
-    auto readVec3 = [&]( size_t offset ) -> std::expected<std::array<float, 3>, ParseError> {
-        const auto x = msgcodec::readFloat( payload, offset );
-        const auto y = msgcodec::readFloat( payload, offset + 4 );
-        const auto z = msgcodec::readFloat( payload, offset + 8 );
-
-        if ( !x || !y || !z ) {
-            return std::unexpected( ParseError::MalformedPayload );
-        }
-
-        return std::array<float, 3>{ *x, *y, *z };
+        return { std::array<float, 3>{ x, y, z }, 12 };
     };
 
-    const auto origin = readVec3( 9 );
-    const auto velocity = readVec3( 21 );
-    const auto angles = readVec3( 33 );
+    const auto [origin, _] = readVec3( 9 );
+    const auto [velocity, _] = readVec3( 21 );
+    const auto [angles, _] = readVec3( 33 );
 
-    if ( !origin || !velocity || !angles ) {
-        return std::unexpected( ParseError::MalformedPayload );
-    }
+    snapshot._origin = origin;
+    snapshot._velocity = velocity;
+    snapshot._viewAngles = angles;
 
-    snapshot._origin = *origin;
-    snapshot._velocity = *velocity;
-    snapshot._viewAngles = *angles;
-
-    return snapshot;
+    return { snapshot, 45 };
 }
 
 export struct ClientState final {

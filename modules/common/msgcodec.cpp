@@ -4,23 +4,11 @@ module;
 #include <vector>
 #include <span>
 #include <cstdint>
-#include <expected>
+#include <utility>
 #include <string>
 #include <string_view>
 
 export module common : msgcodec;
-
-namespace tire {
-
-export enum class ParseError : uint8_t {
-    //
-    Success = 0,
-    InsufficientData,
-    InvalidMessageType,
-    MalformedPayload
-};
-
-}  // namespace tire
 
 namespace tire::msgcodec {
 
@@ -39,9 +27,9 @@ export auto writeByte( std::vector<std::byte>& out, uint8_t value ) -> void {
     out.push_back( static_cast<std::byte>( value ) );
 }
 
-export auto readUint32( std::span<const std::byte> in, size_t offset ) -> std::expected<uint32_t, ParseError> {
-    if ( ( offset + 4 ) > in.size() ) {
-        return std::unexpected( ParseError::InsufficientData );
+export auto readUint32( std::span<const std::byte> in, size_t offset ) -> std::pair<uint32_t, size_t> {
+    if ( offset > in.size() || ( in.size() - offset ) < 4 ) {
+        return { {}, 0 };
     }
 
     const auto value = static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset] ) ) |
@@ -49,24 +37,21 @@ export auto readUint32( std::span<const std::byte> in, size_t offset ) -> std::e
                        ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 2] ) ) << 16U ) |
                        ( static_cast<uint32_t>( std::to_integer<uint32_t>( in[offset + 3] ) ) << 24U );
 
-    return value;
+    return { value, 4 };
 }
 
-export auto readFloat( std::span<const std::byte> in, size_t offset ) -> std::expected<float, ParseError> {
-    const auto raw = readUint32( in, offset );
-    if ( !raw ) {
-        return std::unexpected( raw.error() );
-    }
+export auto readFloat( std::span<const std::byte> in, size_t offset ) -> std::pair<float, size_t> {
+    const auto [raw, consumed] = readUint32( in, offset );
 
-    return std::bit_cast<float>( *raw );
+    return { std::bit_cast<float>( raw ), consumed };
 }
 
-export auto readUint8( std::span<const std::byte> in, size_t offset ) -> std::expected<uint8_t, ParseError> {
-    if ( ( offset + 1 ) > in.size() ) {
-        return std::unexpected( ParseError::InsufficientData );
+export auto readUint8( std::span<const std::byte> in, size_t offset ) -> std::pair<uint8_t, size_t> {
+    if ( offset >= in.size() ) {
+        return { {}, 0 };
     }
 
-    return std::to_integer<uint8_t>( in[offset] );
+    return { std::to_integer<uint8_t>( in[offset] ), 1 };
 }
 
 export auto writeString( std::vector<std::byte>& out, std::string_view value ) -> void {
@@ -77,9 +62,9 @@ export auto writeString( std::vector<std::byte>& out, std::string_view value ) -
     out.push_back( static_cast<std::byte>( 0 ) );
 }
 
-export auto readString( std::span<const std::byte> in, size_t offset ) -> std::expected<std::string, ParseError> {
-    if ( offset > in.size() ) {
-        return std::unexpected( ParseError::InsufficientData );
+export auto readString( std::span<const std::byte> in, size_t offset ) -> std::pair<std::string, size_t> {
+    if ( offset >= in.size() ) {
+        return { {}, 0 };
     }
 
     auto message = std::string{};
@@ -88,13 +73,13 @@ export auto readString( std::span<const std::byte> in, size_t offset ) -> std::e
         const auto character = std::to_integer<char>( in[index] );
 
         if ( character == '\0' ) {
-            return message;
+            return { message, index - offset + 1 };
         }
 
         message.push_back( character );
     }
 
-    return std::unexpected( ParseError::MalformedPayload );
+    return { {}, 0 };
 }
 
 }  // namespace tire::msgcodec

@@ -60,15 +60,9 @@ private:
     auto handleMessage( std::span<std::byte> payload ) -> void;
 
     auto handleSignon( std::span<std::byte> payload ) -> void {
-        const auto code = msgcodec::readUint32( payload, 1 );
+        const auto [code, _] = msgcodec::readUint32( payload, 1 );
 
-        if ( !code ) {
-            log::warning( "ks: short signon request, dropped" );
-
-            return;
-        }
-
-        if ( *code == sproto::d_sigonSpawnMe ) {
+        if ( code == sproto::d_sigonSpawnMe ) {
             log::info( "ks: signon spawn-me request received" );
 
             const auto firstSpawn = _signonState != sproto::SignonEnum::SPAWNED;
@@ -104,7 +98,7 @@ private:
             return;
         }
 
-        if ( *code == sproto::d_sigonKickMe ) {
+        if ( code == sproto::d_sigonKickMe ) {
             // A client side kick code is not a server concern.
             log::warning( "ks: unexpected signon kick code, dropped" );
 
@@ -124,15 +118,10 @@ private:
 
         switch ( type ) {
             case sproto::d_clcMove: {
-                const auto cmd = sproto::decodeUserCmd( payload );
+                const auto [cmd, _] = sproto::decodeUserCmd( payload );
 
-                if ( !cmd ) {
-                    log::warning( "ks: malformed move command, dropped" );
-                    break;
-                }
-
-                _level->submitUserCmd( *cmd );
-                _lastMoveSequence = cmd->_sequence;
+                _level->submitUserCmd( cmd );
+                _lastMoveSequence = cmd._sequence;
 
                 break;
             }
@@ -161,18 +150,13 @@ private:
     }
 
     auto serveKeepAlive( std::span<std::byte> payload ) -> void {
-        const auto keepalive = msgcodec::readFloat( payload, 1 );
+        const auto [keepalive, _] = msgcodec::readFloat( payload, 1 );
 
-        if ( !keepalive ) {
-            log::warning( "Unexpected keepalive message" );
-            return;
-        }
-
-        _lastKeepaliveTime = *keepalive;
+        _lastKeepaliveTime = keepalive;
 
         _lastKeepaliveReceivedTime = Time::sysDoubleTime();
 
-        const auto age = Time::sysDoubleTime() - static_cast<double>( *keepalive );
+        const auto age = Time::sysDoubleTime() - static_cast<double>( keepalive );
 
         // log::info( "Kkeepalive received, time = {:.3f} s, age = {:.3f} s", *keepalive, age );
 
