@@ -41,17 +41,12 @@ auto KuakeClient::sendSpawnMe() -> void {
     }
 }
 
-auto KuakeClient::sendKeepAlive() -> void {
+auto KuakeClient::sendKeepAlive( double now ) -> void {
     // Game traffic starts only after the signon is done; previously the
     // connected transport status implied it.
     if ( _clientState._signonState != sproto::SignonEnum::SPAWNED ) {
         return;
     }
-
-    // Send: pace keepalives against the fixed delay while connected. A
-    // non-zero send result stays silent, the drain step reports the
-    // terminal state.
-    const auto now = tire::Time::sysDoubleTime();
 
     if ( now - static_cast<double>( _clientState._lastKeepaliveSentTime ) >=
          sproto::d_keepaliveDelayMilliseconds / 1000.0 ) {

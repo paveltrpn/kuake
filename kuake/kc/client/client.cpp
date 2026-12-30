@@ -201,7 +201,7 @@ private:
     auto sendSpawnMe() -> void;
 
     // Utility function that sends keep alive in some period.
-    auto sendKeepAlive() -> void;
+    auto sendKeepAlive( double now ) -> void;
 
 private:
     bool _isRun{ true };

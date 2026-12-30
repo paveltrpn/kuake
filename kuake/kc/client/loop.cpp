@@ -26,7 +26,7 @@ auto KuakeClient::loop() -> void {
 
     _level->loadLevel( sproto::d_defaultMap );
 
-    tire::log::notice( "Render loop starts here..." );
+    log::notice( "Render loop starts here..." );
 
     const auto time = tire::Time::ptr();
 
@@ -35,7 +35,17 @@ auto KuakeClient::loop() -> void {
     // Host_frame, actually.
     while ( _isRun ) {
         switch ( _session.status() ) {
+            case NetSessionStatus::IDLE:
+            case NetSessionStatus::CONNECTING: {
+                break;
+            }
+
             case NetSessionStatus::CONNECTED: {
+                break;
+            }
+
+            case NetSessionStatus::FAILED:
+            case NetSessionStatus::CLOSED: {
                 break;
             }
 
@@ -49,19 +59,20 @@ auto KuakeClient::loop() -> void {
 
         sendKeyEvents();
 
-        tire::EngineControl::execute();
+        // Execute commands from console strings buffer.
+        eg->execute();
 
         const auto newTime = time->sysDoubleTime();
         const auto frameDt = newTime - oldTime;
         oldTime = newTime;
+
+        sendKeepAlive( newTime );
 
         time->hostAdvanceTime( frameDt );
 
         readFromServer();
 
         sendSpawnMe();
-
-        sendKeepAlive();
 
         updateScreen();
     }
