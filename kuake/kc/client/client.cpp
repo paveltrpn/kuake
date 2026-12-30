@@ -219,6 +219,9 @@ private:
     // Client state data.
     sproto::ClientState _clientState{};
 
+    //
+    std::optional<sproto::PeerToPeerState> _ptpState{ std::nullopt };
+
     // Pak files storage.
     std::shared_ptr<tire::Storage> _paks{};
 

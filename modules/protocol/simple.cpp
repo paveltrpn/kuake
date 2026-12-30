@@ -353,7 +353,7 @@ export struct ClientState final {
     common::SendBuffer _sendBuffer{};
 };
 
-struct PeerToPeerState final {
+export struct PeerToPeerState final {
     std::string _host{};
     uint16_t _port{};
     uint64_t _sum{};
