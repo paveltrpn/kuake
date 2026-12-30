@@ -1,11 +1,13 @@
 module;
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <utility>
+#include <vector>
 
 export module gamelib : world;
 
@@ -35,6 +37,105 @@ export struct HullSct {
     vector3f _clipMins{};
     vector3f _clipMaxs{};
 };
+
+export struct WorldVisibilitySct {
+    std::span<const BspPlane> _planes{};
+    std::span<const BspNodeShort> _nodes{};
+    std::span<const BspLeafShort> _leaves{};
+    std::span<const std::byte> _visibility{};
+};
+
+export auto queryPointLeaf( const WorldVisibilitySct& world, const vector3f& point ) -> std::optional<size_t> {
+    if ( world._nodes.empty() ) {
+        return std::nullopt;
+    }
+
+    auto nodeIndex = size_t{};
+    for ( size_t traversed{}; traversed < world._nodes.size(); ++traversed ) {
+        if ( nodeIndex >= world._nodes.size() ) {
+            return std::nullopt;
+        }
+
+        const auto& node = world._nodes[nodeIndex];
+        if ( node._planeNum < 0 || static_cast<size_t>( node._planeNum ) >= world._planes.size() ) {
+            return std::nullopt;
+        }
+
+        const auto& plane = world._planes[static_cast<size_t>( node._planeNum )];
+        const auto distance = plane._normal.dot( point ) - plane._dist;
+        auto child = int32_t{};
+        if ( distance > 0.0f ) {
+            child = node._children[0];
+        } else {
+            child = node._children[1];
+        }
+
+        if ( child >= 0 ) {
+            nodeIndex = static_cast<size_t>( child );
+            continue;
+        }
+
+        const auto leafIndex = static_cast<size_t>( -child - 1 );
+        if ( leafIndex >= world._leaves.size() ) {
+            return std::nullopt;
+        }
+
+        return leafIndex;
+    }
+
+    return std::nullopt;
+}
+
+export auto queryLeafPvs( const WorldVisibilitySct& world, size_t leafIndex ) -> std::optional<std::vector<uint8_t>> {
+    if ( world._leaves.empty() || leafIndex >= world._leaves.size() ) {
+        return std::nullopt;
+    }
+
+    const auto leafCount = world._leaves.size() - 1;
+    const auto row = ( leafCount + 7 ) >> 3;
+    auto pvs = std::vector<uint8_t>{};
+    pvs.resize( row );
+
+    const auto& leaf = world._leaves[leafIndex];
+    if ( leafIndex == 0 || leaf._visOffset == -1 ) {
+        std::fill( pvs.begin(), pvs.end(), uint8_t{ 0xff } );
+        return pvs;
+    }
+
+    if ( leaf._visOffset < 0 ) {
+        return std::nullopt;
+    }
+
+    auto input = static_cast<size_t>( leaf._visOffset );
+    if ( input >= world._visibility.size() ) {
+        return std::nullopt;
+    }
+
+    auto output = size_t{};
+    while ( output < row ) {
+        if ( input >= world._visibility.size() ) {
+            return std::nullopt;
+        }
+
+        const auto value = std::to_integer<uint8_t>( world._visibility[input] );
+        if ( value != 0 ) {
+            pvs[output] = value;
+            ++input;
+            ++output;
+            continue;
+        }
+
+        if ( world._visibility.size() - input < 2 ) {
+            return std::nullopt;
+        }
+
+        const auto run = std::to_integer<uint8_t>( world._visibility[input + 1] );
+        input += 2;
+        output += std::min( static_cast<size_t>( run ), row - output );
+    }
+
+    return pvs;
+}
 
 // Result of one hull trace.
 export struct TraceSct {

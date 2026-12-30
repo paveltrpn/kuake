@@ -1,5 +1,6 @@
 module;
 
+#include <cstddef>
 #include <format>
 #include <memory>
 #include <span>
@@ -56,13 +57,22 @@ export struct LevelServer final : Level {
 
         _planes = _bsp->planes();
         _clipNodes = _bsp->clipNodes();
+        _nodes = _bsp->nodes();
+        _leaves = _bsp->leaves();
+        _visibility = _bsp->visibility();
         _models = _bsp->models();
 
         const auto entities = _bsp->entities();
 
         _game = std::make_unique<GameLib>( std::move( progData ) );
 
-        const auto result = _game->initialize( levelName, worldHull(), _models, entities );
+        const auto worldVisibility = WorldVisibilitySct{
+            ._planes = std::span<const BspPlane>{ _planes.data(), _planes.size() },
+            ._nodes = std::span<const BspNodeShort>{ _nodes.data(), _nodes.size() },
+            ._leaves = std::span<const BspLeafShort>{ _leaves.data(), _leaves.size() },
+            ._visibility = std::span<const std::byte>{ _visibility.data(), _visibility.size() },
+        };
+        const auto result = _game->initialize( levelName, worldHull(), worldVisibility, _models, entities );
         if ( result != ResultCodesEnum::QCVM_OK ) {
             throw std::runtime_error( std::format( "QC world initialization failed: {}", resultString( result ) ) );
         }
@@ -75,6 +85,9 @@ export struct LevelServer final : Level {
 
         _planes = std::vector<BspPlane>{};
         _clipNodes = std::vector<BspClipNodeShort>{};
+        _nodes = std::vector<BspNodeShort>{};
+        _leaves = std::vector<BspLeafShort>{};
+        _visibility = std::vector<std::byte>{};
         _models = std::vector<BspModel>{};
 
         _bsp.reset();
@@ -143,6 +156,9 @@ private:
     // Collision world cut of the loaded map.
     std::vector<BspPlane> _planes{};
     std::vector<BspClipNodeShort> _clipNodes{};
+    std::vector<BspNodeShort> _nodes{};
+    std::vector<BspLeafShort> _leaves{};
+    std::vector<std::byte> _visibility{};
     std::vector<BspModel> _models{};
 
     std::unique_ptr<GameLib> _game{};

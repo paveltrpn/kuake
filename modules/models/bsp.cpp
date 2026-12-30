@@ -131,6 +131,24 @@ public:
     }
 
     [[nodiscard]]
+    auto nodes() const -> std::vector<BspNodeShort> {
+        //
+        return _nodes;
+    }
+
+    [[nodiscard]]
+    auto leaves() const -> std::vector<BspLeafShort> {
+        //
+        return _leaves;
+    }
+
+    [[nodiscard]]
+    auto visibility() const -> std::vector<std::byte> {
+        //
+        return _visibility;
+    }
+
+    [[nodiscard]]
     auto clipNodes() const -> std::vector<BspClipNodeShort> {
         //
         return _clipNodes;

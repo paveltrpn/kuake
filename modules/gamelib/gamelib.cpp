@@ -46,6 +46,7 @@ constexpr auto d_lightStyleCount = size_t{ 64 };
 constexpr auto d_precacheCapacity = size_t{ 256 };
 constexpr auto d_worldEntity = int32_t{ 0 };
 constexpr auto d_clientEntity = int32_t{ 1 };
+constexpr auto d_maxClients = int32_t{ 1 };
 constexpr auto d_firstGeneralEntity = int32_t{ 2 };
 constexpr auto d_fieldTypeMask = uint16_t{ 0x7fff };
 constexpr auto d_spawnflagNotEasy = int32_t{ 256 };
@@ -65,12 +66,14 @@ constexpr auto d_moveMissile = int32_t{ 2 };
 constexpr auto d_flFly = int32_t{ 1 };
 constexpr auto d_flSwim = int32_t{ 2 };
 constexpr auto d_flMonster = int32_t{ 32 };
+constexpr auto d_flNotarget = int32_t{ 128 };
 constexpr auto d_flOnground = int32_t{ 512 };
 constexpr auto d_flPartialground = int32_t{ 1024 };
 constexpr auto d_flJumpReleased = int32_t{ 4096 };
 constexpr auto d_stepSize = float{ 18.0f };
 constexpr auto d_dropDistance = float{ 256.0f };
 constexpr auto d_noDirection = float{ -1.0f };
+constexpr auto d_checkClientRefresh = float{ 0.1f };
 
 auto gameLibStateCallback( QCVM* vm, float frame, int32_t think, void* user ) -> ResultCodesEnum;
 
@@ -93,8 +96,8 @@ public:
 
     ~GameLib() = default;
 
-    auto initialize( std::string_view mapName, const HullSct& worldHull, std::span<const BspModel> bspModels,
-                     const std::vector<EntityRawData>& entities ) -> ResultCodesEnum {
+    auto initialize( std::string_view mapName, const HullSct& worldHull, const WorldVisibilitySct& worldVisibility,
+                     std::span<const BspModel> bspModels, const std::vector<EntityRawData>& entities ) -> ResultCodesEnum {
         if ( _initialized ) {
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
         }
@@ -112,6 +115,7 @@ public:
         _vm._progData = _progData;
 
         _worldHull = worldHull;
+        _worldVisibility = worldVisibility;
         _bspModels = bspModels;
 
         _entitiesData = std::make_shared<EdictsVector<edict_t, d_maxEdicts>>( _progData->numEntityFields() );
@@ -145,6 +149,10 @@ public:
 
         _time = 1.0f;
         _frameTime = 0.0f;
+        _lastCheck = d_worldEntity;
+        _lastCheckTime = 0.0f;
+        _checkPvs.clear();
+        _nextCheckPvs.clear();
         _currentCmd = sproto::UserCmdSct{};
         _spawnParms.fill( 0.0f );
         _playerSpawned = false;
@@ -548,10 +556,11 @@ public:
 
         if ( !modelName.empty() && modelName.front() == '*' ) {
             const auto modelIndex = inlineModelIndex( modelName );
-            const auto registered = std::find_if( _inlineModels.begin(), _inlineModels.end(),
-                                                  [modelName]( const std::pair<std::string, int32_t>& candidate ) -> bool {
-                                                      return candidate.first == modelName;
-                                                  } );
+            const auto registered =
+                std::find_if( _inlineModels.begin(), _inlineModels.end(),
+                              [modelName]( const std::pair<std::string, int32_t>& candidate ) -> bool {
+                                  return candidate.first == modelName;
+                              } );
 
             validModel = modelIndex.has_value() && registered != _inlineModels.end();
         } else {
@@ -738,6 +747,60 @@ public:
         }
 
         return value;
+    }
+
+    auto checkClient( int32_t self ) -> std::expected<int32_t, ResultCodesEnum> {
+        if ( !validActiveEntity( self ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto* selfEntity = edict( self );
+        const auto selfView = algebra::vector3f{ selfEntity->v.origin } + algebra::vector3f{ selfEntity->v.view_ofs };
+        if ( !finiteVector( selfView ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        if ( _time - _lastCheckTime >= d_checkClientRefresh ) {
+            const auto check = newCheckClient();
+            if ( !check.has_value() ) {
+                return std::unexpected( check.error() );
+            }
+
+            _lastCheck = check.value();
+            _lastCheckTime = _time;
+            _checkPvs = std::move( _nextCheckPvs );
+        }
+
+        if ( !validEntityNumber( _lastCheck ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
+        }
+
+        const auto* target = edict( _lastCheck );
+        if ( target->free || target->v.health <= 0.0f ) {
+            return d_worldEntity;
+        }
+
+        const auto leafIndex = queryPointLeaf( _worldVisibility, selfView );
+        if ( !leafIndex.has_value() ) {
+            return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
+        }
+
+        if ( leafIndex.value() == 0 ) {
+            return d_worldEntity;
+        }
+
+        const auto visLeaf = leafIndex.value() - 1;
+        const auto byteIndex = visLeaf >> 3;
+        if ( byteIndex >= _checkPvs.size() ) {
+            return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
+        }
+
+        const auto mask = static_cast<uint8_t>( 1U << ( visLeaf & 7 ) );
+        if ( ( _checkPvs[byteIndex] & mask ) == 0 ) {
+            return d_worldEntity;
+        }
+
+        return _lastCheck;
     }
 
     auto checkBottom( int32_t entityNumber ) -> std::expected<bool, ResultCodesEnum> {
@@ -1224,6 +1287,74 @@ private:
         return static_cast<int32_t>( value );
     }
 
+    auto newCheckClient() -> std::expected<int32_t, ResultCodesEnum> {
+        auto check = _lastCheck;
+        if ( check < d_clientEntity ) {
+            check = d_clientEntity;
+        }
+        if ( check > d_maxClients ) {
+            check = d_maxClients;
+        }
+
+        auto i = int32_t{};
+        if ( check == d_maxClients ) {
+            i = d_clientEntity;
+        } else {
+            i = check + 1;
+        }
+
+        for ( ;; ++i ) {
+            if ( i == d_maxClients + 1 ) {
+                i = d_clientEntity;
+            }
+
+            if ( !validEntityNumber( i ) ) {
+                return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
+            }
+
+            const auto* entity = edict( i );
+            if ( i == check ) {
+                break;
+            }
+
+            if ( entity->free ) {
+                continue;
+            }
+            if ( entity->v.health <= 0.0f ) {
+                continue;
+            }
+
+            const auto flags = int32Value( entity->v.flags );
+            if ( !flags.has_value() ) {
+                return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+            }
+            if ( ( flags.value() & d_flNotarget ) != 0 ) {
+                continue;
+            }
+
+            break;
+        }
+
+        const auto* entity = edict( i );
+        const auto view = algebra::vector3f{ entity->v.origin } + algebra::vector3f{ entity->v.view_ofs };
+        if ( !finiteVector( view ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto leafIndex = queryPointLeaf( _worldVisibility, view );
+        if ( !leafIndex.has_value() ) {
+            return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
+        }
+
+        auto pvs = queryLeafPvs( _worldVisibility, leafIndex.value() );
+        if ( !pvs.has_value() ) {
+            return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
+        }
+
+        _nextCheckPvs = std::move( pvs.value() );
+        return i;
+    }
+
     auto writeOrigin( edict_t* entity, const algebra::vector3f& origin ) -> void {
         for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
             entity->v.origin[i] = origin[i];
@@ -1469,8 +1600,7 @@ private:
         return false;
     }
 
-    auto closeEnough( int32_t entityNumber, int32_t goalNumber, float dist )
-        -> std::expected<bool, ResultCodesEnum> {
+    auto closeEnough( int32_t entityNumber, int32_t goalNumber, float dist ) -> std::expected<bool, ResultCodesEnum> {
         if ( !validActiveEntity( entityNumber ) || !validActiveEntity( goalNumber ) || !std::isfinite( dist ) ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
@@ -1494,8 +1624,7 @@ private:
         return true;
     }
 
-    auto newChaseDir( int32_t actorNumber, int32_t goalNumber, float dist )
-        -> std::expected<void, ResultCodesEnum> {
+    auto newChaseDir( int32_t actorNumber, int32_t goalNumber, float dist ) -> std::expected<void, ResultCodesEnum> {
         if ( !validActiveEntity( actorNumber ) || !validActiveEntity( goalNumber ) || !std::isfinite( dist ) ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
@@ -1801,9 +1930,9 @@ private:
                     }
                 }
 
-                candidate = traceEntityBox( algebra::vector3f{ touch->v.origin }, algebra::vector3f{ touch->v.mins },
-                                            algebra::vector3f{ touch->v.maxs }, candidateMins, candidateMaxs, start,
-                                            end );
+                candidate =
+                    traceEntityBox( algebra::vector3f{ touch->v.origin }, algebra::vector3f{ touch->v.mins },
+                                    algebra::vector3f{ touch->v.maxs }, candidateMins, candidateMaxs, start, end );
             }
 
             candidate._entity = entityNumber;
@@ -2226,11 +2355,17 @@ public:
 
     //
     HullSct _worldHull{};
+    WorldVisibilitySct _worldVisibility{};
     std::span<const BspModel> _bspModels{};
 
     //
     float _time{ 1.0f };
     float _frameTime{};
+
+    int32_t _lastCheck{};
+    float _lastCheckTime{};
+    std::vector<uint8_t> _checkPvs{};
+    std::vector<uint8_t> _nextCheckPvs{};
 
     sproto::UserCmdSct _currentCmd{};
 

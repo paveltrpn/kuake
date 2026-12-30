@@ -169,8 +169,7 @@ auto PF_setsize( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     float maxZ{};
     std::tie( minX, minY, minZ ) = G_VECTOR( vm, d_ofsParm1 );
     std::tie( maxX, maxY, maxZ ) = G_VECTOR( vm, d_ofsParm2 );
-    return gm->setSize( G_EDICTNUM( vm, d_ofsParm0 ), vector3f{ minX, minY, minZ },
-                                      vector3f{ maxX, maxY, maxZ } );
+    return gm->setSize( G_EDICTNUM( vm, d_ofsParm0 ), vector3f{ minX, minY, minZ }, vector3f{ maxX, maxY, maxZ } );
 }
 
 /*
@@ -443,7 +442,12 @@ name checkclient ()
 =================
 */
 auto PF_checkclient( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
-    return unsupportedFunction( "checkclient" );
+    const auto entity = gm->checkClient( vm->_progData->globalsTyped()->self );
+    if ( !entity.has_value() ) {
+        return entity.error();
+    }
+
+    return vm->returnEntity( static_cast<uint32_t>( entity.value() ) );
 }
 
 /*
@@ -454,8 +458,8 @@ entity(entity start, .string fld, string match) find
 ==============
 */
 auto PF_Find( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
-    const auto entity = gm->findEntity( G_EDICTNUM( vm, d_ofsParm0 ), G_INT( vm, d_ofsParm1 ),
-                                                      G_STRING( vm, d_ofsParm2 ) );
+    const auto entity =
+        gm->findEntity( G_EDICTNUM( vm, d_ofsParm0 ), G_INT( vm, d_ofsParm1 ), G_STRING( vm, d_ofsParm2 ) );
     if ( !entity.has_value() ) {
         return entity.error();
     }
