@@ -96,6 +96,8 @@ export struct LevelClient final : Level {
         resetStatics();
         _brushDrawables.clear();
         _bspStateGroup.reset();
+        _mdlStateGroup.reset();
+        _palette.reset();
         _levelGraph.reset();
         _bsp.reset();
     }
@@ -114,38 +116,75 @@ export struct LevelClient final : Level {
         }
 
         const auto parsedIndex = inlineModelIndex( entity._model );
-        if ( !parsedIndex.has_value() ) {
+        if ( parsedIndex.has_value() ) {
+            const auto modelIndex = static_cast<size_t>( parsedIndex.value() );
+            if ( modelIndex >= _bsp->models().size() || modelIndex >= _brushDrawables.size() ) {
+                return false;
+            }
+
+            const auto& drawable = _brushDrawables[modelIndex];
+            if ( !drawable ) {
+                return false;
+            }
+
+            auto tg = std::make_shared<TransformGroup>();
+            tg->attach( drawable );
+            tg->setMatrix( staticTransform( entity ) );
+
+            _bspStateGroup->attach( tg );
+            _staticBspNodes.push_back( std::move( tg ) );
+
+            return true;
+        }
+
+        if ( !entity._model.empty() && entity._model.front() == '*' ) {
             return false;
         }
 
-        const auto modelIndex = static_cast<size_t>( parsedIndex.value() );
-        if ( modelIndex >= _bsp->models().size() || modelIndex >= _brushDrawables.size() ) {
+        if ( entity._model.size() <= 4 || !entity._model.ends_with( ".mdl" ) || !_mdlStateGroup || !_palette ) {
             return false;
         }
 
-        const auto& drawable = _brushDrawables[modelIndex];
-        if ( !drawable ) {
+        auto data = _paks->getLump( entity._model );
+        if ( !data.has_value() ) {
             return false;
         }
 
-        auto tg = std::make_shared<TransformGroup>();
-        tg->attach( drawable );
-        tg->setMatrix( staticTransform( entity ) );
+        try {
+            auto mdl = std::make_shared<Mdl>( std::move( *data ) );
+            const auto skinLayout = _pipelineMdl->descSetsLayout()[0];
+            auto drawable = std::make_shared<MdlDrawable>( mdl, _palette, skinLayout );
 
-        _bspStateGroup->attach( tg );
-        _staticNodes.push_back( std::move( tg ) );
+            auto tg = std::make_shared<TransformGroup>();
+            tg->attach( drawable );
+            tg->setMatrix( staticTransform( entity ) );
 
-        return true;
+            _mdlStateGroup->attach( tg );
+            _staticMdlNodes.push_back( std::move( tg ) );
+
+            return true;
+        } catch ( const exception::bad_value& e ) {
+            log::error( "can't create static MDL drawable for {}:\n{}", entity._model, e.what() );
+            return false;
+        }
     }
 
     auto resetStatics() -> void {
-        for ( const auto& node : _staticNodes ) {
+        for ( const auto& node : _staticBspNodes ) {
             if ( _bspStateGroup && node ) {
                 _bspStateGroup->detach( node.get() );
             }
         }
 
-        _staticNodes.clear();
+        _staticBspNodes.clear();
+
+        for ( const auto& node : _staticMdlNodes ) {
+            if ( _mdlStateGroup && node ) {
+                _mdlStateGroup->detach( node.get() );
+            }
+        }
+
+        _staticMdlNodes.clear();
     }
 
     auto traverse( const VkCommandBuffer cb, float dt ) -> void {
@@ -220,7 +259,7 @@ private:
 
         exception::assert( paletteData.has_value(), [] { return "palette not exist!"; } );
 
-        const auto palette = std::make_shared<Palette>( std::move( *paletteData ) );
+        _palette = std::make_shared<Palette>( std::move( *paletteData ) );
 
         const auto setLayout = _pipelineBsp->descSetsLayout()[0];
 
@@ -228,7 +267,7 @@ private:
         {
             _bspStateGroup = std::make_shared<StateGroup>( _pipelineBsp );
 
-            auto resources = std::make_shared<BrushRenderResources>( _bsp.get(), palette, setLayout );
+            auto resources = std::make_shared<BrushRenderResources>( _bsp.get(), _palette, setLayout );
 
             const auto models = _bsp->models();
             _brushDrawables.clear();
@@ -257,7 +296,7 @@ private:
         {
             const auto skinLayout = _pipelineMdl->descSetsLayout()[0];
 
-            auto mdlSg = std::make_shared<StateGroup>( _pipelineMdl );
+            _mdlStateGroup = std::make_shared<StateGroup>( _pipelineMdl );
 
             for ( const auto& entity : _bsp->entities() ) {
                 const auto classname = entity.getValue( "classname" );
@@ -302,7 +341,7 @@ private:
 
                 auto mdl = std::make_shared<Mdl>( std::move( *data ) );
 
-                auto drawable = std::make_shared<MdlDrawable>( mdl, palette, skinLayout );
+                auto drawable = std::make_shared<MdlDrawable>( mdl, _palette, skinLayout );
 
                 auto tg = std::make_shared<TransformGroup>();
                 tg->attach( drawable );
@@ -310,10 +349,10 @@ private:
                                                    origin.z() * d_worldScale ) *
                                algebra::scale( d_worldScale, d_worldScale, d_worldScale ) );
 
-                mdlSg->attach( tg );
+                _mdlStateGroup->attach( tg );
             }
 
-            _levelGraph->attachStateGroup( mdlSg );
+            _levelGraph->attachStateGroup( _mdlStateGroup );
         }
     }
 
@@ -321,6 +360,7 @@ private:
     // Render data.
     std::shared_ptr<tire::PipelineMdl> _pipelineMdl{};
     std::shared_ptr<tire::PipelineBsp> _pipelineBsp{};
+    std::shared_ptr<Palette> _palette{};
 
     // Camera driven by the client snapshots.
     std::shared_ptr<View> _camera{ std::make_shared<View>() };
@@ -328,8 +368,10 @@ private:
     // Graph.
     std::shared_ptr<Locale> _levelGraph{};
     std::shared_ptr<StateGroup> _bspStateGroup{};
+    std::shared_ptr<StateGroup> _mdlStateGroup{};
     std::vector<std::shared_ptr<BrushDrawable>> _brushDrawables{};
-    std::vector<std::shared_ptr<TransformGroup>> _staticNodes{};
+    std::vector<std::shared_ptr<TransformGroup>> _staticBspNodes{};
+    std::vector<std::shared_ptr<TransformGroup>> _staticMdlNodes{};
 };
 
 }  // namespace tire

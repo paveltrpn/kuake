@@ -525,14 +525,23 @@ public:
 
         auto* entity = edict( entityNumber );
         const auto modelName = std::string_view{ _vm.stringFromOffset( entity->v.model ) };
-        const auto modelIndex = inlineModelIndex( modelName );
-        const auto registered = std::find_if( _inlineModels.begin(), _inlineModels.end(),
-                                              [modelName]( const std::pair<std::string, int32_t>& candidate ) -> bool {
-                                                  return candidate.first == modelName;
-                                              } );
+        auto validModel = false;
 
-        if ( !modelIndex.has_value() || registered == _inlineModels.end() ) {
-            log::error( "makestatic requires a registered inline model: {}", modelName );
+        if ( !modelName.empty() && modelName.front() == '*' ) {
+            const auto modelIndex = inlineModelIndex( modelName );
+            const auto registered = std::find_if( _inlineModels.begin(), _inlineModels.end(),
+                                                  [modelName]( const std::pair<std::string, int32_t>& candidate ) -> bool {
+                                                      return candidate.first == modelName;
+                                                  } );
+
+            validModel = modelIndex.has_value() && registered != _inlineModels.end();
+        } else {
+            const auto precached = std::find( _modelPrecaches.begin(), _modelPrecaches.end(), modelName );
+            validModel = modelName.size() > 4 && modelName.ends_with( ".mdl" ) && precached != _modelPrecaches.end();
+        }
+
+        if ( !validModel ) {
+            log::error( "makestatic requires a registered inline model or precached MDL: {}", modelName );
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
         }
 
