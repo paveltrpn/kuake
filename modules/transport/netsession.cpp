@@ -67,16 +67,7 @@ export struct NetSession final {
 
     ~NetSession() {
         close();
-
-        // Join the uv-thread coroutines by spinning on the done flags.
-        // Task<void> has no done query and its frame survives completion.
-        // The uv thread must still be alive here, so a NetSession must be
-        // destroyed before Scheduler::shutdown() drops all future jobs.
-        if ( !_pump.empty() ) {
-            while ( !_pumpDone.load() || !_writerDone.load() ) {
-                std::this_thread::yield();
-            }
-        }
+        waitForCompletion();
     }
 
     NetSession( const NetSession& ) = delete;
@@ -86,15 +77,17 @@ export struct NetSession final {
 
     // Starts the client pump (fire-and-forget). The coroutine
     // prologues run on the calling thread until the first suspension, the
-    // rest happens on the uv thread. A NetSession is single shot, a second
-    // startClient is ignored.
+    // rest happens on the uv thread. A start while already active is ignored;
+    // haltClient resets the session for reuse in either role.
     auto startClient( std::string host, uint16_t port ) -> void;
+    auto haltClient() -> void;
 
     // Starts the server pump (fire-and-forget). The pump accepts
     // clients one after another on the stored listener and serves each one
-    // with the same ring mechanics. A NetSession is single shot, a second
-    // startServer is ignored.
+    // with the same ring mechanics. A start while already active is ignored;
+    // haltServer resets the session for reuse in either role.
     auto startServer( std::string host, uint16_t port ) -> void;
+    auto haltServer() -> void;
 
     // Current session status.
     auto status() -> NetSessionStatus;
@@ -159,6 +152,9 @@ private:
     // Records a terminal session error, then fails the status.
     auto failWith( UVStatus status ) -> void;
 
+    auto waitForCompletion() -> void;
+    auto halt() -> void;
+
 private:
     // Coroutine handles first: they quiesce before the rings and the bridge
     // they reference are destroyed.
@@ -195,6 +191,10 @@ auto NetSession::startClient( std::string host, uint16_t port ) -> void {
     _writer = writer( d_clientWriterPollMS );
 }
 
+auto NetSession::haltClient() -> void {
+    halt();
+}
+
 auto NetSession::startServer( std::string host, uint16_t port ) -> void {
     if ( !_pump.empty() ) {
         return;
@@ -206,6 +206,10 @@ auto NetSession::startServer( std::string host, uint16_t port ) -> void {
 
     _pump = pumpServer();
     _writer = writer( d_serverWriterPollMS );
+}
+
+auto NetSession::haltServer() -> void {
+    halt();
 }
 
 auto NetSession::status() -> NetSessionStatus {
@@ -275,6 +279,51 @@ auto NetSession::tryPop() -> TcpBridgeMessage {
 auto NetSession::close() -> void {
     _closing.exchange( true );
     _bridge.close();
+}
+
+auto NetSession::waitForCompletion() -> void {
+    // Join the uv-thread coroutines by spinning on the done flags.
+    // Task<void> has no done query and its frame survives completion.
+    // The uv thread must still be alive here, so a NetSession must be
+    // destroyed before Scheduler::shutdown() drops all future jobs.
+    if ( !_pump.empty() ) {
+        while ( !_pumpDone.load() || !_writerDone.load() ) {
+            std::this_thread::yield();
+        }
+    }
+}
+
+auto NetSession::halt() -> void {
+    close();
+    waitForCompletion();
+
+    _pump = Task<void>{};
+    _writer = Task<void>{};
+
+    while ( true ) {
+        const auto message = _incoming.tryPop();
+
+        if ( !message ) {
+            break;
+        }
+    }
+
+    while ( true ) {
+        const auto message = _outgoing.tryPop();
+
+        if ( !message ) {
+            break;
+        }
+    }
+
+    _bridge.reset();
+    _host.clear();
+    _port = 0;
+    _sessionError = UVStatus::OK;
+    _pumpDone = false;
+    _writerDone = false;
+    _closing = false;
+    _status = NetSessionStatus::IDLE;
 }
 
 auto NetSession::tryClose() -> void {

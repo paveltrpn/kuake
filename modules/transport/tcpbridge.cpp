@@ -88,6 +88,8 @@ export struct TcpBridge final {
     // Reject new work and close resources after all session Tasks have completed.
     auto close() -> void;
 
+    auto reset() -> void;
+
 private:
     Scheduler* _scheduler{};
 
@@ -435,6 +437,16 @@ auto TcpBridge::close() -> void {
     if ( connection != nullptr ) {
         _scheduler->close( connection );
     }
+}
+
+auto TcpBridge::reset() -> void {
+    std::scoped_lock lock{ _sessionMutex };
+
+    _listener.reset();
+    _connection.reset();
+    _codec.reset();
+    _pendingMessages.clear();
+    _closing = false;
 }
 
 }  // namespace tire
