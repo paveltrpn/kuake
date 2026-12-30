@@ -305,10 +305,6 @@ export auto decodeSnapshot( std::span<const std::byte> payload ) -> std::expecte
     return snapshot;
 }
 
-// ============================================================================
-// ============== ClientState =================================================
-// ============================================================================
-
 export struct ClientState final {
     // Signon state machine: ALONE before the spawn-me request is queued,
     // SENT while the client waits for the server reply, SPAWNED once the
@@ -355,6 +351,12 @@ export struct ClientState final {
     // Persistent outgoing message buffer: reused for every send, no
     // per-send payload allocation on the game plane.
     common::SendBuffer _sendBuffer{};
+};
+
+struct PeerToPeerState final {
+    std::string _host{};
+    uint16_t _port{};
+    uint64_t _sum{};
 };
 
 }  // namespace tire::sproto
