@@ -672,10 +672,11 @@ private:
     }
 
     auto stateFromEdict( const edict_t* entity ) const -> PlayerStateSct {
-        auto state = PlayerStateSct{};
-        state._origin = algebra::vector3f{ entity->v.origin };
-        state._velocity = algebra::vector3f{ entity->v.velocity };
-        state._viewAngles = algebra::vector3f{ entity->v.v_angle };
+        auto state = PlayerStateSct{
+            ._origin = algebra::vector3f{ entity->v.origin },
+            ._velocity = algebra::vector3f{ entity->v.velocity },
+            ._viewAngles = algebra::vector3f{ entity->v.v_angle },
+        };
 
         const auto flags = static_cast<int32_t>( entity->v.flags );
 
