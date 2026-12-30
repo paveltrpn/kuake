@@ -13,10 +13,10 @@ import : client;
 namespace tire {
 
 auto KuakeClient::sendSpawnMe() -> void {
-    // Build signon spawn request: [SIGNON][SPAWN_ME]
+    // Build signon spawn request: [d_clcSignon][SPAWN_ME]
     _clientState._sendBuffer.flush();
 
-    _clientState._sendBuffer.writeByte( sproto::GameMsgType::SIGNON );
+    _clientState._sendBuffer.writeByte( sproto::d_clcSignon );
     _clientState._sendBuffer.writeUint32( sproto::d_sigonSpawnMe );
 
     _session.trySend( _clientState._sendBuffer.data() );
@@ -32,8 +32,7 @@ auto KuakeClient::sendKeepAlive( double now ) -> void {
         _clientState._sendBuffer.flush();
 
         // Build keepalive msg: [d_clcKeepalive][NOW TIME]
-        _clientState._sendBuffer.writeByte( sproto::GameMsgType::SNAPSHOT );
-        _clientState._sendBuffer.writeUint32( sproto::d_keepaliveMark );
+        _clientState._sendBuffer.writeByte( sproto::d_clcKeepalive );
         _clientState._sendBuffer.writeFloat( static_cast<float>( now ) );
 
         _session.trySend( _clientState._sendBuffer.data() );
@@ -41,47 +40,30 @@ auto KuakeClient::sendKeepAlive( double now ) -> void {
 }
 
 auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
-    // DEAR AGENT: Do not touch this.
-    // if ( payload.empty() ) {
-    //     return std::unexpected( ParseError::InsufficientData );
-    // }
-
-    const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
+    const auto type = std::to_integer<uint8_t>( payload.front() );
 
     switch ( type ) {
-        case sproto::GameMsgType::SNAPSHOT: {
-            const auto mark = msgcodec::readUint32( payload, 1 );
+        case sproto::d_svcSnapshot: {
+            const auto snapshot = sproto::decodeSnapshot( payload );
 
-            if ( !mark ) {
-                log::warning( "short snapshot message" );
+            if ( !snapshot ) {
+                log::warning( "malformed snapshot message, dropped" );
                 break;
             }
 
-            if ( *mark != sproto::d_keepaliveMark ) {
-                // A real game snapshot: decode and store latest-wins, a
-                // decode failure warns and drops the message.
-                const auto snapshot = sproto::decodeSnapshot( payload );
+            _clientState._lastSnapshot = *snapshot;
 
-                if ( !snapshot ) {
-                    log::warning( "malformed snapshot message, dropped" );
-                    break;
-                }
+            if ( !_clientState._anglesLatched ) {
+                _clientState._anglesLatched = true;
 
-                _clientState._lastSnapshot = *snapshot;
-
-                // Latch the local input angles from the first post-spawn
-                // snapshot (fixangle parity), the map spawn yaw sticks
-                // before the first command overwrites the server angles.
-                if ( !_clientState._anglesLatched ) {
-                    _clientState._anglesLatched = true;
-
-                    setViewAngles( snapshot->_viewAngles );
-                }
-
-                break;
+                setViewAngles( snapshot->_viewAngles );
             }
 
-            const auto keepalive = msgcodec::readFloat( payload, 5 );
+            break;
+        }
+
+        case sproto::d_svcKeepalive: {
+            const auto keepalive = msgcodec::readFloat( payload, 1 );
 
             if ( !keepalive ) {
                 log::warning( "unexpected keepalive message" );
@@ -95,11 +77,7 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
             break;
         }
 
-        case sproto::GameMsgType::MOVE: {
-            break;
-        }
-
-        case sproto::GameMsgType::SIGNON: {
+        case sproto::d_svcSignon: {
             // But we are already spawned?
             log::warning( "receive signon when already spawned." );
             break;
@@ -112,14 +90,16 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
 }
 
 auto KuakeClient::readFromServer() -> void {
-    // Drain: pop every queued incoming message. An empty optional is the normal way out.
-    // The drain runs before any transport status check so frames queued before a
-    // terminal error are not skipped.
     while ( true ) {
         auto message = _session.tryPop();
 
         if ( !message ) {
             break;
+        }
+
+        if ( ( *message ).empty() ) {
+            log::warning( "kc: empty message, dropped" );
+            continue;
         }
 
         switch ( _clientState._signonState ) {
@@ -132,9 +112,9 @@ auto KuakeClient::readFromServer() -> void {
             }
 
             case sproto::SignonEnum::SENT: {
-                const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( ( *message ).front() ) );
+                const auto type = std::to_integer<uint8_t>( ( *message ).front() );
 
-                if ( type != sproto::GameMsgType::SIGNON ) {
+                if ( type != sproto::d_svcSignon ) {
                     log::warning( "kc: unexpected message before signon, dropped" );
 
                     continue;

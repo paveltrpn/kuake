@@ -105,9 +105,9 @@ auto KuakeServer::handleMessage( std::span<std::byte> payload ) -> void {
         return;
     }
 
-    const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
+    const auto type = std::to_integer<uint8_t>( payload.front() );
 
-    if ( type == sproto::GameMsgType::SIGNON ) {
+    if ( type == sproto::d_clcSignon ) {
         handleSignon( payload );
 
         return;

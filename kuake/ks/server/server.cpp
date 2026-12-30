@@ -84,10 +84,10 @@ private:
                 _playerState = _level->playerState();
             }
 
-            // Build signon spawn accepted reply: [SIGNON][SPAWN_ACCEPTED]
+            // Build signon spawn accepted reply: [d_svcSignon][SPAWN_ACCEPTED]
             _sendBuffer.flush();
 
-            _sendBuffer.writeByte( sproto::GameMsgType::SIGNON );
+            _sendBuffer.writeByte( sproto::d_svcSignon );
             _sendBuffer.writeUint32( sproto::d_sigonSpawnAccepted );
 
             _session.trySend( _sendBuffer.data() );
@@ -120,32 +120,10 @@ private:
         //     return std::unexpected( ParseError::InsufficientData );
         // }
 
-        const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( payload.front() ) );
+        const auto type = std::to_integer<uint8_t>( payload.front() );
 
         switch ( type ) {
-            case sproto::GameMsgType::SNAPSHOT: {
-                const auto mark = msgcodec::readUint32( payload, 1 );
-
-                if ( !mark ) {
-                    log::warning( "ks: short snapshot message" );
-                    break;
-                }
-
-                switch ( *mark ) {
-                    case sproto::d_keepaliveMark: {
-                        serveKeepAlive( payload );
-                        break;
-                    }
-
-                    default: {
-                        break;
-                    }
-                }
-
-                break;
-            }
-
-            case sproto::GameMsgType::MOVE: {
+            case sproto::d_clcMove: {
                 const auto cmd = sproto::decodeUserCmd( payload );
 
                 if ( !cmd ) {
@@ -156,6 +134,11 @@ private:
                 _level->submitUserCmd( *cmd );
                 _lastMoveSequence = cmd->_sequence;
 
+                break;
+            }
+
+            case sproto::d_clcKeepalive: {
+                serveKeepAlive( payload );
                 break;
             }
 
@@ -178,7 +161,7 @@ private:
     }
 
     auto serveKeepAlive( std::span<std::byte> payload ) -> void {
-        const auto keepalive = msgcodec::readFloat( payload, 5 );
+        const auto keepalive = msgcodec::readFloat( payload, 1 );
 
         if ( !keepalive ) {
             log::warning( "Unexpected keepalive message" );
@@ -200,9 +183,8 @@ private:
 
         _sendBuffer.flush();
 
-        // Build keepalive msg: [SNAPSHOT][keepalive mark][SERVER NOW]
-        _sendBuffer.writeByte( sproto::GameMsgType::SNAPSHOT );
-        _sendBuffer.writeUint32( sproto::d_keepaliveMark );
+        // Build keepalive msg: [d_svcKeepalive][SERVER NOW]
+        _sendBuffer.writeByte( sproto::d_svcKeepalive );
         _sendBuffer.writeFloat( now );
 
         _session.trySend( _sendBuffer.data() );

@@ -17,8 +17,6 @@ import common;
 // NOTE: Simple protocol. Exist just to get things work somehow.
 namespace tire::sproto {
 
-// Keepalive discriminator inside a SNAPSHOT body, the wire mark bytes are 07 07 06 06.
-export constexpr auto d_keepaliveMark = uint32_t{ 0x06060707U };
 export constexpr auto d_keepaliveDelayMilliseconds = uint64_t{ 500 };
 
 // Movement constatns.
@@ -99,13 +97,9 @@ export constexpr auto d_clcKeepalive = uint8_t{ 255 - 2 };
 //
 // server to client (simple protocol)
 //
-
-export enum GameMsgType : uint8_t {
-    //
-    MOVE = 1,
-    SNAPSHOT = 2,
-    SIGNON = 4,
-};
+export constexpr auto d_svcSignon = uint8_t{ 255 - 1 };
+export constexpr auto d_svcKeepalive = uint8_t{ 255 - 2 };
+export constexpr auto d_svcSnapshot = uint8_t{ 255 - 3 };
 
 // User movement command payload of the clc_move message.
 export struct UserCmdSct {
@@ -178,7 +172,7 @@ export auto encodeUserCmd( const UserCmdSct& cmd, float clientTime ) -> std::vec
     auto payload = std::vector<std::byte>{};
     payload.reserve( 34 );
 
-    msgcodec::writeByte( payload, static_cast<uint8_t>( sproto::GameMsgType::MOVE ) );
+    msgcodec::writeByte( payload, d_clcMove );
     msgcodec::writeUint32( payload, cmd._sequence );
     msgcodec::writeFloat( payload, clientTime );
     msgcodec::writeFloat( payload, cmd._viewAngles[0] );
@@ -199,7 +193,7 @@ export auto decodeUserCmd( std::span<const std::byte> payload ) -> std::expected
 
     const auto type = std::to_integer<uint8_t>( payload.front() );
 
-    if ( type != static_cast<uint8_t>( sproto::GameMsgType::MOVE ) ) {
+    if ( type != d_clcMove ) {
         return std::unexpected( ParseError::InvalidMessageType );
     }
 
@@ -244,7 +238,7 @@ export auto encodeSnapshot( const SnapshotSct& snapshot ) -> std::vector<std::by
     auto payload = std::vector<std::byte>{};
     payload.reserve( 45 );
 
-    msgcodec::writeByte( payload, static_cast<uint8_t>( sproto::GameMsgType::SNAPSHOT ) );
+    msgcodec::writeByte( payload, d_svcSnapshot );
     msgcodec::writeUint32( payload, snapshot._sequence );
     msgcodec::writeFloat( payload, snapshot._serverTime );
     msgcodec::writeFloat( payload, snapshot._origin[0] );
@@ -267,7 +261,7 @@ export auto decodeSnapshot( std::span<const std::byte> payload ) -> std::expecte
 
     const auto type = std::to_integer<uint8_t>( payload.front() );
 
-    if ( type != static_cast<uint8_t>( sproto::GameMsgType::SNAPSHOT ) ) {
+    if ( type != d_svcSnapshot ) {
         return std::unexpected( ParseError::InvalidMessageType );
     }
 
