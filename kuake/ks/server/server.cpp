@@ -43,7 +43,7 @@ export struct KuakeServer final {
 
         _level->loadLevel( sproto::d_defaultMap );
 
-        log::info( "ks: QC world loaded for {}", sproto::d_defaultMap );
+        log::info( "QC world loaded for {}", sproto::d_defaultMap );
     }
 
     ~KuakeServer() = default;
@@ -63,13 +63,13 @@ private:
         const auto [code, _] = msgcodec::readUint32( payload, 1 );
 
         if ( code == sproto::d_sigonSpawnMe ) {
-            log::info( "ks: signon spawn-me request received" );
+            log::info( "signon spawn-me request received" );
 
             const auto firstSpawn = _signonState != sproto::SignonEnum::SPAWNED;
             if ( firstSpawn ) {
                 const auto result = _level->spawnPlayer();
                 if ( result != ResultCodesEnum::QCVM_OK ) {
-                    log::error( "ks: QC player spawn failed: {}", resultString( result ) );
+                    log::error( "QC player spawn failed: {}", resultString( result ) );
                     _isRun = false;
                     return;
                 }
@@ -91,7 +91,7 @@ private:
                 _level->completeInitialSnapshot();
             }
 
-            log::info( "ks: signon done, client spawned at ({:.1f}, {:.1f}, {:.1f}), yaw {:.1f}",
+            log::info( "signon done, client spawned at ({:.1f}, {:.1f}, {:.1f}), yaw {:.1f}",
                        _playerState._origin[0], _playerState._origin[1], _playerState._origin[2],
                        _playerState._viewAngles[1] );
 
@@ -100,12 +100,12 @@ private:
 
         if ( code == sproto::d_sigonKickMe ) {
             // A client side kick code is not a server concern.
-            log::warning( "ks: unexpected signon kick code, dropped" );
+            log::warning( "unexpected signon kick code, dropped" );
 
             return;
         }
 
-        log::warning( "ks: unexpected signon request code, dropped" );
+        log::warning( "unexpected signon request code, dropped" );
     }
 
     auto respond( std::span<std::byte> payload ) -> void {
@@ -215,7 +215,7 @@ private:
 
     // Persistent outgoing message buffer: reused for every send, no
     // per-send payload allocation on the game plane.
-    common::SendBuffer _sendBuffer{};
+    common::SendBuffer<1024> _sendBuffer{};
 };
 
 }  // namespace tire
