@@ -12,6 +12,7 @@ module;
 #include <format>
 #include <limits>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <random>
 #include <span>
@@ -61,10 +62,15 @@ constexpr auto d_movetypePush = float{ 7.0f };
 constexpr auto d_moveNormal = int32_t{ 0 };
 constexpr auto d_moveNoMonsters = int32_t{ 1 };
 constexpr auto d_moveMissile = int32_t{ 2 };
+constexpr auto d_flFly = int32_t{ 1 };
+constexpr auto d_flSwim = int32_t{ 2 };
 constexpr auto d_flMonster = int32_t{ 32 };
 constexpr auto d_flOnground = int32_t{ 512 };
-constexpr auto d_dropDistance = float{ 256.0f };
+constexpr auto d_flPartialground = int32_t{ 1024 };
 constexpr auto d_flJumpReleased = int32_t{ 4096 };
+constexpr auto d_stepSize = float{ 18.0f };
+constexpr auto d_dropDistance = float{ 256.0f };
+constexpr auto d_noDirection = float{ -1.0f };
 
 auto gameLibStateCallback( QCVM* vm, float frame, int32_t think, void* user ) -> ResultCodesEnum;
 
@@ -699,6 +705,278 @@ public:
         return moveTrace( start, algebra::vector3f{}, algebra::vector3f{}, end, moveType, passingEntity );
     }
 
+    auto pointContents( const algebra::vector3f& point ) -> std::expected<int32_t, ResultCodesEnum> {
+        if ( !finiteVector( point ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        if ( _bspModels.empty() || !validActiveEntity( d_worldEntity ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
+        }
+
+        const auto worldOrigin = algebra::vector3f{ edict( d_worldEntity )->v.origin };
+        if ( !finiteVector( worldOrigin ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto hull = HullSct{
+            ._firstClipNode = _bspModels.front()._headnode[0],
+            ._clipNodes = _worldHull._clipNodes,
+            ._planes = _worldHull._planes,
+            ._clipMins = {},
+            ._clipMaxs = {},
+        };
+
+        const auto contents = queryPointContents( hull, point - worldOrigin );
+        if ( !contents.has_value() ) {
+            return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
+        }
+
+        auto value = contents.value();
+        if ( value <= d_contentsCurrent0 && value >= d_contentsCurrentDown ) {
+            value = d_contentsWater;
+        }
+
+        return value;
+    }
+
+    auto checkBottom( int32_t entityNumber ) -> std::expected<bool, ResultCodesEnum> {
+        if ( !validActiveEntity( entityNumber ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto* entity = edict( entityNumber );
+        if ( !validMovementState( entity ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto origin = algebra::vector3f{ entity->v.origin };
+        const auto mins = origin + algebra::vector3f{ entity->v.mins };
+        const auto maxs = origin + algebra::vector3f{ entity->v.maxs };
+        if ( !validBounds( mins, maxs ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        auto start = algebra::vector3f{};
+        start[2] = mins[2] - 1.0f;
+
+        auto allCornersSolid = true;
+        for ( size_t x{}; x < 2; ++x ) {
+            for ( size_t y{}; y < 2; ++y ) {
+                start[0] = mins[0];
+                if ( x == 1 ) {
+                    start[0] = maxs[0];
+                }
+
+                start[1] = mins[1];
+                if ( y == 1 ) {
+                    start[1] = maxs[1];
+                }
+
+                const auto contents = pointContents( start );
+                if ( !contents.has_value() ) {
+                    return std::unexpected( contents.error() );
+                }
+
+                if ( contents.value() != d_contentsSolid ) {
+                    allCornersSolid = false;
+                    break;
+                }
+            }
+
+            if ( !allCornersSolid ) {
+                break;
+            }
+        }
+
+        if ( allCornersSolid ) {
+            return true;
+        }
+
+        start[0] = ( mins[0] + maxs[0] ) * 0.5f;
+        start[1] = ( mins[1] + maxs[1] ) * 0.5f;
+        start[2] = mins[2];
+
+        auto stop = start;
+        stop[2] = start[2] - 2.0f * d_stepSize;
+
+        const auto middleTrace =
+            moveTrace( start, algebra::vector3f{}, algebra::vector3f{}, stop, d_moveNoMonsters, entityNumber );
+        if ( !middleTrace.has_value() ) {
+            return std::unexpected( middleTrace.error() );
+        }
+
+        if ( middleTrace.value()._fraction == 1.0f ) {
+            return false;
+        }
+
+        const auto middleHeight = middleTrace.value()._endPos[2];
+        for ( size_t x{}; x < 2; ++x ) {
+            for ( size_t y{}; y < 2; ++y ) {
+                start[0] = mins[0];
+                stop[0] = mins[0];
+                if ( x == 1 ) {
+                    start[0] = maxs[0];
+                    stop[0] = maxs[0];
+                }
+
+                start[1] = mins[1];
+                stop[1] = mins[1];
+                if ( y == 1 ) {
+                    start[1] = maxs[1];
+                    stop[1] = maxs[1];
+                }
+
+                const auto cornerTrace =
+                    moveTrace( start, algebra::vector3f{}, algebra::vector3f{}, stop, d_moveNoMonsters, entityNumber );
+                if ( !cornerTrace.has_value() ) {
+                    return std::unexpected( cornerTrace.error() );
+                }
+
+                const auto& trace = cornerTrace.value();
+                if ( trace._fraction == 1.0f || middleHeight - trace._endPos[2] > d_stepSize ) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    auto walkMove( int32_t self, float yaw, float dist ) -> std::expected<bool, ResultCodesEnum> {
+        if ( !validActiveEntity( self ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto flags = int32Value( edict( self )->v.flags );
+        if ( !flags.has_value() ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        if ( ( flags.value() & ( d_flOnground | d_flFly | d_flSwim ) ) == 0 ) {
+            return false;
+        }
+
+        if ( !std::isfinite( yaw ) || !std::isfinite( dist ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto radians = yaw * 2.0f * std::numbers::pi_v<float> / 360.0f;
+        const auto move = algebra::vector3f{ std::cos( radians ) * dist, std::sin( radians ) * dist, 0.0f };
+
+        return moveStep( self, move, true );
+    }
+
+    auto changeYaw( int32_t entityNumber ) -> ResultCodesEnum {
+        if ( !validActiveEntity( entityNumber ) ) {
+            return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+        }
+
+        auto* entity = edict( entityNumber );
+        if ( !std::isfinite( entity->v.angles[1] ) || !std::isfinite( entity->v.ideal_yaw ) ||
+             !std::isfinite( entity->v.yaw_speed ) ) {
+            return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+        }
+
+        const auto current = algebra::repeat( entity->v.angles[1], 0.0f, 360.0f );
+        const auto ideal = entity->v.ideal_yaw;
+        const auto speed = entity->v.yaw_speed;
+
+        if ( current == ideal ) {
+            return ResultCodesEnum::QCVM_OK;
+        }
+
+        auto move = ideal - current;
+        if ( !std::isfinite( move ) ) {
+            return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+        }
+
+        if ( ideal > current ) {
+            if ( move >= 180.0f ) {
+                move = move - 360.0f;
+            }
+        } else {
+            if ( move <= -180.0f ) {
+                move = move + 360.0f;
+            }
+        }
+
+        if ( move > 0.0f ) {
+            if ( move > speed ) {
+                move = speed;
+            }
+        } else {
+            if ( move < -speed ) {
+                move = -speed;
+            }
+        }
+
+        const auto updated = current + move;
+        if ( !std::isfinite( updated ) ) {
+            return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+        }
+
+        entity->v.angles[1] = algebra::repeat( updated, 0.0f, 360.0f );
+
+        return ResultCodesEnum::QCVM_OK;
+    }
+
+    auto moveToGoal( int32_t self, float dist ) -> std::expected<void, ResultCodesEnum> {
+        if ( !validActiveEntity( self ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        auto* entity = edict( self );
+        const auto flags = int32Value( entity->v.flags );
+        if ( !flags.has_value() ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        if ( ( flags.value() & ( d_flOnground | d_flFly | d_flSwim ) ) == 0 ) {
+            _progData->globals()[d_ofsReturn]._f = 0.0f;
+            return {};
+        }
+
+        if ( !std::isfinite( dist ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto goal = entity->v.goalentity;
+        const auto enemy = entity->v.enemy;
+        if ( !validActiveEntity( goal ) || !validActiveEntity( enemy ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        if ( enemy != d_worldEntity ) {
+            const auto close = closeEnough( self, goal, dist );
+            if ( !close.has_value() ) {
+                return std::unexpected( close.error() );
+            }
+
+            if ( close.value() ) {
+                return {};
+            }
+        }
+
+        auto chase = false;
+        if ( ( _rng() & 3U ) == 1U ) {
+            chase = true;
+        } else {
+            const auto stepped = stepDirection( self, entity->v.ideal_yaw, dist );
+            if ( !stepped.has_value() ) {
+                return std::unexpected( stepped.error() );
+            }
+
+            chase = !stepped.value();
+        }
+
+        if ( chase ) {
+            return newChaseDir( self, goal, dist );
+        }
+
+        return {};
+    }
+
     auto dropToFloor( int32_t self ) -> std::expected<bool, ResultCodesEnum> {
         if ( !validActiveEntity( self ) ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
@@ -915,6 +1193,27 @@ private:
     }
 
     [[nodiscard]]
+    auto validBounds( const algebra::vector3f& mins, const algebra::vector3f& maxs ) const -> bool {
+        if ( !finiteVector( mins ) || !finiteVector( maxs ) ) {
+            return false;
+        }
+
+        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            if ( mins[i] > maxs[i] ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    [[nodiscard]]
+    auto validMovementState( const edict_t* entity ) const -> bool {
+        return finiteVector( algebra::vector3f{ entity->v.origin } ) &&
+               validBounds( algebra::vector3f{ entity->v.mins }, algebra::vector3f{ entity->v.maxs } );
+    }
+
+    [[nodiscard]]
     auto int32Value( float value ) const -> std::optional<int32_t> {
         const auto wideValue = static_cast<double>( value );
         if ( !std::isfinite( value ) || wideValue < static_cast<double>( std::numeric_limits<int32_t>::lowest() ) ||
@@ -923,6 +1222,444 @@ private:
         }
 
         return static_cast<int32_t>( value );
+    }
+
+    auto writeOrigin( edict_t* entity, const algebra::vector3f& origin ) -> void {
+        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            entity->v.origin[i] = origin[i];
+        }
+    }
+
+    auto rollbackMove( int32_t entityNumber, const algebra::vector3f& oldOrigin, ResultCodesEnum error )
+        -> std::expected<bool, ResultCodesEnum> {
+        writeOrigin( edict( entityNumber ), oldOrigin );
+
+        const auto linkResult = linkEdict( entityNumber );
+        if ( linkResult != ResultCodesEnum::QCVM_OK ) {
+            return std::unexpected( linkResult );
+        }
+
+        return std::unexpected( error );
+    }
+
+    auto moveStep( int32_t entityNumber, const algebra::vector3f& move, bool relink )
+        -> std::expected<bool, ResultCodesEnum> {
+        if ( !validActiveEntity( entityNumber ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        auto* entity = edict( entityNumber );
+        if ( !validMovementState( entity ) || !finiteVector( move ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto flags = int32Value( entity->v.flags );
+        if ( !flags.has_value() ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto oldOrigin = algebra::vector3f{ entity->v.origin };
+        const auto oldFlags = entity->v.flags;
+        const auto oldGroundentity = entity->v.groundentity;
+        auto wishedOrigin = oldOrigin + move;
+
+        if ( ( flags.value() & ( d_flFly | d_flSwim ) ) != 0 ) {
+            for ( size_t attempt{}; attempt < 2; ++attempt ) {
+                wishedOrigin = oldOrigin + move;
+
+                const auto enemyNumber = entity->v.enemy;
+                if ( !validActiveEntity( enemyNumber ) ) {
+                    return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+                }
+
+                const auto* enemy = edict( enemyNumber );
+                if ( attempt == 0 && enemyNumber != d_worldEntity ) {
+                    const auto enemyOrigin = algebra::vector3f{ enemy->v.origin };
+                    if ( !finiteVector( enemyOrigin ) ) {
+                        return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+                    }
+
+                    const auto dz = oldOrigin[2] - enemyOrigin[2];
+                    if ( dz > 40.0f ) {
+                        wishedOrigin[2] -= 8.0f;
+                    }
+                    if ( dz < 30.0f ) {
+                        wishedOrigin[2] += 8.0f;
+                    }
+                }
+
+                const auto traceResult =
+                    moveTrace( oldOrigin, algebra::vector3f{ entity->v.mins }, algebra::vector3f{ entity->v.maxs },
+                               wishedOrigin, d_moveNormal, entityNumber );
+                if ( !traceResult.has_value() ) {
+                    return std::unexpected( traceResult.error() );
+                }
+
+                const auto& trace = traceResult.value();
+                if ( trace._fraction == 1.0f ) {
+                    if ( !finiteVector( trace._endPos ) ) {
+                        return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+                    }
+
+                    if ( ( flags.value() & d_flSwim ) != 0 ) {
+                        const auto contents = pointContents( trace._endPos );
+                        if ( !contents.has_value() ) {
+                            return std::unexpected( contents.error() );
+                        }
+
+                        if ( contents.value() == d_contentsEmpty ) {
+                            return false;
+                        }
+                    }
+
+                    writeOrigin( entity, trace._endPos );
+                    if ( relink ) {
+                        const auto linkResult = linkEdict( entityNumber );
+                        if ( linkResult != ResultCodesEnum::QCVM_OK ) {
+                            return rollbackMove( entityNumber, oldOrigin, linkResult );
+                        }
+                    }
+
+                    return true;
+                }
+
+                if ( enemyNumber == d_worldEntity ) {
+                    break;
+                }
+            }
+
+            return false;
+        }
+
+        wishedOrigin[2] += d_stepSize;
+        auto end = wishedOrigin;
+        end[2] -= d_stepSize * 2.0f;
+
+        auto traceResult = moveTrace( wishedOrigin, algebra::vector3f{ entity->v.mins },
+                                      algebra::vector3f{ entity->v.maxs }, end, d_moveNormal, entityNumber );
+        if ( !traceResult.has_value() ) {
+            return std::unexpected( traceResult.error() );
+        }
+
+        if ( traceResult.value()._allSolid ) {
+            return false;
+        }
+
+        if ( traceResult.value()._startSolid ) {
+            wishedOrigin[2] -= d_stepSize;
+            traceResult = moveTrace( wishedOrigin, algebra::vector3f{ entity->v.mins },
+                                     algebra::vector3f{ entity->v.maxs }, end, d_moveNormal, entityNumber );
+            if ( !traceResult.has_value() ) {
+                return std::unexpected( traceResult.error() );
+            }
+
+            if ( traceResult.value()._allSolid || traceResult.value()._startSolid ) {
+                return false;
+            }
+        }
+
+        if ( traceResult.value()._fraction == 1.0f ) {
+            if ( ( flags.value() & d_flPartialground ) == 0 ) {
+                return false;
+            }
+
+            writeOrigin( entity, oldOrigin + move );
+            entity->v.flags = static_cast<float>( flags.value() & ~d_flOnground );
+
+            if ( relink ) {
+                const auto linkResult = linkEdict( entityNumber );
+                if ( linkResult != ResultCodesEnum::QCVM_OK ) {
+                    entity->v.flags = oldFlags;
+                    return rollbackMove( entityNumber, oldOrigin, linkResult );
+                }
+            }
+
+            return true;
+        }
+
+        if ( !finiteVector( traceResult.value()._endPos ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        writeOrigin( entity, traceResult.value()._endPos );
+
+        const auto bottom = checkBottom( entityNumber );
+        if ( !bottom.has_value() ) {
+            return rollbackMove( entityNumber, oldOrigin, bottom.error() );
+        }
+
+        if ( !bottom.value() ) {
+            if ( ( flags.value() & d_flPartialground ) != 0 ) {
+                if ( relink ) {
+                    const auto linkResult = linkEdict( entityNumber );
+                    if ( linkResult != ResultCodesEnum::QCVM_OK ) {
+                        return rollbackMove( entityNumber, oldOrigin, linkResult );
+                    }
+                }
+
+                return true;
+            }
+
+            writeOrigin( entity, oldOrigin );
+            return false;
+        }
+
+        if ( ( flags.value() & d_flPartialground ) != 0 ) {
+            entity->v.flags = static_cast<float>( flags.value() & ~d_flPartialground );
+        }
+        entity->v.groundentity = traceResult.value()._entity;
+
+        if ( relink ) {
+            const auto linkResult = linkEdict( entityNumber );
+            if ( linkResult != ResultCodesEnum::QCVM_OK ) {
+                entity->v.flags = oldFlags;
+                entity->v.groundentity = oldGroundentity;
+                return rollbackMove( entityNumber, oldOrigin, linkResult );
+            }
+        }
+
+        return true;
+    }
+
+    auto stepDirection( int32_t entityNumber, float yaw, float dist ) -> std::expected<bool, ResultCodesEnum> {
+        if ( !validActiveEntity( entityNumber ) || !std::isfinite( yaw ) || !std::isfinite( dist ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        auto* entity = edict( entityNumber );
+        entity->v.ideal_yaw = yaw;
+
+        const auto yawResult = changeYaw( entityNumber );
+        if ( yawResult != ResultCodesEnum::QCVM_OK ) {
+            return std::unexpected( yawResult );
+        }
+
+        const auto radians = yaw * 2.0f * std::numbers::pi_v<float> / 360.0f;
+        const auto move = algebra::vector3f{ std::cos( radians ) * dist, std::sin( radians ) * dist, 0.0f };
+        const auto oldOrigin = algebra::vector3f{ entity->v.origin };
+        const auto oldFlags = entity->v.flags;
+        const auto oldGroundentity = entity->v.groundentity;
+
+        const auto stepped = moveStep( entityNumber, move, false );
+        if ( !stepped.has_value() ) {
+            return std::unexpected( stepped.error() );
+        }
+
+        if ( stepped.value() ) {
+            const auto delta = entity->v.angles[1] - entity->v.ideal_yaw;
+            if ( delta > 45.0f && delta < 315.0f ) {
+                writeOrigin( entity, oldOrigin );
+            }
+
+            const auto linkResult = linkEdict( entityNumber );
+            if ( linkResult != ResultCodesEnum::QCVM_OK ) {
+                entity->v.flags = oldFlags;
+                entity->v.groundentity = oldGroundentity;
+                return rollbackMove( entityNumber, oldOrigin, linkResult );
+            }
+
+            return true;
+        }
+
+        const auto linkResult = linkEdict( entityNumber );
+        if ( linkResult != ResultCodesEnum::QCVM_OK ) {
+            return std::unexpected( linkResult );
+        }
+
+        return false;
+    }
+
+    auto closeEnough( int32_t entityNumber, int32_t goalNumber, float dist )
+        -> std::expected<bool, ResultCodesEnum> {
+        if ( !validActiveEntity( entityNumber ) || !validActiveEntity( goalNumber ) || !std::isfinite( dist ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto* entity = edict( entityNumber );
+        const auto* goal = edict( goalNumber );
+        if ( !validBounds( algebra::vector3f{ entity->v.absmin }, algebra::vector3f{ entity->v.absmax } ) ||
+             !validBounds( algebra::vector3f{ goal->v.absmin }, algebra::vector3f{ goal->v.absmax } ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            if ( goal->v.absmin[i] > entity->v.absmax[i] + dist ) {
+                return false;
+            }
+            if ( goal->v.absmax[i] < entity->v.absmin[i] - dist ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    auto newChaseDir( int32_t actorNumber, int32_t goalNumber, float dist )
+        -> std::expected<void, ResultCodesEnum> {
+        if ( !validActiveEntity( actorNumber ) || !validActiveEntity( goalNumber ) || !std::isfinite( dist ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        auto* actor = edict( actorNumber );
+        const auto* goal = edict( goalNumber );
+        const auto actorOrigin = algebra::vector3f{ actor->v.origin };
+        const auto goalOrigin = algebra::vector3f{ goal->v.origin };
+        if ( !finiteVector( actorOrigin ) || !finiteVector( goalOrigin ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto quantizedDirection = int32Value( actor->v.ideal_yaw / 45.0f );
+        if ( !quantizedDirection.has_value() ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        const auto oldDirection =
+            algebra::repeat( static_cast<float>( quantizedDirection.value() ) * 45.0f, 0.0f, 360.0f );
+        const auto turnaround = algebra::repeat( oldDirection - 180.0f, 0.0f, 360.0f );
+
+        const auto deltax = goalOrigin[0] - actorOrigin[0];
+        const auto deltay = goalOrigin[1] - actorOrigin[1];
+        if ( !std::isfinite( deltax ) || !std::isfinite( deltay ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+        }
+
+        auto directions = std::array<float, 3>{};
+        if ( deltax > 10.0f ) {
+            directions[1] = 0.0f;
+        } else if ( deltax < -10.0f ) {
+            directions[1] = 180.0f;
+        } else {
+            directions[1] = d_noDirection;
+        }
+
+        if ( deltay < -10.0f ) {
+            directions[2] = 270.0f;
+        } else if ( deltay > 10.0f ) {
+            directions[2] = 90.0f;
+        } else {
+            directions[2] = d_noDirection;
+        }
+
+        if ( directions[1] != d_noDirection && directions[2] != d_noDirection ) {
+            auto trialDirection = 0.0f;
+            if ( directions[1] == 0.0f ) {
+                if ( directions[2] == 90.0f ) {
+                    trialDirection = 45.0f;
+                } else {
+                    trialDirection = 315.0f;
+                }
+            } else {
+                if ( directions[2] == 90.0f ) {
+                    trialDirection = 135.0f;
+                } else {
+                    trialDirection = 215.0f;
+                }
+            }
+
+            if ( trialDirection != turnaround ) {
+                const auto stepped = stepDirection( actorNumber, trialDirection, dist );
+                if ( !stepped.has_value() ) {
+                    return std::unexpected( stepped.error() );
+                }
+                if ( stepped.value() ) {
+                    return {};
+                }
+            }
+        }
+
+        if ( ( ( _rng() & 3U ) & 1U ) != 0U || std::fabs( deltay ) > std::fabs( deltax ) ) {
+            const auto temporary = directions[1];
+            directions[1] = directions[2];
+            directions[2] = temporary;
+        }
+
+        if ( directions[1] != d_noDirection && directions[1] != turnaround ) {
+            const auto stepped = stepDirection( actorNumber, directions[1], dist );
+            if ( !stepped.has_value() ) {
+                return std::unexpected( stepped.error() );
+            }
+            if ( stepped.value() ) {
+                return {};
+            }
+        }
+
+        if ( directions[2] != d_noDirection && directions[2] != turnaround ) {
+            const auto stepped = stepDirection( actorNumber, directions[2], dist );
+            if ( !stepped.has_value() ) {
+                return std::unexpected( stepped.error() );
+            }
+            if ( stepped.value() ) {
+                return {};
+            }
+        }
+
+        if ( oldDirection != d_noDirection ) {
+            const auto stepped = stepDirection( actorNumber, oldDirection, dist );
+            if ( !stepped.has_value() ) {
+                return std::unexpected( stepped.error() );
+            }
+            if ( stepped.value() ) {
+                return {};
+            }
+        }
+
+        if ( ( _rng() & 1U ) != 0U ) {
+            for ( auto trialDirection = 0.0f; trialDirection <= 315.0f; trialDirection += 45.0f ) {
+                if ( trialDirection == turnaround ) {
+                    continue;
+                }
+
+                const auto stepped = stepDirection( actorNumber, trialDirection, dist );
+                if ( !stepped.has_value() ) {
+                    return std::unexpected( stepped.error() );
+                }
+                if ( stepped.value() ) {
+                    return {};
+                }
+            }
+        } else {
+            for ( auto trialDirection = 315.0f; trialDirection >= 0.0f; trialDirection -= 45.0f ) {
+                if ( trialDirection == turnaround ) {
+                    continue;
+                }
+
+                const auto stepped = stepDirection( actorNumber, trialDirection, dist );
+                if ( !stepped.has_value() ) {
+                    return std::unexpected( stepped.error() );
+                }
+                if ( stepped.value() ) {
+                    return {};
+                }
+            }
+        }
+
+        if ( turnaround != d_noDirection ) {
+            const auto stepped = stepDirection( actorNumber, turnaround, dist );
+            if ( !stepped.has_value() ) {
+                return std::unexpected( stepped.error() );
+            }
+            if ( stepped.value() ) {
+                return {};
+            }
+        }
+
+        actor->v.ideal_yaw = oldDirection;
+
+        const auto bottom = checkBottom( actorNumber );
+        if ( !bottom.has_value() ) {
+            return std::unexpected( bottom.error() );
+        }
+
+        if ( !bottom.value() ) {
+            const auto flags = int32Value( actor->v.flags );
+            if ( !flags.has_value() ) {
+                return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
+            }
+
+            actor->v.flags = static_cast<float>( flags.value() | d_flPartialground );
+        }
+
+        return {};
     }
 
     auto moveTrace( const algebra::vector3f& start, const algebra::vector3f& mins, const algebra::vector3f& maxs,

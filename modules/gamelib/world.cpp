@@ -71,6 +71,22 @@ auto hullPointContents( const HullSct& hull, int32_t num, const vector3f& p ) ->
     return num;
 }
 
+export auto queryPointContents( const HullSct& hull, const vector3f& point ) -> std::optional<int32_t> {
+    if ( hull._firstClipNode >= 0 ) {
+        const auto root = static_cast<size_t>( hull._firstClipNode );
+        if ( root >= hull._clipNodes.size() ) {
+            return std::nullopt;
+        }
+
+        const auto plane = hull._clipNodes[root]._planeNum;
+        if ( plane < 0 || static_cast<size_t>( plane ) >= hull._planes.size() ) {
+            return std::nullopt;
+        }
+    }
+
+    return hullPointContents( hull, hull._firstClipNode, point );
+}
+
 // Recurses the clipnode tree from p1 to p2 (SV_RecursiveHullCheck parity):
 // negative children are leaf contents, the crossing midpoint is offset
 // d_distEpsilon into the near side and a solid impact records the plane.

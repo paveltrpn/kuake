@@ -651,7 +651,22 @@ float(float yaw, float dist) walkmove
 ===============
 */
 auto PF_walkmove( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
-    return unsupportedFunction( "walkmove" );
+    auto* globals = vm->_progData->globalsTyped();
+    const auto oldSelf = globals->self;
+    auto* oldStackFunction = vm->_xstack._function;
+    auto* oldCurrentFunction = vm->_currentFunction;
+
+    const auto moved = gm->walkMove( oldSelf, G_FLOAT( vm, d_ofsParm0 ), G_FLOAT( vm, d_ofsParm1 ) );
+
+    vm->_xstack._function = oldStackFunction;
+    vm->_currentFunction = oldCurrentFunction;
+    globals->self = oldSelf;
+
+    if ( !moved.has_value() ) {
+        return moved.error();
+    }
+
+    return vm->returnFloat( static_cast<float>( moved.value() ) );
 }
 
 /*
@@ -731,7 +746,12 @@ PF_checkbottom
 =============
 */
 auto PF_checkbottom( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
-    return unsupportedFunction( "checkbottom" );
+    const auto supported = gm->checkBottom( G_INT( vm, d_ofsParm0 ) );
+    if ( !supported.has_value() ) {
+        return supported.error();
+    }
+
+    return vm->returnFloat( static_cast<float>( supported.value() ) );
 }
 
 /*
@@ -740,7 +760,17 @@ PF_pointcontents
 =============
 */
 auto PF_pointcontents( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
-    return unsupportedFunction( "pointcontents" );
+    float x{};
+    float y{};
+    float z{};
+    std::tie( x, y, z ) = G_VECTOR( vm, d_ofsParm0 );
+
+    const auto contents = gm->pointContents( vector3f{ x, y, z } );
+    if ( !contents.has_value() ) {
+        return contents.error();
+    }
+
+    return vm->returnFloat( static_cast<float>( contents.value() ) );
 }
 
 /*
@@ -822,41 +852,7 @@ This was a major timewaster in progs, so it was converted to C
 ==============
 */
 auto PF_changeyaw( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
-    const auto self = static_cast<size_t>( vm->_progData->globalsTyped()->self );
-    auto* ent = vm->_entitiesData->entityAt( self );
-
-    auto current = repeat( ent->v.angles[1], 0.0f, 360.0f );
-    const auto ideal = ent->v.ideal_yaw;
-    const auto speed = ent->v.yaw_speed;
-
-    if ( current == ideal ) {
-        return ResultCodesEnum::QCVM_OK;
-    }
-
-    auto move = ideal - current;
-    if ( ideal > current ) {
-        if ( move >= 180 ) {
-            move = move - 360;
-        }
-    } else {
-        if ( move <= -180 ) {
-            move = move + 360;
-        }
-    }
-
-    if ( move > 0 ) {
-        if ( move > speed ) {
-            move = speed;
-        }
-    } else {
-        if ( move < -speed ) {
-            move = -speed;
-        }
-    }
-
-    ent->v.angles[1] = repeat( current + move, 0.0f, 360.0f );
-
-    return ResultCodesEnum::QCVM_OK;
+    return gm->changeYaw( vm->_progData->globalsTyped()->self );
 }
 
 /*
@@ -1047,7 +1043,12 @@ void(float step) movetogoal
 ==============
 */
 auto SV_MoveToGoal( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
-    return unsupportedFunction( "movetogoal" );
+    const auto result = gm->moveToGoal( vm->_progData->globalsTyped()->self, G_FLOAT( vm, d_ofsParm0 ) );
+    if ( !result.has_value() ) {
+        return result.error();
+    }
+
+    return ResultCodesEnum::QCVM_OK;
 }
 
 /*
