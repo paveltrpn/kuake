@@ -13,6 +13,10 @@ import : client;
 namespace tire {
 
 auto KuakeClient::sendSpawnMe() -> void {
+    if ( _level ) {
+        _level->resetStatics();
+    }
+
     // Build signon spawn request: [d_clcSignon][SPAWN_ME]
     _clientState._sendBuffer.flush();
 
@@ -43,6 +47,12 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
     const auto type = std::to_integer<uint8_t>( payload.front() );
 
     switch ( type ) {
+        case sproto::d_svcSpawnStatic: {
+            log::error( "unexpected static entity after spawn" );
+            _isRun = false;
+            break;
+        }
+
         case sproto::d_svcSnapshot: {
             const auto [snapshot, _] = sproto::decodeSnapshot( payload );
 
@@ -104,6 +114,23 @@ auto KuakeClient::readFromServer() -> void {
             case sproto::SignonEnum::SENT: {
                 const auto type = std::to_integer<uint8_t>( ( *message ).front() );
 
+                if ( type == sproto::d_svcSpawnStatic ) {
+                    const auto staticEntity = sproto::decodeStaticEntity( *message );
+                    if ( !staticEntity.has_value() ) {
+                        log::error( "malformed static entity message" );
+                        _isRun = false;
+                        return;
+                    }
+
+                    if ( !_level || !_level->spawnStatic( staticEntity.value() ) ) {
+                        log::error( "static entity scene graph insertion failed" );
+                        _isRun = false;
+                        return;
+                    }
+
+                    continue;
+                }
+
                 if ( type != sproto::d_svcSignon ) {
                     log::warning( "unexpected message before signon, dropped" );
 
@@ -135,6 +162,9 @@ auto KuakeClient::readFromServer() -> void {
 
             case sproto::SignonEnum::SPAWNED: {
                 updateState( *message );
+                if ( !_isRun ) {
+                    return;
+                }
 
                 break;
             }

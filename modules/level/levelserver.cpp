@@ -125,6 +125,14 @@ export struct LevelServer final : Level {
         return _game->playerState();
     }
 
+    [[nodiscard]]
+    auto staticEntities() const -> std::span<const sproto::StaticEntitySct> {
+        if ( !_game ) {
+            return {};
+        }
+        return _game->staticEntities();
+    }
+
     auto completeInitialSnapshot() -> void {
         if ( _game ) {
             _game->completeInitialSnapshot();

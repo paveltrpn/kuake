@@ -4,8 +4,10 @@ module;
 #include <cstdint>
 #include <array>
 #include <algorithm>
+#include <cmath>
 #include <utility>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 #include <span>
@@ -101,6 +103,18 @@ export constexpr auto d_clcKeepalive = uint8_t{ 255 - 2 };
 export constexpr auto d_svcSignon = uint8_t{ 255 - 1 };
 export constexpr auto d_svcKeepalive = uint8_t{ 255 - 2 };
 export constexpr auto d_svcSnapshot = uint8_t{ 255 - 3 };
+export constexpr auto d_svcSpawnStatic = uint8_t{ 255 - 4 };
+
+constexpr auto d_staticModelMaxLength = size_t{ 255 };
+
+export struct StaticEntitySct {
+    std::string _model{};
+    std::array<float, 3> _origin{};
+    std::array<float, 3> _angles{};
+    uint8_t _frame{};
+    uint8_t _colormap{};
+    uint8_t _skin{};
+};
 
 // User movement command payload of the clc_move message.
 export struct UserCmdSct {
@@ -281,6 +295,86 @@ export auto decodeSnapshot( std::span<const std::byte> payload ) -> std::pair<Sn
     snapshot._viewAngles = angles;
 
     return { snapshot, 45 };
+}
+
+// Build STATIC: [SPAWN_STATIC][model NUL][origin x3][angles x3][frame][colormap][skin].
+export auto encodeStaticEntity( const StaticEntitySct& entity ) -> std::vector<std::byte> {
+    auto payload = std::vector<std::byte>{};
+    payload.reserve( 29 + entity._model.size() );
+
+    msgcodec::writeByte( payload, d_svcSpawnStatic );
+    msgcodec::writeString( payload, entity._model );
+    for ( const auto component : entity._origin ) {
+        msgcodec::writeFloat( payload, component );
+    }
+    for ( const auto component : entity._angles ) {
+        msgcodec::writeFloat( payload, component );
+    }
+    msgcodec::writeByte( payload, entity._frame );
+    msgcodec::writeByte( payload, entity._colormap );
+    msgcodec::writeByte( payload, entity._skin );
+
+    return payload;
+}
+
+export auto decodeStaticEntity( std::span<const std::byte> payload ) -> std::optional<StaticEntitySct> {
+    if ( payload.size() < 30 || std::to_integer<uint8_t>( payload.front() ) != d_svcSpawnStatic ) {
+        return std::nullopt;
+    }
+
+    auto entity = StaticEntitySct{};
+    auto cursor = size_t{ 1 };
+
+    auto [model, modelConsumed] = msgcodec::readString( payload, cursor );
+    if ( modelConsumed == 0 || model.empty() || model.size() > d_staticModelMaxLength ) {
+        return std::nullopt;
+    }
+
+    entity._model = std::move( model );
+    cursor += modelConsumed;
+
+    for ( size_t i{}; i < entity._origin.size(); ++i ) {
+        const auto [value, consumed] = msgcodec::readFloat( payload, cursor );
+        if ( consumed == 0 || !std::isfinite( value ) ) {
+            return std::nullopt;
+        }
+
+        entity._origin[i] = value;
+        cursor += consumed;
+    }
+
+    for ( size_t i{}; i < entity._angles.size(); ++i ) {
+        const auto [value, consumed] = msgcodec::readFloat( payload, cursor );
+        if ( consumed == 0 || !std::isfinite( value ) ) {
+            return std::nullopt;
+        }
+
+        entity._angles[i] = value;
+        cursor += consumed;
+    }
+
+    const auto [frame, frameConsumed] = msgcodec::readUint8( payload, cursor );
+    if ( frameConsumed == 0 ) {
+        return std::nullopt;
+    }
+    cursor += frameConsumed;
+
+    const auto [colormap, colormapConsumed] = msgcodec::readUint8( payload, cursor );
+    if ( colormapConsumed == 0 ) {
+        return std::nullopt;
+    }
+    cursor += colormapConsumed;
+
+    const auto [skin, skinConsumed] = msgcodec::readUint8( payload, cursor );
+    if ( skinConsumed == 0 || cursor + skinConsumed != payload.size() ) {
+        return std::nullopt;
+    }
+
+    entity._frame = frame;
+    entity._colormap = colormap;
+    entity._skin = skin;
+
+    return entity;
 }
 
 export struct ClientState final {

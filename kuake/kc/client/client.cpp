@@ -153,6 +153,7 @@ export struct KuakeClient final
 
     ~KuakeClient() {
         _console.reset();
+        _level.reset();
 
         Context::instance().releaseContext();
 

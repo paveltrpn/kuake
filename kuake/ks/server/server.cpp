@@ -78,6 +78,11 @@ private:
                 _playerState = _level->playerState();
             }
 
+            for ( const auto& entity : _level->staticEntities() ) {
+                const auto staticPayload = sproto::encodeStaticEntity( entity );
+                _session.trySend( staticPayload );
+            }
+
             // Build signon spawn accepted reply: [d_svcSignon][SPAWN_ACCEPTED]
             _sendBuffer.flush();
 

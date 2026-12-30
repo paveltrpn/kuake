@@ -136,6 +136,8 @@ public:
         _soundPrecaches.clear();
         _soundPrecaches.emplace_back();
         _inlineModels.clear();
+        _staticEntities.clear();
+        _initializingMapEntities = false;
 
         std::fill( _lightStyles.begin(), _lightStyles.end(), std::string{ "m" } );
 
@@ -246,7 +248,10 @@ public:
             globals->other = d_worldEntity;
             globals->time = _time;
 
+            _initializingMapEntities = true;
             result = _vm.run( finalClassname->data() );
+            _initializingMapEntities = false;
+
             if ( result == ResultCodesEnum::QCVM_FUNCTION_NOT_FOUND ) {
                 if ( isWorld || isInfoPlayerStart ) {
                     log::error( "required spawn function {} is missing", finalClassname.value() );
@@ -506,6 +511,77 @@ public:
         _entitiesData->push_back( edict_t{} );
 
         return number;
+    }
+
+    auto makeStatic( int32_t entityNumber ) -> ResultCodesEnum {
+        if ( !_initializingMapEntities ) {
+            log::error( "makestatic is only valid during map entity initialization" );
+            return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
+        }
+
+        if ( entityNumber < d_firstGeneralEntity || !validActiveEntity( entityNumber ) ) {
+            return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+        }
+
+        auto* entity = edict( entityNumber );
+        const auto modelName = std::string_view{ _vm.stringFromOffset( entity->v.model ) };
+        const auto modelIndex = inlineModelIndex( modelName );
+        const auto registered = std::find_if( _inlineModels.begin(), _inlineModels.end(),
+                                              [modelName]( const std::pair<std::string, int32_t>& candidate ) -> bool {
+                                                  return candidate.first == modelName;
+                                              } );
+
+        if ( !modelIndex.has_value() || registered == _inlineModels.end() ) {
+            log::error( "makestatic requires a registered inline model: {}", modelName );
+            return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
+        }
+
+        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            if ( !std::isfinite( entity->v.origin[i] ) || !std::isfinite( entity->v.angles[i] ) ) {
+                log::error( "makestatic entity transform is not finite" );
+                return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+            }
+        }
+
+        const auto byteValue = []( float value ) -> std::optional<uint8_t> {
+            if ( !std::isfinite( value ) || std::trunc( value ) != value || value < 0.0f ||
+                 value > static_cast<float>( std::numeric_limits<uint8_t>::max() ) ) {
+                return std::nullopt;
+            }
+
+            return static_cast<uint8_t>( value );
+        };
+
+        const auto frame = byteValue( entity->v.frame );
+        const auto colormap = byteValue( entity->v.colormap );
+        const auto skin = byteValue( entity->v.skin );
+        if ( !frame.has_value() || !colormap.has_value() || !skin.has_value() ) {
+            log::error( "makestatic frame, colormap, and skin must be integral byte values" );
+            return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+        }
+
+        auto captured = sproto::StaticEntitySct{
+            ._model = std::string{ modelName },
+            ._origin = { entity->v.origin[0], entity->v.origin[1], entity->v.origin[2] },
+            ._angles = { entity->v.angles[0], entity->v.angles[1], entity->v.angles[2] },
+            ._frame = frame.value(),
+            ._colormap = colormap.value(),
+            ._skin = skin.value(),
+        };
+
+        _staticEntities.push_back( std::move( captured ) );
+
+        const auto result = removeEdict( entityNumber );
+        if ( result != ResultCodesEnum::QCVM_OK ) {
+            _staticEntities.pop_back();
+        }
+
+        return result;
+    }
+
+    [[nodiscard]]
+    auto staticEntities() const -> std::span<const sproto::StaticEntitySct> {
+        return _staticEntities;
     }
 
     auto removeEdict( int32_t entityNumber ) -> ResultCodesEnum {
@@ -1164,6 +1240,7 @@ public:
     std::vector<std::string> _modelPrecaches{};
     std::vector<std::string> _soundPrecaches{};
     std::vector<std::pair<std::string, int32_t>> _inlineModels{};
+    std::vector<sproto::StaticEntitySct> _staticEntities{};
 
     std::array<std::string, d_lightStyleCount> _lightStyles{};
 
@@ -1171,6 +1248,7 @@ public:
 
     bool _playerSpawned{};
     bool _initialized{};
+    bool _initializingMapEntities{};
 
     int32_t _playerString{};
 };

@@ -1,12 +1,17 @@
 module;
 
+#include <charconv>
+#include <cctype>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <format>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <vulkan/vulkan.h>
 
@@ -21,6 +26,7 @@ import graph;
 import context;
 import log;
 import algebra;
+import protocol;
 
 import : level;
 
@@ -87,6 +93,9 @@ export struct LevelClient final : Level {
     // Drop the level graph and the parsed bsp map data.
     auto releaseLevel() -> void override {
         //
+        resetStatics();
+        _brushDrawables.clear();
+        _bspStateGroup.reset();
         _levelGraph.reset();
         _bsp.reset();
     }
@@ -97,6 +106,46 @@ export struct LevelClient final : Level {
     auto camera() const -> std::shared_ptr<View> {
         //
         return _camera;
+    }
+
+    auto spawnStatic( const sproto::StaticEntitySct& entity ) -> bool {
+        if ( !_bsp || !_bspStateGroup ) {
+            return false;
+        }
+
+        const auto parsedIndex = inlineModelIndex( entity._model );
+        if ( !parsedIndex.has_value() ) {
+            return false;
+        }
+
+        const auto modelIndex = static_cast<size_t>( parsedIndex.value() );
+        if ( modelIndex >= _bsp->models().size() || modelIndex >= _brushDrawables.size() ) {
+            return false;
+        }
+
+        const auto& drawable = _brushDrawables[modelIndex];
+        if ( !drawable ) {
+            return false;
+        }
+
+        auto tg = std::make_shared<TransformGroup>();
+        tg->attach( drawable );
+        tg->setMatrix( staticTransform( entity ) );
+
+        _bspStateGroup->attach( tg );
+        _staticNodes.push_back( std::move( tg ) );
+
+        return true;
+    }
+
+    auto resetStatics() -> void {
+        for ( const auto& node : _staticNodes ) {
+            if ( _bspStateGroup && node ) {
+                _bspStateGroup->detach( node.get() );
+            }
+        }
+
+        _staticNodes.clear();
     }
 
     auto traverse( const VkCommandBuffer cb, float dt ) -> void {
@@ -124,6 +173,45 @@ export struct LevelClient final : Level {
     }
 
 private:
+    [[nodiscard]]
+    auto inlineModelIndex( std::string_view name ) const -> std::optional<int32_t> {
+        if ( name.size() < 2 || name.front() != '*' ) {
+            return std::nullopt;
+        }
+
+        const auto suffix = name.substr( 1 );
+        for ( const auto digit : suffix ) {
+            if ( std::isdigit( static_cast<unsigned char>( digit ) ) == 0 ) {
+                return std::nullopt;
+            }
+        }
+
+        auto index = int32_t{};
+        const auto result = std::from_chars( suffix.data(), suffix.data() + suffix.size(), index );
+        if ( result.ec != std::errc{} || result.ptr != suffix.data() + suffix.size() || index <= 0 ||
+             index >= d_maxMapModels ) {
+            return std::nullopt;
+        }
+
+        return index;
+    }
+
+    [[nodiscard]]
+    auto staticTransform( const sproto::StaticEntitySct& entity ) const -> algebra::matrix4f {
+        const auto [forward, right, up] = algebra::angleVectors( algebra::vector3f{ entity._angles } );
+
+        auto rotation = algebra::matrix4f{};
+        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            rotation[i] = forward[i];
+            rotation[4 + i] = -right[i];
+            rotation[8 + i] = up[i];
+        }
+
+        return algebra::translate( entity._origin[0] * d_worldScale, entity._origin[1] * d_worldScale,
+                                   entity._origin[2] * d_worldScale ) *
+               rotation * algebra::scale( d_worldScale, d_worldScale, d_worldScale );
+    }
+
     auto buildLevelGraph() -> void {
         //
         // Quake palette from the loaded paks.
@@ -138,24 +226,31 @@ private:
 
         // Attach BSP models nodes.
         {
-            auto bspSg = std::make_shared<StateGroup>( _pipelineBsp );
+            _bspStateGroup = std::make_shared<StateGroup>( _pipelineBsp );
 
             auto resources = std::make_shared<BrushRenderResources>( _bsp.get(), palette, setLayout );
 
             const auto models = _bsp->models();
+            _brushDrawables.clear();
+            _brushDrawables.reserve( models.size() );
 
-            for ( const auto& model : models ) {
-                auto drawable = std::make_shared<BrushDrawable>( resources, _bsp->faceGeometry( model ) );
+            for ( size_t modelIndex{}; modelIndex < models.size(); ++modelIndex ) {
+                auto drawable = std::make_shared<BrushDrawable>( resources, _bsp->faceGeometry( models[modelIndex] ) );
+                _brushDrawables.push_back( drawable );
+
+                if ( modelIndex != 0 ) {
+                    continue;
+                }
 
                 auto tg = std::make_shared<TransformGroup>();
                 tg->attach( drawable );
                 tg->setMatrix( algebra::translate( 0.0f, 0.0f, 0.0f ) *
                                algebra::scale( d_worldScale, d_worldScale, d_worldScale ) );
 
-                bspSg->attach( tg );
+                _bspStateGroup->attach( tg );
             }
 
-            _levelGraph->attachStateGroup( bspSg );
+            _levelGraph->attachStateGroup( _bspStateGroup );
         }
 
         // Attach MDL models nodes.
@@ -232,6 +327,9 @@ private:
 
     // Graph.
     std::shared_ptr<Locale> _levelGraph{};
+    std::shared_ptr<StateGroup> _bspStateGroup{};
+    std::vector<std::shared_ptr<BrushDrawable>> _brushDrawables{};
+    std::vector<std::shared_ptr<TransformGroup>> _staticNodes{};
 };
 
 }  // namespace tire

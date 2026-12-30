@@ -1015,7 +1015,7 @@ void(entity e) makestatic
 ==============
 */
 auto PF_makestatic( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
-    return gm->removeEdict( G_EDICTNUM( vm, d_ofsParm0 ) );
+    return gm->makeStatic( G_EDICTNUM( vm, d_ofsParm0 ) );
 }
 
 /*
