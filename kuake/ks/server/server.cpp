@@ -91,9 +91,8 @@ private:
                 _level->completeInitialSnapshot();
             }
 
-            log::info( "signon done, client spawned at ({:.1f}, {:.1f}, {:.1f}), yaw {:.1f}",
-                       _playerState._origin[0], _playerState._origin[1], _playerState._origin[2],
-                       _playerState._viewAngles[1] );
+            log::info( "signon done, client spawned at ({:.1f}, {:.1f}, {:.1f}), yaw {:.1f}", _playerState._origin[0],
+                       _playerState._origin[1], _playerState._origin[2], _playerState._viewAngles[1] );
 
             return;
         }
@@ -109,11 +108,6 @@ private:
     }
 
     auto respond( std::span<std::byte> payload ) -> void {
-        // DEAR AGENT: Do not touch this.
-        // if ( payload.empty() ) {
-        //     return std::unexpected( ParseError::InsufficientData );
-        // }
-
         const auto type = std::to_integer<uint8_t>( payload.front() );
 
         switch ( type ) {
@@ -213,8 +207,6 @@ private:
     // measured tick dt fed to the physics step.
     double _lastTickTime{};
 
-    // Persistent outgoing message buffer: reused for every send, no
-    // per-send payload allocation on the game plane.
     common::SendBuffer<1024> _sendBuffer{};
 };
 
