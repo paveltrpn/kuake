@@ -23,7 +23,7 @@ auto KuakeClient::sendSpawnMe() -> void {
 
     _clientState._signonState = sproto::SignonEnum::SENT;
 
-    log::info( "kc: signon spawn-me request sent" );
+    log::info( "signon spawn-me request sent" );
 }
 
 auto KuakeClient::sendKeepAlive( double now ) -> void {
@@ -53,7 +53,7 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
             const auto mark = msgcodec::readUint32( payload, 1 );
 
             if ( !mark ) {
-                log::warning( "kc: short snapshot message" );
+                log::warning( "short snapshot message" );
                 break;
             }
 
@@ -63,7 +63,7 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
                 const auto snapshot = sproto::decodeSnapshot( payload );
 
                 if ( !snapshot ) {
-                    log::warning( "kc: malformed snapshot message, dropped" );
+                    log::warning( "malformed snapshot message, dropped" );
                     break;
                 }
 
@@ -84,7 +84,7 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
             const auto keepalive = msgcodec::readFloat( payload, 5 );
 
             if ( !keepalive ) {
-                log::warning( "kc: unexpected keepalive message" );
+                log::warning( "unexpected keepalive message" );
                 break;
             }
 
@@ -101,7 +101,7 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
 
         case sproto::GameMsgType::SIGNON: {
             // But we are already spawned?
-            log::warning( "kc: receive signon when already spawned." );
+            log::warning( "receive signon when already spawned." );
             break;
         }
 
@@ -112,30 +112,14 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
 }
 
 auto KuakeClient::readFromServer() -> void {
-    // Drain: pop every queued incoming message. UVStatus::ERROR_AGAIN (alive and empty)
-    // and UVStatus::ERROR_NOT_CONNECTED (never connected) are the normal ways out. The drain
-    // runs before any transport status check so frames queued before a
+    // Drain: pop every queued incoming message. An empty optional is the normal way out.
+    // The drain runs before any transport status check so frames queued before a
     // terminal error are not skipped.
     while ( true ) {
         auto message = _session.tryPop();
 
         // NOTE: Signal that queue is empty, strange and unclear, change it.
-        if ( message._status == UVStatus::ERROR_AGAIN ) {
-            break;
-        }
-
-        if ( message._status == UVStatus::ERROR_NOT_CONNECTED ) {
-            break;
-        }
-
-        if ( message._status != UVStatus::OK ) {
-            // Any other status carries the terminal session error, log it once.
-            if ( !_clientState._failureLogged ) {
-                _clientState._failureLogged = true;
-
-                log::warning( "kc: network session failed: {}", uvStatusString( message._status ) );
-            }
-
+        if ( !message ) {
             break;
         }
 
@@ -150,7 +134,7 @@ auto KuakeClient::readFromServer() -> void {
 
             case sproto::SignonEnum::SENT: {
                 const auto type =
-                    static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( message._payload.front() ) );
+                    static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( (*message).front() ) );
 
                 if ( type != sproto::GameMsgType::SIGNON ) {
                     log::warning( "kc: unexpected message before signon, dropped" );
@@ -158,7 +142,7 @@ auto KuakeClient::readFromServer() -> void {
                     continue;
                 }
 
-                const auto code = msgcodec::readUint32( message._payload, 1 );
+                const auto code = msgcodec::readUint32( *message, 1 );
 
                 if ( !code ) {
                     log::warning( "kc: short signon message, dropped" );
@@ -188,7 +172,7 @@ auto KuakeClient::readFromServer() -> void {
             }
 
             case sproto::SignonEnum::SPAWNED: {
-                updateState( message._payload );
+                updateState( *message );
 
                 break;
             }

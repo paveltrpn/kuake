@@ -6,6 +6,7 @@ module;
 #include <coroutine>
 #include <cstddef>
 #include <deque>
+#include <expected>
 #include <limits>
 #include <memory>
 #include <mutex>
@@ -32,15 +33,6 @@ enum class TcpBridgeReadState {
     HANDLING_READ_RESULT,
     DECODING,
     COMPLETE
-};
-
-// ======================================================================================
-// ==================== TcpBridgeMessage ================================================
-// ======================================================================================
-
-export struct TcpBridgeMessage {
-    UVStatus _status{ UVStatus::OK };
-    std::vector<std::byte> _payload{};
 };
 
 // ======================================================================================
@@ -76,7 +68,7 @@ export struct TcpBridge final {
     auto connect( std::string host, uint16_t port ) -> Task<UVStatus>;
 
     // Read one framed message.
-    auto read() -> Task<TcpBridgeMessage>;
+    auto read() -> Task<std::expected<std::vector<std::byte>, UVStatus>>;
 
     // Send one framed message.
     auto send( std::vector<std::byte> message ) -> Task<UVStatus>;
@@ -288,11 +280,12 @@ auto TcpBridge::connect( std::string host, uint16_t port ) -> Task<UVStatus> {
     co_return lastStatus;
 }
 
-auto TcpBridge::read() -> Task<TcpBridgeMessage> {
+auto TcpBridge::read() -> Task<std::expected<std::vector<std::byte>, UVStatus>> {
     auto state{ TcpBridgeReadState::CHECK_SESSION };
     auto connection = std::shared_ptr<TcpConnection>{};
     auto readResult = TcpReadResult{};
-    auto result = TcpBridgeMessage{};
+    auto payload = std::vector<std::byte>{};
+    auto status = UVStatus{ UVStatus::OK };
 
     while ( state != TcpBridgeReadState::COMPLETE ) {
         switch ( state ) {
@@ -301,11 +294,11 @@ auto TcpBridge::read() -> Task<TcpBridgeMessage> {
                     std::scoped_lock lock{ _sessionMutex };
 
                     if ( !_pendingMessages.empty() ) {
-                        result._payload = std::move( _pendingMessages.front() );
+                        payload = std::move( _pendingMessages.front() );
                         _pendingMessages.pop_front();
                         state = TcpBridgeReadState::COMPLETE;
                     } else if ( _closing ) {
-                        result._status = UVStatus::ERROR_CANCELED;
+                        status = UVStatus::ERROR_CANCELED;
                         state = TcpBridgeReadState::COMPLETE;
                     } else {
                         connection = _connection;
@@ -314,7 +307,7 @@ auto TcpBridge::read() -> Task<TcpBridgeMessage> {
                 }
 
                 if ( state == TcpBridgeReadState::AWAITING_DATA && connection == nullptr ) {
-                    result._status = UVStatus::ERROR_NOT_CONNECTED;
+                    status = UVStatus::ERROR_NOT_CONNECTED;
                     state = TcpBridgeReadState::COMPLETE;
                 }
                 break;
@@ -330,15 +323,15 @@ auto TcpBridge::read() -> Task<TcpBridgeMessage> {
                 if ( readResult._status == UVStatus::OK ) {
                     state = TcpBridgeReadState::DECODING;
                 } else if ( readResult._status != UVStatus::END_OF_FILE ) {
-                    result._status = readResult._status;
+                    status = readResult._status;
                     state = TcpBridgeReadState::COMPLETE;
                 } else {
-                    result._status = UVStatus::END_OF_FILE;
+                    status = UVStatus::END_OF_FILE;
                     {
                         std::scoped_lock lock{ _sessionMutex };
 
                         if ( _codec.endOfStream() == FrameStatus::PARTIAL_EOF ) {
-                            result._status = UVStatus::ERROR_PROTOCOL;
+                            status = UVStatus::ERROR_PROTOCOL;
                         }
                     }
                     state = TcpBridgeReadState::COMPLETE;
@@ -353,7 +346,7 @@ auto TcpBridge::read() -> Task<TcpBridgeMessage> {
                     const auto decoded = _codec.push( readResult._bytes );
 
                     if ( decoded._status == FrameStatus::OVERSIZED ) {
-                        result._status = UVStatus::ERROR_PROTOCOL;
+                        status = UVStatus::ERROR_PROTOCOL;
                         state = TcpBridgeReadState::COMPLETE;
                     } else {
                         for ( auto& decodedMessage : decoded._messages ) {
@@ -361,7 +354,7 @@ auto TcpBridge::read() -> Task<TcpBridgeMessage> {
                         }
 
                         if ( !_pendingMessages.empty() ) {
-                            result._payload = std::move( _pendingMessages.front() );
+                            payload = std::move( _pendingMessages.front() );
                             _pendingMessages.pop_front();
                             state = TcpBridgeReadState::COMPLETE;
                         } else {
@@ -378,7 +371,11 @@ auto TcpBridge::read() -> Task<TcpBridgeMessage> {
         }
     }
 
-    co_return std::move( result );
+    if ( status != UVStatus::OK ) {
+        co_return std::unexpected{ status };
+    }
+
+    co_return std::move( payload );
 }
 
 auto TcpBridge::send( std::vector<std::byte> message ) -> Task<UVStatus> {

@@ -38,27 +38,16 @@ auto KuakeServer::loop() -> int {
 
         _lastTickTime = now;
 
-        // Drain every queued incoming frame; UVStatus::ERROR_AGAIN (alive and
-        // empty) and UVStatus::ERROR_NOT_CONNECTED (no client between accepts) are the
-        // normal ways out.
+        // Drain every queued incoming frame; an empty optional is the normal way out.
         while ( true ) {
             auto message = _session.tryPop();
 
             // NOTE: Signal that queue is empty, strange and unclear, change it.
-            if ( message._status == UVStatus::ERROR_AGAIN ) {
+            if ( !message ) {
                 break;
             }
 
-            if ( message._status == UVStatus::ERROR_NOT_CONNECTED ) {
-                break;
-            }
-
-            if ( message._status != UVStatus::OK ) {
-                _sessionError = message._status;
-                break;
-            }
-
-            handleMessage( message._payload );
+            handleMessage( *message );
         }
 
         if ( _isRun && _signonState == sproto::SignonEnum::SPAWNED ) {

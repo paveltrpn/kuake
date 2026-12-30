@@ -4,6 +4,7 @@ module;
 #include <coroutine>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <thread>
@@ -95,11 +96,9 @@ export struct NetSession final {
     // Queues a payload copy for the writer coroutine.
     auto trySend( std::span<const std::byte> message ) -> void;
 
-    // Drains one queued incoming payload, then reports the session status.
-    // Returns UVStatus::OK with a payload, UVStatus::ERROR_AGAIN when alive and empty (also while
-    // connecting), UVStatus::ERROR_CANCELED when closed, UVStatus::ERROR_NOT_CONNECTED when never
-    // connected, otherwise the terminal session error.
-    auto tryPop() -> TcpBridgeMessage;
+    // Drains one queued incoming payload.
+    // Returns std::nullopt when the incoming queue is empty.
+    auto tryPop() -> std::optional<std::vector<std::byte>>;
 
     // Rejects new work and closes the bridge; status transitions happen in
     // the coroutines.
@@ -229,19 +228,9 @@ auto NetSession::trySend( std::span<const std::byte> message ) -> void {
     _outgoing.push( std::vector<std::byte>{ message.begin(), message.end() } );
 }
 
-auto NetSession::tryPop() -> TcpBridgeMessage {
-    // Drain queued payloads first, then report the status, so the game plane
-    // observes every payload that arrived before a terminal error.
-    auto message = _incoming.tryPop();
-
-    // Alright, obtain some data from queue.
-    if ( message ) {
-        return TcpBridgeMessage{ UVStatus::OK, std::move( *message ) };
-    }
-
-    // CONNECTING or CONNECTED with an empty queue: alive, nothing to read.
+auto NetSession::tryPop() -> std::optional<std::vector<std::byte>> {
     // NOTE: strange logic to signal of empty incoming queue, change it!
-    return TcpBridgeMessage{ UVStatus::ERROR_AGAIN, {} };
+    return _incoming.tryPop();
 }
 
 auto NetSession::close() -> void {
@@ -420,9 +409,9 @@ auto NetSession::pumpServer() -> Task<void> {
                     state = PumpState::COMPLETE;
                 } else {
                     if ( readStatus == UVStatus::END_OF_FILE ) {
-                        log::info( "netsession: client disconnected" );
+                        log::info( "client disconnected" );
                     } else {
-                        log::warning( "netsession: client read failed: {}", uvStatusString( readStatus ) );
+                        log::warning( "client read failed: {}", uvStatusString( readStatus ) );
                     }
 
                     restartAccept();
@@ -448,11 +437,11 @@ auto NetSession::readUntilTerminal() -> Task<UVStatus> {
     while ( true ) {
         auto message = co_await _bridge.read();
 
-        if ( message._status != UVStatus::OK ) {
-            co_return message._status;
+        if ( !message ) {
+            co_return message.error();
         }
 
-        _incoming.push( std::move( message._payload ) );
+        _incoming.push( std::move( *message ) );
     }
 }
 
