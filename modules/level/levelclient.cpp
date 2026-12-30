@@ -88,7 +88,7 @@ export struct LevelClient final : Level {
     auto releaseLevel() -> void override {
         //
         _levelGraph.reset();
-        _level.reset();
+        _bsp.reset();
     }
 
     // Get camera object, driven by the client snapshots. Consumed by the
@@ -140,12 +140,12 @@ private:
         {
             auto bspSg = std::make_shared<StateGroup>( _pipelineBsp );
 
-            auto resources = std::make_shared<BrushRenderResources>( _level.get(), palette, setLayout );
+            auto resources = std::make_shared<BrushRenderResources>( _bsp.get(), palette, setLayout );
 
-            const auto models = _level->models();
+            const auto models = _bsp->models();
 
             for ( const auto& model : models ) {
-                auto drawable = std::make_shared<BrushDrawable>( resources, _level->faceGeometry( model ) );
+                auto drawable = std::make_shared<BrushDrawable>( resources, _bsp->faceGeometry( model ) );
 
                 auto tg = std::make_shared<TransformGroup>();
                 tg->attach( drawable );
@@ -164,7 +164,7 @@ private:
 
             auto mdlSg = std::make_shared<StateGroup>( _pipelineMdl );
 
-            for ( const auto& entity : _level->entities() ) {
+            for ( const auto& entity : _bsp->entities() ) {
                 const auto classname = entity.getValue( "classname" );
 
                 if ( !classname.has_value() ) {

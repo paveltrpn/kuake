@@ -44,29 +44,32 @@ export struct LevelServer final : Level {
     // collision world.
     auto loadLevel( std::string_view levelName ) -> void override {
         //
-        loadMapBsp( levelName );
+        try {
+            loadMapBsp( levelName );
+        } catch ( const exception::bad_value& e ) {
+            throw exception::fatal( std::format( "still no recover if bsp lump not found. what -  \"{}\"", e.what() ) );
+        }
 
         auto progsBytes = _paks->getLump( "progs.dat" );
         exception::assert( progsBytes.has_value(), [] { return std::format( "progs.dat not found in loaded paks" ); } );
 
         auto progData = std::make_shared<ProgData>( std::move( progsBytes.value() ) );
 
-        _planes = _level->planes();
-        _clipNodes = _level->clipNodes();
-        _models = _level->models();
+        _planes = _bsp->planes();
+        _clipNodes = _bsp->clipNodes();
+        _models = _bsp->models();
 
-        const auto spawnEntity = _level->classnameGet( "info_player_start" );
+        const auto spawnEntity = _bsp->classnameGet( "info_player_start" );
 
         if ( !spawnEntity.has_value() ) {
-            throw std::runtime_error( std::format( "levelserver: no info_player_start found in {}", levelName ) );
+            throw std::runtime_error( std::format( "no info_player_start found in {}", levelName ) );
         }
 
         _game = std::make_unique<GameLib>( std::move( progData ) );
 
         const auto result = _game->initialize( levelName, worldHull(), *spawnEntity );
         if ( result != ResultCodesEnum::QCVM_OK ) {
-            throw std::runtime_error(
-                std::format( "levelserver: QC world initialization failed: {}", resultString( result ) ) );
+            throw std::runtime_error( std::format( "QC world initialization failed: {}", resultString( result ) ) );
         }
     }
 
@@ -79,7 +82,7 @@ export struct LevelServer final : Level {
         _clipNodes = std::vector<BspClipNodeShort>{};
         _models = std::vector<BspModel>{};
 
-        _level.reset();
+        _bsp.reset();
     }
 
     // Player collision hull built over the loaded world, the world outlives
@@ -87,7 +90,7 @@ export struct LevelServer final : Level {
     [[nodiscard]]
     auto worldHull() const -> HullSct {
         if ( !isLevelActive() ) {
-            throw std::runtime_error( "levelserver: worldHull requested with no level loaded" );
+            throw std::runtime_error( "worldHull requested with no level loaded" );
         }
 
         return HullSct{

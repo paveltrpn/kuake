@@ -48,7 +48,7 @@ public:
     [[nodiscard]]
     auto isLevelActive() const -> bool {
         //
-        return _level != nullptr;
+        return _bsp != nullptr;
     }
 
 protected:
@@ -62,7 +62,7 @@ protected:
         exception::require( data.has_value(),
                             [&] { return std::format( "level entry {} not found in loaded paks", levelName ); } );
 
-        _level = std::make_unique<Bsp>( std::move( *data ) );
+        _bsp = std::make_unique<Bsp>( std::move( *data ) );
     }
 
 protected:
@@ -70,7 +70,7 @@ protected:
     std::shared_ptr<tire::Storage> _paks{};
 
     // Active loaded level.
-    std::unique_ptr<Bsp> _level{};
+    std::unique_ptr<Bsp> _bsp{};
 
 private:
     auto registerCommands() -> void {

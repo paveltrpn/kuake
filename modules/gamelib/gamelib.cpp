@@ -83,13 +83,13 @@ public:
         // TODO: parse a spawn entity only, remove with generic level entities parsing.
         const auto originText = spawnEntity.getValue( "origin" );
         if ( !originText.has_value() ) {
-            log::error( "qc: info_player_start is missing its origin" );
+            log::error( "info_player_start is missing its origin" );
             return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
 
         auto origin = algebra::vector3f{};
         if ( std::sscanf( originText.value().c_str(), "%f %f %f", &origin[0], &origin[1], &origin[2] ) != 3 ) {
-            log::error( "qc: info_player_start has a malformed origin" );
+            log::error( "info_player_start has a malformed origin" );
             return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
 
@@ -129,7 +129,7 @@ public:
         const auto playerString = _progData->findStringOffset( "player" );
 
         if ( !worldspawnString.has_value() || !spawnMarkerString.has_value() || !playerString.has_value() ) {
-            log::error( "qc: required worldspawn, info_player_start, or player string is absent" );
+            log::error( "required worldspawn, info_player_start, or player string is absent" );
             return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
 
@@ -252,7 +252,7 @@ public:
         }
 
         if ( player->free || player->v.movetype != d_movetypeWalk || player->v.solid != d_solidSlidebox ) {
-            log::error( "qc: PutClientInServer did not produce an active walk/slidebox player" );
+            log::error( "PutClientInServer did not produce an active walk/slidebox player" );
 
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
         }
@@ -386,10 +386,11 @@ public:
 
         const auto* player = _entitiesData->entityAt( static_cast<size_t>( d_clientEntity ) );
 
-        auto state = PlayerStateSct{};
-        state._origin = algebra::vector3f{ player->v.origin };
-        state._velocity = algebra::vector3f{ player->v.velocity };
-        state._viewAngles = algebra::vector3f{ player->v.v_angle };
+        auto state = PlayerStateSct{
+            ._origin = algebra::vector3f{ player->v.origin },
+            ._velocity = algebra::vector3f{ player->v.velocity },
+            ._viewAngles = algebra::vector3f{ player->v.v_angle },
+        };
 
         const auto flags = static_cast<int32_t>( player->v.flags );
 
@@ -550,7 +551,7 @@ public:
                                          [name]( const std::string& candidate ) -> bool { return candidate == name; } );
 
         if ( found == _modelPrecaches.end() ) {
-            log::error( "qc: setmodel without precache: {}", name );
+            log::error( "setmodel without precache: {}", name );
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
         }
 
@@ -776,7 +777,7 @@ private:
 
     auto precacheName( std::vector<std::string>& table, std::string_view name ) -> ResultCodesEnum {
         if ( name.empty() || name.front() <= ' ' ) {
-            log::error( "qc: empty precache name" );
+            log::error( "empty precache name" );
             return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
         }
 
@@ -787,7 +788,7 @@ private:
         }
 
         if ( table.size() >= d_precacheCapacity ) {
-            log::error( "qc: precache table capacity exhausted for {}", name );
+            log::error( "precache table capacity exhausted for {}", name );
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
         }
 
