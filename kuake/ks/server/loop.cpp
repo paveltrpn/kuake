@@ -21,11 +21,7 @@ namespace tire {
 auto KuakeServer::loop() -> int {
     _session.startServer( std::string{ sproto::d_serverHost }, sproto::d_serverPort );
 
-    _lastTickTime = Time::sysDoubleTime();
-
-    // The keepalive deadline is armed at start, so a detached server
-    // without a client dies after the timeout.
-    _lastKeepaliveReceivedTime = Time::sysDoubleTime();
+    _lastKeepaliveReceivedTime = _lastTickTime = Time::sysDoubleTime();
 
     // ========== TODO: sv_user.c.h ===============
     // qboolean SV_ReadClientMessage (void)

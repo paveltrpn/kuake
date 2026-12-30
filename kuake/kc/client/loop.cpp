@@ -19,18 +19,14 @@ import : client;
 namespace tire {
 
 auto KuakeClient::loop() -> void {
-    const auto eg = EngineControl::ptr();
-
     // Call NetSession::startClient() at startup.
-    eg->execute( "connect" );
+    EngineControl::execute( "connect" );
 
     _level->loadLevel( sproto::d_defaultMap );
 
     log::notice( "Render loop starts here..." );
 
-    const auto time = tire::Time::ptr();
-
-    auto oldTime = time->sysDoubleTime();
+    auto oldTime = Time::sysDoubleTime();
 
     // Host_frame, actually.
     while ( _isRun ) {
@@ -64,15 +60,15 @@ auto KuakeClient::loop() -> void {
         sendKeyEvents();
 
         // Execute commands from console strings buffer.
-        eg->execute();
+        EngineControl::execute();
 
-        const auto newTime = time->sysDoubleTime();
+        const auto newTime = Time::sysDoubleTime();
         const auto frameDt = newTime - oldTime;
         oldTime = newTime;
 
         sendKeepAlive( newTime );
 
-        time->hostAdvanceTime( frameDt );
+        Time::hostAdvanceTime( frameDt );
 
         readFromServer();
 
