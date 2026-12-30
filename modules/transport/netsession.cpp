@@ -239,22 +239,6 @@ auto NetSession::tryPop() -> TcpBridgeMessage {
         return TcpBridgeMessage{ UVStatus::OK, std::move( *message ) };
     }
 
-    // Next cases is all about bad date or empty queue.
-
-    const auto currentStatus = _status.load();
-
-    if ( currentStatus == NetSessionStatus::FAILED ) {
-        return TcpBridgeMessage{ _sessionError.load(), {} };
-    }
-
-    if ( currentStatus == NetSessionStatus::CLOSED ) {
-        return TcpBridgeMessage{ UVStatus::ERROR_CANCELED, {} };
-    }
-
-    if ( currentStatus == NetSessionStatus::IDLE ) {
-        return TcpBridgeMessage{ UVStatus::ERROR_NOT_CONNECTED, {} };
-    }
-
     // CONNECTING or CONNECTED with an empty queue: alive, nothing to read.
     // NOTE: strange logic to signal of empty incoming queue, change it!
     return TcpBridgeMessage{ UVStatus::ERROR_AGAIN, {} };
