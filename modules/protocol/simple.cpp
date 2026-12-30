@@ -17,8 +17,6 @@ import common;
 // NOTE: Simple protocol. Exist just to get things work somehow.
 namespace tire::sproto {
 
-export constexpr auto d_signOns = int32_t{ 4 };
-
 // Keepalive discriminator inside a SNAPSHOT body, the wire mark bytes are 07 07 06 06.
 export constexpr auto d_keepaliveMark = uint32_t{ 0x06060707U };
 export constexpr auto d_keepaliveDelayMilliseconds = uint64_t{ 500 };
@@ -92,6 +90,15 @@ export constexpr auto d_clcNop = uint8_t{ 1 };
 export constexpr auto d_clcDisconnect = uint8_t{ 2 };
 export constexpr auto d_clcMove = uint8_t{ 3 };       // [usercmd_t]
 export constexpr auto d_clcStringCmd = uint8_t{ 4 };  // [string] message
+
+//
+// client to server (simple protocol)
+//
+export constexpr auto d_clcSignon = uint8_t{ 255 - 1 };
+export constexpr auto d_clcKeepalive = uint8_t{ 255 - 2 };
+//
+// server to client (simple protocol)
+//
 
 export enum GameMsgType : uint8_t {
     //

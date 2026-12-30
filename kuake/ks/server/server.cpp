@@ -59,9 +59,6 @@ private:
 
     auto handleMessage( std::span<std::byte> payload ) -> void;
 
-    // Server side of the signon plane. Handles a signon request regardless
-    // of the current state. A short payload or an unknown code is logged and
-    // dropped, no reject reply and no session teardown either way.
     auto handleSignon( std::span<std::byte> payload ) -> void {
         const auto code = msgcodec::readUint32( payload, 1 );
 

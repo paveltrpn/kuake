@@ -31,7 +31,7 @@ auto KuakeClient::sendKeepAlive( double now ) -> void {
          sproto::d_keepaliveDelayMilliseconds / 1000.0 ) {
         _clientState._sendBuffer.flush();
 
-        // Build keepalive msg: [SNAPSHOT][keepalive mark][NOW TIME]
+        // Build keepalive msg: [d_clcKeepalive][NOW TIME]
         _clientState._sendBuffer.writeByte( sproto::GameMsgType::SNAPSHOT );
         _clientState._sendBuffer.writeUint32( sproto::d_keepaliveMark );
         _clientState._sendBuffer.writeFloat( static_cast<float>( now ) );
@@ -118,7 +118,6 @@ auto KuakeClient::readFromServer() -> void {
     while ( true ) {
         auto message = _session.tryPop();
 
-        // NOTE: Signal that queue is empty, strange and unclear, change it.
         if ( !message ) {
             break;
         }
@@ -133,8 +132,7 @@ auto KuakeClient::readFromServer() -> void {
             }
 
             case sproto::SignonEnum::SENT: {
-                const auto type =
-                    static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( (*message).front() ) );
+                const auto type = static_cast<sproto::GameMsgType>( std::to_integer<uint8_t>( ( *message ).front() ) );
 
                 if ( type != sproto::GameMsgType::SIGNON ) {
                     log::warning( "kc: unexpected message before signon, dropped" );
