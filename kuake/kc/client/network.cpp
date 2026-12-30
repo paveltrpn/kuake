@@ -20,6 +20,10 @@ auto KuakeClient::sendSpawnMe() -> void {
     _clientState._sendBuffer.writeUint32( sproto::d_sigonSpawnMe );
 
     _session.trySend( _clientState._sendBuffer.data() );
+
+    _clientState._signonState = sproto::SignonEnum::SENT;
+
+    log::info( "kc: signon spawn-me request sent" );
 }
 
 auto KuakeClient::sendKeepAlive( double now ) -> void {
