@@ -6,6 +6,7 @@ module;
 #include <vector>
 #include <cstdint>
 #include <optional>
+#include <span>
 
 export module models : bspdef;
 
@@ -214,6 +215,11 @@ export struct EntityRawData {
         }
 
         return std::nullopt;
+    }
+
+    [[nodiscard]]
+    auto pairs() const -> std::span<const std::pair<std::string, std::string>> {
+        return _pairs;
     }
 
     auto append( std::string key, std::string value ) -> void {

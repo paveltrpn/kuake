@@ -2,7 +2,6 @@ module;
 
 #include <format>
 #include <memory>
-#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -59,15 +58,11 @@ export struct LevelServer final : Level {
         _clipNodes = _bsp->clipNodes();
         _models = _bsp->models();
 
-        const auto spawnEntity = _bsp->classnameGet( "info_player_start" );
-
-        if ( !spawnEntity.has_value() ) {
-            throw std::runtime_error( std::format( "no info_player_start found in {}", levelName ) );
-        }
+        const auto entities = _bsp->entities();
 
         _game = std::make_unique<GameLib>( std::move( progData ) );
 
-        const auto result = _game->initialize( levelName, worldHull(), *spawnEntity );
+        const auto result = _game->initialize( levelName, worldHull(), entities );
         if ( result != ResultCodesEnum::QCVM_OK ) {
             throw std::runtime_error( std::format( "QC world initialization failed: {}", resultString( result ) ) );
         }

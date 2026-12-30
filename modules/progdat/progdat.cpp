@@ -5,6 +5,7 @@ module;
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -35,6 +36,7 @@ public:
         , _header{}
         , _statements{}
         , _functions{}
+        , _stringStorage{}
         , _strings{}
         , _fieldVars{}
         , _globalVars{}
@@ -135,8 +137,9 @@ public:
 
         _functions = std::span<QCVMFunctionSct>{
             reinterpret_cast<QCVMFunctionSct*>( _bytes.data() + _header._ofsFunctions ), _header._numFunctions };
-        _strings =
-            std::span<char>{ reinterpret_cast<char*>( _bytes.data() + _header._ofsStrings ), _header._lenStrings };
+        const auto* stringsBegin = reinterpret_cast<const char*>( _bytes.data() + _header._ofsStrings );
+        _stringStorage.assign( stringsBegin, stringsBegin + _header._lenStrings );
+        _strings = std::span<char>{ _stringStorage };
         _fieldVars = std::span<QCVMVarSct>{ reinterpret_cast<QCVMVarSct*>( _bytes.data() + _header._ofsFieldVars ),
                                             _header._numFieldVars };
         _globalVars = std::span<QCVMVarSct>{ reinterpret_cast<QCVMVarSct*>( _bytes.data() + _header._ofsGlobalVars ),
@@ -326,6 +329,25 @@ public:
         return std::nullopt;
     }
 
+    auto storeString( std::string_view value ) -> std::optional<int32_t> {
+        const auto existing = findStringOffset( value );
+        if ( existing.has_value() ) {
+            return existing;
+        }
+
+        const auto maxSize = static_cast<size_t>( std::numeric_limits<int32_t>::max() );
+        const auto offset = _stringStorage.size();
+        if ( offset >= maxSize || value.size() >= maxSize - offset ) {
+            return std::nullopt;
+        }
+
+        _stringStorage.insert( _stringStorage.end(), value.begin(), value.end() );
+        _stringStorage.push_back( '\0' );
+        _strings = std::span<char>{ _stringStorage };
+
+        return static_cast<int32_t>( offset );
+    }
+
 private:
     std::vector<std::byte> _bytes{};
 
@@ -334,6 +356,7 @@ private:
     std::span<QCVMStatementSct> _statements{};
     std::span<QCVMFunctionSct> _functions{};
 
+    std::vector<char> _stringStorage{};
     std::span<char> _strings{};
 
     std::span<QCVMVarSct> _fieldVars{};

@@ -2,10 +2,11 @@ module;
 
 #include <algorithm>
 #include <array>
+#include <cctype>
+#include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <expected>
 #include <format>
@@ -44,7 +45,13 @@ constexpr auto d_lightStyleCount = size_t{ 64 };
 constexpr auto d_precacheCapacity = size_t{ 256 };
 constexpr auto d_worldEntity = int32_t{ 0 };
 constexpr auto d_clientEntity = int32_t{ 1 };
-constexpr auto d_spawnMarkerEntity = int32_t{ 2 };
+constexpr auto d_firstGeneralEntity = int32_t{ 2 };
+constexpr auto d_fieldTypeMask = uint16_t{ 0x7fff };
+constexpr auto d_spawnflagNotEasy = int32_t{ 256 };
+constexpr auto d_spawnflagNotNormal = int32_t{ 512 };
+constexpr auto d_spawnflagNotHard = int32_t{ 1024 };
+constexpr auto d_spawnflagNotDeathmatch = int32_t{ 2048 };
+constexpr auto d_spawnflagNotCoop = int32_t{ 4096 };
 constexpr auto d_solidSlidebox = float{ 3.0f };
 constexpr auto d_solidBsp = float{ 4.0f };
 constexpr auto d_movetypeWalk = float{ 3.0f };
@@ -73,32 +80,16 @@ public:
 
     ~GameLib() = default;
 
-    auto initialize( std::string_view mapName, const HullSct& worldHull, const EntityRawData& spawnEntity )
+    auto initialize( std::string_view mapName, const HullSct& worldHull, const std::vector<EntityRawData>& entities )
         -> ResultCodesEnum {
         if ( _initialized ) {
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
         }
 
-        // =============================================================================
-        // TODO: parse a spawn entity only, remove with generic level entities parsing.
-        const auto originText = spawnEntity.getValue( "origin" );
-        if ( !originText.has_value() ) {
-            log::error( "info_player_start is missing its origin" );
+        if ( entities.empty() ) {
+            log::error( "map entity list is empty" );
             return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
-
-        auto origin = algebra::vector3f{};
-        if ( std::sscanf( originText.value().c_str(), "%f %f %f", &origin[0], &origin[1], &origin[2] ) != 3 ) {
-            log::error( "info_player_start has a malformed origin" );
-            return ResultCodesEnum::QCVM_INVALID_PROGS;
-        }
-
-        auto yaw = 0.0f;
-        const auto angleText = spawnEntity.getValue( "angle" );
-        if ( angleText.has_value() ) {
-            yaw = std::strtof( angleText.value().c_str(), nullptr );
-        }
-        // =============================================================================
 
         _vm._progData = _progData;
 
@@ -124,20 +115,14 @@ public:
 
         registerCvars();
 
-        const auto worldspawnString = _progData->findStringOffset( "worldspawn" );
-        const auto spawnMarkerString = _progData->findStringOffset( "info_player_start" );
         const auto playerString = _progData->findStringOffset( "player" );
-
-        if ( !worldspawnString.has_value() || !spawnMarkerString.has_value() || !playerString.has_value() ) {
-            log::error( "required worldspawn, info_player_start, or player string is absent" );
+        if ( !playerString.has_value() ) {
+            log::error( "required player string is absent" );
             return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
-
-        _worldspawnString = *worldspawnString;
-        _spawnMarkerString = *spawnMarkerString;
         _playerString = *playerString;
 
-        _entitiesData->setActiveEntityCount( 3 );
+        _entitiesData->setActiveEntityCount( 2 );
 
         _time = 1.0f;
         _frameTime = 0.0f;
@@ -150,36 +135,28 @@ public:
         _modelPrecaches.emplace_back( mapName );
         _soundPrecaches.clear();
         _soundPrecaches.emplace_back();
+        _inlineModels.clear();
 
         std::fill( _lightStyles.begin(), _lightStyles.end(), std::string{ "m" } );
 
         auto* world = edict( d_worldEntity );
         world->free = false;
-        world->v.classname = _worldspawnString;
         world->v.modelindex = 1.0f;
         world->v.solid = d_solidBsp;
         world->v.movetype = d_movetypePush;
 
-        const auto mapNameString = _progData->findStringOffset( mapName );
-        if ( mapNameString.has_value() ) {
-            world->v.model = *mapNameString;
-            _progData->globalsTyped()->mapname = *mapNameString;
+        const auto mapNameString = _progData->storeString( mapName );
+        if ( !mapNameString.has_value() ) {
+            log::error( "map name cannot be stored in the string table" );
+            return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
+        world->v.model = *mapNameString;
+
+        auto* globals = _progData->globalsTyped();
+        globals->mapname = *mapNameString;
 
         _entitiesData->disableSlot( static_cast<size_t>( d_clientEntity ) );
 
-        auto* marker = edict( d_spawnMarkerEntity );
-        marker->free = false;
-        marker->v.classname = _spawnMarkerString;
-
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
-            marker->v.origin[i] = origin[i];
-        }
-        marker->v.angles[1] = yaw;
-
-        linkEdict( d_spawnMarkerEntity );
-
-        auto* globals = _progData->globalsTyped();
         globals->self = d_worldEntity;
         globals->other = d_worldEntity;
         globals->world = d_worldEntity;
@@ -190,11 +167,109 @@ public:
         globals->teamplay = 0.0f;
         globals->serverflags = 0.0f;
 
-        {
-            auto result = _vm.run( "worldspawn" );
+        auto result = registerInlineModels( entities );
+        if ( result != ResultCodesEnum::QCVM_OK ) {
+            return result;
+        }
+
+        auto playerStartSpawned = false;
+
+        for ( size_t entityIndex{}; entityIndex < entities.size(); ++entityIndex ) {
+            const auto isWorld = entityIndex == 0;
+            auto entityNumber = d_worldEntity;
+
+            if ( !isWorld ) {
+                const auto spawned = spawnEdict();
+                if ( !spawned.has_value() ) {
+                    return spawned.error();
+                }
+                entityNumber = spawned.value();
+            }
+
+            const auto& rawEntity = entities[entityIndex];
+            result = loadEntityFields( entityNumber, rawEntity );
             if ( result != ResultCodesEnum::QCVM_OK ) {
                 return result;
             }
+
+            result = linkEdict( entityNumber );
+            if ( result != ResultCodesEnum::QCVM_OK ) {
+                return result;
+            }
+
+            auto* entity = edict( entityNumber );
+            const auto finalClassname = _progData->string( entity->v.classname );
+
+            if ( !finalClassname.has_value() || finalClassname->empty() ) {
+                if ( isWorld ) {
+                    log::error( "worldspawn is missing its classname" );
+                    return ResultCodesEnum::QCVM_INVALID_PROGS;
+                }
+
+                log::warning( "entity {} has no classname and will be skipped", entityNumber );
+                removeEdict( entityNumber );
+                continue;
+            }
+
+            if ( isWorld && finalClassname.value() != "worldspawn" ) {
+                log::error( "first map entity is not worldspawn" );
+                return ResultCodesEnum::QCVM_INVALID_PROGS;
+            }
+
+            if ( !isWorld && finalClassname.value() == "worldspawn" ) {
+                log::error( "map contains a duplicate worldspawn" );
+                return ResultCodesEnum::QCVM_INVALID_PROGS;
+            }
+
+            const auto isInfoPlayerStart = finalClassname.value() == "info_player_start";
+            if ( isInfoPlayerStart ) {
+                auto hasOrigin = false;
+                for ( const auto& pair : rawEntity.pairs() ) {
+                    if ( pair.first == "origin" ) {
+                        hasOrigin = true;
+                        break;
+                    }
+                }
+
+                if ( !hasOrigin ) {
+                    log::error( "info_player_start is missing its origin" );
+                    return ResultCodesEnum::QCVM_INVALID_PROGS;
+                }
+            }
+
+            if ( !isWorld && spawnflagsExclude( entity ) ) {
+                removeEdict( entityNumber );
+                continue;
+            }
+
+            globals->self = entityNumber;
+            globals->other = d_worldEntity;
+            globals->time = _time;
+
+            result = _vm.run( finalClassname->data() );
+            if ( result == ResultCodesEnum::QCVM_FUNCTION_NOT_FOUND ) {
+                if ( isWorld || isInfoPlayerStart ) {
+                    log::error( "required spawn function {} is missing", finalClassname.value() );
+                    return result;
+                }
+
+                log::warning( "unknown classname {} will be skipped", finalClassname.value() );
+                removeEdict( entityNumber );
+                continue;
+            }
+
+            if ( result != ResultCodesEnum::QCVM_OK ) {
+                return result;
+            }
+
+            if ( isInfoPlayerStart && !entity->free ) {
+                playerStartSpawned = true;
+            }
+        }
+
+        if ( !playerStartSpawned ) {
+            log::error( "no active info_player_start was spawned" );
+            return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
 
         _initialized = true;
@@ -407,7 +482,7 @@ public:
     }
 
     auto spawnEdict() -> std::expected<int32_t, ResultCodesEnum> {
-        for ( size_t i{ 2 }; i < _entitiesData->activeEntityCount(); ++i ) {
+        for ( size_t i{ static_cast<size_t>( d_firstGeneralEntity ) }; i < _entitiesData->activeEntityCount(); ++i ) {
             const auto number = static_cast<int32_t>( i );
 
             auto* entity = edict( number );
@@ -434,7 +509,7 @@ public:
     }
 
     auto removeEdict( int32_t entityNumber ) -> ResultCodesEnum {
-        if ( entityNumber < d_spawnMarkerEntity || !validEntityNumber( entityNumber ) ) {
+        if ( entityNumber < d_firstGeneralEntity || !validEntityNumber( entityNumber ) ) {
             return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
         }
 
@@ -547,17 +622,36 @@ public:
 
         const auto* name = _vm.stringFromOffset( stringOffset );
 
-        const auto found = std::find_if( _modelPrecaches.begin(), _modelPrecaches.end(),
-                                         [name]( const std::string& candidate ) -> bool { return candidate == name; } );
+        auto modelindex = 0.0f;
+        if ( name[0] == '*' ) {
+            const auto index = inlineModelIndex( name );
+            const auto found = std::find_if( _inlineModels.begin(), _inlineModels.end(),
+                                             [name]( const std::pair<std::string, int32_t>& candidate ) -> bool {
+                                                 return candidate.first == name;
+                                             } );
 
-        if ( found == _modelPrecaches.end() ) {
-            log::error( "setmodel without precache: {}", name );
-            return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
+            if ( !index.has_value() || found == _inlineModels.end() ) {
+                log::error( "inline model is not registered: {}", name );
+                return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
+            }
+
+            modelindex = static_cast<float>( index.value() );
+        } else {
+            const auto found =
+                std::find_if( _modelPrecaches.begin(), _modelPrecaches.end(),
+                              [name]( const std::string& candidate ) -> bool { return candidate == name; } );
+
+            if ( found == _modelPrecaches.end() ) {
+                log::error( "setmodel without precache: {}", name );
+                return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
+            }
+
+            modelindex = static_cast<float>( std::distance( _modelPrecaches.begin(), found ) );
         }
 
         auto* entity = edict( entityNumber );
         entity->v.model = stringOffset;
-        entity->v.modelindex = static_cast<float>( std::distance( _modelPrecaches.begin(), found ) );
+        entity->v.modelindex = modelindex;
 
         for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
             entity->v.mins[i] = 0.0f;
@@ -655,6 +749,254 @@ private:
     auto clearEntityVars( edict_t* entity ) -> void {
         //
         std::memset( &entity->v, 0, _progData->numEntityFields() * sizeof( uint32_t ) );
+    }
+
+    [[nodiscard]]
+    auto parseFloatValue( std::string_view text ) const -> std::optional<float> {
+        while ( !text.empty() && std::isspace( static_cast<unsigned char>( text.front() ) ) != 0 ) {
+            text.remove_prefix( 1 );
+        }
+        while ( !text.empty() && std::isspace( static_cast<unsigned char>( text.back() ) ) != 0 ) {
+            text.remove_suffix( 1 );
+        }
+
+        if ( text.empty() ) {
+            return std::nullopt;
+        }
+
+        auto value = 0.0f;
+        const auto* begin = text.data();
+        const auto* end = begin + text.size();
+        const auto result = std::from_chars( begin, end, value, std::chars_format::general );
+        if ( result.ec != std::errc{} || result.ptr != end || !std::isfinite( value ) ) {
+            return std::nullopt;
+        }
+
+        return value;
+    }
+
+    [[nodiscard]]
+    auto parseVectorValue( std::string_view text ) const -> std::optional<algebra::vector3f> {
+        auto value = algebra::vector3f{};
+        auto cursor = size_t{};
+
+        const auto skipWhitespace = [&text, &cursor]() -> void {
+            while ( cursor < text.size() && std::isspace( static_cast<unsigned char>( text[cursor] ) ) != 0 ) {
+                ++cursor;
+            }
+        };
+
+        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            skipWhitespace();
+            if ( cursor >= text.size() ) {
+                return std::nullopt;
+            }
+
+            const auto* begin = text.data() + cursor;
+            const auto* end = text.data() + text.size();
+            const auto result = std::from_chars( begin, end, value[i], std::chars_format::general );
+            if ( result.ec != std::errc{} || result.ptr == begin || !std::isfinite( value[i] ) ) {
+                return std::nullopt;
+            }
+
+            cursor = static_cast<size_t>( result.ptr - text.data() );
+        }
+
+        skipWhitespace();
+        if ( cursor != text.size() ) {
+            return std::nullopt;
+        }
+
+        return value;
+    }
+
+    [[nodiscard]]
+    auto inlineModelIndex( std::string_view name ) const -> std::optional<int32_t> {
+        if ( name.size() < 2 || name.front() != '*' ) {
+            return std::nullopt;
+        }
+
+        const auto suffix = name.substr( 1 );
+        for ( const auto digit : suffix ) {
+            if ( std::isdigit( static_cast<unsigned char>( digit ) ) == 0 ) {
+                return std::nullopt;
+            }
+        }
+
+        auto index = int32_t{};
+        const auto result = std::from_chars( suffix.data(), suffix.data() + suffix.size(), index );
+        if ( result.ec != std::errc{} || result.ptr != suffix.data() + suffix.size() || index <= 0 ||
+             index >= d_maxMapModels ) {
+            return std::nullopt;
+        }
+
+        return index;
+    }
+
+    auto registerInlineModels( const std::vector<EntityRawData>& entities ) -> ResultCodesEnum {
+        for ( const auto& entity : entities ) {
+            for ( const auto& pair : entity.pairs() ) {
+                if ( pair.first != "model" || pair.second.empty() || pair.second.front() != '*' ) {
+                    continue;
+                }
+
+                const auto index = inlineModelIndex( pair.second );
+                if ( !index.has_value() ) {
+                    log::error( "invalid inline map model {}", pair.second );
+                    return ResultCodesEnum::QCVM_INVALID_PROGS;
+                }
+
+                const auto name = std::string_view{ pair.second };
+                const auto found = std::find_if( _inlineModels.begin(), _inlineModels.end(),
+                                                 [name]( const std::pair<std::string, int32_t>& candidate ) -> bool {
+                                                     return candidate.first == name;
+                                                 } );
+
+                if ( found == _inlineModels.end() ) {
+                    _inlineModels.emplace_back( pair.second, index.value() );
+                }
+            }
+        }
+
+        return ResultCodesEnum::QCVM_OK;
+    }
+
+    [[nodiscard]]
+    auto findFieldDefinition( std::string_view name ) const -> const QCVMVarSct* {
+        const auto fields = _progData->fieldVars();
+        for ( const auto& field : fields ) {
+            const auto fieldName = _progData->string( field._name );
+            if ( fieldName.has_value() && fieldName.value() == name ) {
+                return &field;
+            }
+        }
+
+        return nullptr;
+    }
+
+    auto loadEntityFields( int32_t entityNumber, const EntityRawData& rawEntity ) -> ResultCodesEnum {
+        const auto numEntityFields = static_cast<size_t>( _progData->numEntityFields() );
+
+        for ( const auto& [name, value] : rawEntity.pairs() ) {
+            auto fieldName = std::string_view{ name };
+            if ( name == "angle" ) {
+                fieldName = "angles";
+            }
+
+            const auto* definition = findFieldDefinition( fieldName );
+            if ( definition == nullptr ) {
+                log::warning( "unknown entity field {} will be ignored", name );
+                continue;
+            }
+
+            const auto fieldType = static_cast<VariableTypesEnum>( definition->_type & d_fieldTypeMask );
+            const auto fieldOffset = static_cast<size_t>( definition->_ofs );
+            auto* fieldBytes =
+                _entitiesData->bytesAt( static_cast<size_t>( entityNumber ) ) + _entitiesData->entityFieldOffset();
+
+            if ( name == "angle" ) {
+                if ( fieldType != VariableTypesEnum::QCVM_TYPE_VECTOR ) {
+                    log::warning( "entity field angle has an unsupported type and will be ignored" );
+                    continue;
+                }
+
+                if ( fieldOffset >= numEntityFields || numEntityFields - fieldOffset < 2 ) {
+                    log::error( "entity field angle is outside entity storage" );
+                    return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+                }
+
+                const auto parsed = parseFloatValue( value );
+                if ( !parsed.has_value() ) {
+                    log::error( "entity field angle has a malformed value: {}", value );
+                    return ResultCodesEnum::QCVM_INVALID_PROGS;
+                }
+
+                const auto angle = parsed.value();
+                std::memcpy( fieldBytes + ( fieldOffset + 1 ) * sizeof( uint32_t ), &angle, sizeof( angle ) );
+                continue;
+            }
+
+            if ( fieldType != VariableTypesEnum::QCVM_TYPE_STRING && fieldType != VariableTypesEnum::QCVM_TYPE_FLOAT &&
+                 fieldType != VariableTypesEnum::QCVM_TYPE_VECTOR ) {
+                log::warning( "entity field {} has an unsupported type and will be ignored", name );
+                continue;
+            }
+
+            auto wordCount = size_t{ 1 };
+            if ( fieldType == VariableTypesEnum::QCVM_TYPE_VECTOR ) {
+                wordCount = algebra::vector3f::size;
+            }
+
+            if ( fieldOffset > numEntityFields || wordCount > numEntityFields - fieldOffset ) {
+                log::error( "entity field {} is outside entity storage", name );
+                return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+            }
+
+            fieldBytes += fieldOffset * sizeof( uint32_t );
+
+            if ( fieldType == VariableTypesEnum::QCVM_TYPE_STRING ) {
+                const auto stored = _progData->storeString( value );
+                if ( !stored.has_value() ) {
+                    log::error( "entity field {} cannot be stored in the string table", name );
+                    return ResultCodesEnum::QCVM_INVALID_PROGS;
+                }
+
+                const auto stringOffset = stored.value();
+                std::memcpy( fieldBytes, &stringOffset, sizeof( stringOffset ) );
+                continue;
+            }
+
+            if ( fieldType == VariableTypesEnum::QCVM_TYPE_FLOAT ) {
+                const auto parsed = parseFloatValue( value );
+                if ( !parsed.has_value() ) {
+                    log::error( "entity field {} has a malformed value: {}", name, value );
+                    return ResultCodesEnum::QCVM_INVALID_PROGS;
+                }
+
+                const auto floatValue = parsed.value();
+                std::memcpy( fieldBytes, &floatValue, sizeof( floatValue ) );
+                continue;
+            }
+
+            const auto parsed = parseVectorValue( value );
+            if ( !parsed.has_value() ) {
+                log::error( "entity field {} has a malformed value: {}", name, value );
+                return ResultCodesEnum::QCVM_INVALID_PROGS;
+            }
+
+            for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+                const auto component = parsed.value()[i];
+                std::memcpy( fieldBytes + i * sizeof( uint32_t ), &component, sizeof( component ) );
+            }
+        }
+
+        return ResultCodesEnum::QCVM_OK;
+    }
+
+    [[nodiscard]]
+    auto spawnflagsExclude( const edict_t* entity ) const -> bool {
+        const auto spawnflags = static_cast<int32_t>( entity->v.spawnflags );
+
+        if ( cvarValue( "deathmatch" ) != 0.0f ) {
+            return ( spawnflags & d_spawnflagNotDeathmatch ) != 0;
+        }
+
+        if ( cvarValue( "coop" ) != 0.0f && ( spawnflags & d_spawnflagNotCoop ) != 0 ) {
+            return true;
+        }
+
+        const auto skill = cvarValue( "skill" );
+        if ( skill == 0.0f ) {
+            return ( spawnflags & d_spawnflagNotEasy ) != 0;
+        }
+        if ( skill == 1.0f ) {
+            return ( spawnflags & d_spawnflagNotNormal ) != 0;
+        }
+        if ( skill >= 2.0f ) {
+            return ( spawnflags & d_spawnflagNotHard ) != 0;
+        }
+
+        return false;
     }
 
     auto linkEdict( int32_t entityNumber ) -> ResultCodesEnum {
@@ -821,6 +1163,7 @@ public:
 
     std::vector<std::string> _modelPrecaches{};
     std::vector<std::string> _soundPrecaches{};
+    std::vector<std::pair<std::string, int32_t>> _inlineModels{};
 
     std::array<std::string, d_lightStyleCount> _lightStyles{};
 
@@ -829,8 +1172,6 @@ public:
     bool _playerSpawned{};
     bool _initialized{};
 
-    int32_t _worldspawnString{};
-    int32_t _spawnMarkerString{};
     int32_t _playerString{};
 };
 
