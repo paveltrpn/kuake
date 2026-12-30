@@ -99,6 +99,13 @@ export struct EngineControl final {
         EngineControl::ptr()->executeImpl();
     }
 
+    static auto execute(std::string_view text) -> void {
+        //
+        const auto eg = EngineControl::ptr();
+        eg->addTextImpl(text);
+        eg->executeImpl();
+    }
+
     // Executes one complete command line with the given source.
     static auto executeString( std::string_view text, CmdSource source ) -> bool {
         //

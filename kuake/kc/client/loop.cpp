@@ -19,7 +19,10 @@ import : client;
 namespace tire {
 
 auto KuakeClient::loop() -> void {
-    _session.startClient( std::string{ sproto::d_serverHost }, sproto::d_serverPort );
+    const auto eg = EngineControl::ptr();
+
+    // Call NetSession::startClient() at startup.
+    eg->execute( "connect" );
 
     _level->loadLevel( sproto::d_defaultMap );
 
@@ -31,10 +34,15 @@ auto KuakeClient::loop() -> void {
 
     // Host_frame, actually.
     while ( _isRun ) {
-        // glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_HIDDEN );
-        // glfwGetWindowSize( _window, &width, &height );
-        // glfwSetCursorPos( _window, static_cast<double>( width ) * 0.5, static_cast<double>( height ) * 0.5 );
-        // glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_NORMAL );
+        switch ( _session.status() ) {
+            case NetSessionStatus::CONNECTED: {
+                break;
+            }
+
+            default: {
+                break;
+            }
+        }
 
         // Collect key events from callbacks.
         pollEvents();

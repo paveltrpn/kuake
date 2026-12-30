@@ -25,7 +25,7 @@ constexpr auto d_queueCapacity = size_t{ 8192 };
 constexpr auto d_serverWriterPollMS = uint64_t{ 16 };
 constexpr auto d_clientWriterPollMS = uint64_t{ 16 };
 
-export enum class NetSessionStatus {
+export enum NetSessionStatus {
     //
     IDLE,
     CONNECTING,
@@ -523,7 +523,8 @@ auto NetSession::writer( uint64_t tickrate ) -> Task<void> {
             sendStatus = co_await _bridge.send( std::move( *message ) );
         }
 
-        if ( sendStatus != UVStatus::OK && sendStatus != UVStatus::ERROR_CANCELED && sendStatus != UVStatus::ERROR_NOT_CONNECTED ) {
+        if ( sendStatus != UVStatus::OK && sendStatus != UVStatus::ERROR_CANCELED &&
+             sendStatus != UVStatus::ERROR_NOT_CONNECTED ) {
             _sessionError = sendStatus;
             _status = NetSessionStatus::FAILED;
             _bridge.close();

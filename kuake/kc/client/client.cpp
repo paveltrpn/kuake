@@ -92,7 +92,7 @@ export struct KuakeClient final
 
         // Add `con_clear`
         //
-        tire::EngineControl::addCommand( "con_clear", [this]( const tire::CmdArgs& args ) -> void {
+        tire::EngineControl::addCommand( "conclear", [this]( const tire::CmdArgs& args ) -> void {
             //
             _console->clearBacklog();
             std::println( "Console backlog cleared." );
@@ -121,12 +121,40 @@ export struct KuakeClient final
                 std::println( "  {}", entry );
             }
         } );
+
+        // Add `connect`
+        //
+        // Connect to server. By now with defalult host:port.
+        tire::EngineControl::addCommand( "connect", [this]( const tire::CmdArgs& args ) -> void {
+            //
+            if ( _session.status() >= NetSessionStatus::CONNECTING ) {
+                log::warning( "connect is not allowed, sesion is started..." );
+                return;
+            }
+
+            log::info( "try connect to {}:{}...", sproto::d_serverHost, sproto::d_serverPort );
+            _session.startClient( std::string{ sproto::d_serverHost }, sproto::d_serverPort );
+        } );
+
+        // Add `disconnect`
+        //
+        // Abort active connection.
+        tire::EngineControl::addCommand( "disconnect", [this]( const tire::CmdArgs& args ) -> void {
+            //
+            if ( _session.status() < NetSessionStatus::CONNECTING ) {
+                log::warning( "sesstion is not active!" );
+                return;
+            }
+
+            log::info( "disconnect from {}:{}", sproto::d_serverHost, sproto::d_serverPort );
+            _session.haltClient();
+        } );
     }
 
     ~KuakeClient() {
         _console.reset();
 
-        tire::Context::instance().releaseContext();
+        Context::instance().releaseContext();
 
         terminateWindow();
     }
