@@ -94,6 +94,7 @@ export constexpr auto d_clcStringCmd = uint8_t{ 4 };  // [string] message
 //
 export constexpr auto d_clcSignon = uint8_t{ 255 - 1 };
 export constexpr auto d_clcKeepalive = uint8_t{ 255 - 2 };
+
 //
 // server to client (simple protocol)
 //

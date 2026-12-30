@@ -106,7 +106,7 @@ auto KuakeClient::readFromServer() -> void {
             case sproto::SignonEnum::ALONE: {
                 // Before the spawn-me request is queued the server sends
                 // nothing, so any message here is unexpected.
-                log::warning( "kc: unexpected message before signon, dropped" );
+                log::warning( "unexpected message before signon, dropped" );
 
                 break;
             }
@@ -115,7 +115,7 @@ auto KuakeClient::readFromServer() -> void {
                 const auto type = std::to_integer<uint8_t>( ( *message ).front() );
 
                 if ( type != sproto::d_svcSignon ) {
-                    log::warning( "kc: unexpected message before signon, dropped" );
+                    log::warning( "unexpected message before signon, dropped" );
 
                     continue;
                 }
@@ -123,7 +123,7 @@ auto KuakeClient::readFromServer() -> void {
                 const auto code = msgcodec::readUint32( *message, 1 );
 
                 if ( !code ) {
-                    log::warning( "kc: short signon message, dropped" );
+                    log::warning( "short signon message, dropped" );
 
                     continue;
                 }
@@ -131,20 +131,20 @@ auto KuakeClient::readFromServer() -> void {
                 if ( *code == sproto::d_sigonSpawnAccepted ) {
                     _clientState._signonState = sproto::SignonEnum::SPAWNED;
 
-                    log::info( "kc: spawn accepted" );
+                    log::info( "spawn accepted" );
 
                     continue;
                 }
 
                 if ( *code == sproto::d_sigonKickMe ) {
-                    log::warning( "kc: signon kick received" );
+                    log::warning( "signon kick received" );
 
                     _isRun = false;
 
                     continue;
                 }
 
-                log::warning( "kc: unexpected signon reply code, dropped" );
+                log::warning( "unexpected signon reply code, dropped" );
 
                 break;
             }
