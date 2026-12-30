@@ -55,6 +55,7 @@ export struct MoveIntentSct {
 };
 
 export enum SignonEnum {
+    // Conection established but no handhske done.
     // Client is alone, no server connected.
     ALONE = 1,
     // Lobby, server connected but no map loaded.

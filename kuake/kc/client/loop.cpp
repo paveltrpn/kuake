@@ -41,6 +41,10 @@ auto KuakeClient::loop() -> void {
             }
 
             case NetSessionStatus::CONNECTED: {
+                if ( _clientState._signonState == sproto::SignonEnum::ALONE ) {
+                    sendSpawnMe();
+                }
+
                 break;
             }
 
@@ -71,8 +75,6 @@ auto KuakeClient::loop() -> void {
         time->hostAdvanceTime( frameDt );
 
         readFromServer();
-
-        sendSpawnMe();
 
         updateScreen();
     }

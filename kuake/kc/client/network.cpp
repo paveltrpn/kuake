@@ -13,41 +13,16 @@ import : client;
 namespace tire {
 
 auto KuakeClient::sendSpawnMe() -> void {
-    if ( _session.status() != NetSessionStatus::CONNECTED ) {
-        return;
-    }
-
-    // Send only while ALONE; SENT waits for the server reply, SPAWNED is
-    // done.
-    if ( _clientState._signonState != sproto::SignonEnum::ALONE ) {
-        return;
-    }
-
     // Build signon spawn request: [SIGNON][SPAWN_ME]
     _clientState._sendBuffer.flush();
 
     _clientState._sendBuffer.writeByte( sproto::GameMsgType::SIGNON );
     _clientState._sendBuffer.writeUint32( sproto::d_sigonSpawnMe );
 
-    // A non-zero send result stays silent, the state stays ALONE and the
-    // next frame retries; a queued request moves the state to SENT to wait
-    // for the server reply.
-    const auto sendStatus = _session.trySend( _clientState._sendBuffer.data() );
-
-    if ( sendStatus == UVStatus::OK ) {
-        _clientState._signonState = sproto::SignonEnum::SENT;
-
-        log::info( "kc: signon spawn-me request sent" );
-    }
+    _session.trySend( _clientState._sendBuffer.data() );
 }
 
 auto KuakeClient::sendKeepAlive( double now ) -> void {
-    // Game traffic starts only after the signon is done; previously the
-    // connected transport status implied it.
-    if ( _clientState._signonState != sproto::SignonEnum::SPAWNED ) {
-        return;
-    }
-
     if ( now - static_cast<double>( _clientState._lastKeepaliveSentTime ) >=
          sproto::d_keepaliveDelayMilliseconds / 1000.0 ) {
         _clientState._sendBuffer.flush();
@@ -57,11 +32,7 @@ auto KuakeClient::sendKeepAlive( double now ) -> void {
         _clientState._sendBuffer.writeUint32( sproto::d_keepaliveMark );
         _clientState._sendBuffer.writeFloat( static_cast<float>( now ) );
 
-        const auto sendStatus = _session.trySend( _clientState._sendBuffer.data() );
-
-        if ( sendStatus == UVStatus::OK ) {
-            _clientState._lastKeepaliveSentTime = static_cast<float>( now );
-        }
+        _session.trySend( _clientState._sendBuffer.data() );
     }
 }
 
@@ -229,27 +200,13 @@ auto KuakeClient::sendKeyEvents() -> void {
     // Drain collected input events.
     const auto intent = collect();
 
-    if ( _session.status() != NetSessionStatus::CONNECTED ) {
-        return;
-    }
-
-    if ( _clientState._signonState != sproto::SignonEnum::SPAWNED ) {
-        return;
-    }
-
     const auto cmd = sproto::buildUserCmd( intent, _clientState._nextUserCmdSequence );
 
     // Encode: the encode parameter is the wire clientTime per spec, the
     // cmd's own field is only meaningful after a decode.
     const auto payload = sproto::encodeUserCmd( cmd, static_cast<float>( tire::Time::sysDoubleTime() ) );
 
-    const auto sendStatus = _session.trySend( payload );
-
-    // Bump the sequence only on a successful queue: a failed send stays
-    // silent and retries next frame with the same sequence.
-    if ( sendStatus == UVStatus::OK ) {
-        ++_clientState._nextUserCmdSequence;
-    }
+    _session.trySend( payload );
 }
 
 }  // namespace tire

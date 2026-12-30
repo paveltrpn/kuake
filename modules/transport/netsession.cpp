@@ -29,9 +29,9 @@ export enum NetSessionStatus {
     //
     IDLE,
     CONNECTING,
-    CONNECTED,
     FAILED,
-    CLOSED
+    CLOSED,
+    CONNECTED,
 };
 
 enum class PumpState {
@@ -92,10 +92,8 @@ export struct NetSession final {
     // Current session status.
     auto status() -> NetSessionStatus;
 
-    // Queues a payload copy for the writer coroutine. Returns UVStatus::OK when queued,
-    // UVStatus::ERROR_MESSAGE_SIZE over the frame codec limit, UVStatus::ERROR_CANCELED when closing or
-    // closed, the session error when FAILED, UVStatus::ERROR_NOT_CONNECTED when not connected.
-    auto trySend( std::span<const std::byte> message ) -> UVStatus;
+    // Queues a payload copy for the writer coroutine.
+    auto trySend( std::span<const std::byte> message ) -> void;
 
     // Drains one queued incoming payload, then reports the session status.
     // Returns UVStatus::OK with a payload, UVStatus::ERROR_AGAIN when alive and empty (also while
@@ -216,33 +214,19 @@ auto NetSession::status() -> NetSessionStatus {
     return _status.load();
 }
 
-auto NetSession::trySend( std::span<const std::byte> message ) -> UVStatus {
-    if ( message.size() > TcpFrameCodec::_defaultMaximumPayload ) {
-        return UVStatus::ERROR_MESSAGE_SIZE;
-    }
-
+auto NetSession::trySend( std::span<const std::byte> message ) -> void {
     if ( _closing.load() ) {
-        return UVStatus::ERROR_CANCELED;
+        return;
     }
 
     const auto currentStatus = _status.load();
 
-    if ( currentStatus == NetSessionStatus::FAILED ) {
-        return _sessionError.load();
-    }
-
-    if ( currentStatus == NetSessionStatus::CLOSED ) {
-        return UVStatus::ERROR_CANCELED;
-    }
-
     if ( currentStatus != NetSessionStatus::CONNECTED ) {
-        return UVStatus::ERROR_NOT_CONNECTED;
+        return;
     }
 
     // A full ring silently evicts the oldest payload, accepted by design.
     _outgoing.push( std::vector<std::byte>{ message.begin(), message.end() } );
-
-    return UVStatus::OK;
 }
 
 auto NetSession::tryPop() -> TcpBridgeMessage {

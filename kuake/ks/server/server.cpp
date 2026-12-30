@@ -36,8 +36,7 @@ export struct KuakeServer final {
 
     KuakeServer() = delete;
 
-    explicit KuakeServer( std::shared_ptr<tire::Storage> paks, bool didicated,
-                          std::optional<std::string> execString )
+    explicit KuakeServer( std::shared_ptr<tire::Storage> paks, bool didicated, std::optional<std::string> execString )
         : _paks{ std::move( paks ) }
         , _didicated{ didicated } {
         _level = std::make_shared<LevelServer>( _paks );
@@ -94,11 +93,7 @@ private:
             _sendBuffer.writeByte( sproto::GameMsgType::SIGNON );
             _sendBuffer.writeUint32( sproto::d_sigonSpawnAccepted );
 
-            const auto sendStatus = _session.trySend( _sendBuffer.data() );
-
-            if ( sendStatus != UVStatus::OK && sendStatus != UVStatus::ERROR_NOT_CONNECTED ) {
-                log::warning( "ks: signon accept send failed: {}", uvStatusString( sendStatus ) );
-            }
+            _session.trySend( _sendBuffer.data() );
 
             if ( firstSpawn ) {
                 sendSnapshot( _lastMoveSequence );
@@ -182,11 +177,7 @@ private:
             ._serverTime = static_cast<float>( Time::sysDoubleTime() ) };
 
         const auto snapshotPayload = sproto::encodeSnapshot( snapshot );
-        const auto sendStatus = _session.trySend( snapshotPayload );
-
-        if ( sendStatus != UVStatus::OK && sendStatus != UVStatus::ERROR_NOT_CONNECTED ) {
-            log::warning( "ks: snapshot send failed: {}", uvStatusString( sendStatus ) );
-        }
+        _session.trySend( snapshotPayload );
     }
 
     auto serveKeepAlive( std::span<std::byte> payload ) -> void {
@@ -217,15 +208,7 @@ private:
         _sendBuffer.writeUint32( sproto::d_keepaliveMark );
         _sendBuffer.writeFloat( now );
 
-        const auto sendStatus = _session.trySend( _sendBuffer.data() );
-
-        if ( sendStatus != UVStatus::OK && sendStatus != UVStatus::ERROR_NOT_CONNECTED ) {
-            log::warning( "Keepalive send failed: {}", uvStatusString( sendStatus ) );
-        } else if ( sendStatus == UVStatus::OK ) {
-            ++_keepaliveCount;
-
-            // log::info( "Keepalive #{} sent, time = {:.3f} s", _keepaliveCount, now );
-        }
+        _session.trySend( _sendBuffer.data() );
     }
 
 private:
