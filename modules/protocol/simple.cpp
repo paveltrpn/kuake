@@ -284,25 +284,13 @@ export auto decodeSnapshot( std::span<const std::byte> payload ) -> std::pair<Sn
 }
 
 export struct ClientState final {
-    // Signon state machine: ALONE before the spawn-me request is queued,
-    // SENT while the client waits for the server reply, SPAWNED once the
-    // server accepted the spawn; a failed queue attempt stays ALONE and
-    // retries on the next frame.
     SignonEnum _signonState{ SignonEnum::ALONE };
 
-    // Time reading of the last keepalive received from the server (cl.mtime[0]
-    // parity); only the game loop writes it.
     float _lastKeepaliveTime{};
-
-    // Time reading of the last keepalive sent to the server; the game loop
-    // paces the next send against it.
     float _lastKeepaliveSentTime{};
 
-    // Total keepalives received from the server, for the console keepalive
-    // billboard counter.
     size_t _keepaliveCount{};
 
-    // Guards the one-shot terminal session failure log.
     bool _failureLogged{ false };
 
     // Guards the one-shot spawn angle latch: the first SNAPSHOT after the
@@ -328,7 +316,7 @@ export struct ClientState final {
 
     // Persistent outgoing message buffer: reused for every send, no
     // per-send payload allocation on the game plane.
-    common::SendBuffer _sendBuffer{};
+    common::SendBuffer<1024> _sendBuffer{};
 };
 
 export struct PeerToPeerState final {

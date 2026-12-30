@@ -17,7 +17,8 @@ namespace tire::common {
 // ============================================================================
 
 // Persistent fixed-capacity send buffer.
-export struct SendBuffer final {
+export template <size_t CAP>
+struct SendBuffer final {
     SendBuffer() = default;
 
     SendBuffer( const SendBuffer& ) = default;
@@ -110,7 +111,7 @@ private:
     }
 
 private:
-    static constexpr size_t _capacity{ 1024 };
+    static constexpr size_t _capacity{ CAP };
 
     std::array<std::byte, _capacity> _buffer{};
 
