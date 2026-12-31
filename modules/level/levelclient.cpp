@@ -277,14 +277,13 @@ export struct LevelClient final : Level {
                 _mdlStateGroup->attach( entityNode );
 
                 if ( found == _entityRecords.end() ) {
-                    auto record = ClientEntityRecordSct{
-                        ._baseline = state,
-                        ._current = state,
-                        ._entity = std::move( entityNode ),
-                        ._drawable = std::move( drawable ),
-                        ._modelIndex = state._modelIndex,
-                    };
-                    _entityRecords.emplace( state._entityNumber, std::move( record ) );
+                    _entityRecords.emplace( state._entityNumber, ClientEntityRecordSct{
+                                                                     ._baseline = state,
+                                                                     ._current = state,
+                                                                     ._entity = std::move( entityNode ),
+                                                                     ._drawable = std::move( drawable ),
+                                                                     ._modelIndex = state._modelIndex,
+                                                                 } );
                 } else {
                     found->second._current = state;
                     found->second._entity = std::move( entityNode );
