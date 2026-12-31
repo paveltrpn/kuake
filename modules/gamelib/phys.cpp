@@ -472,8 +472,7 @@ export auto playerApplyUserCmd( PlayerStateSct& state, const sproto::UserCmdSct&
 
     if ( wishSpeed > 0.0f ) {
         const auto invWishSpeed = 1.0f / wishSpeed;
-        wishDir[0] = wish[0] * invWishSpeed;
-        wishDir[1] = wish[1] * invWishSpeed;
+        wishDir = vector3f{ wish[0] * invWishSpeed, wish[1] * invWishSpeed, 0.0f };
     }
 
     if ( wishSpeed > d_maxSpeed ) {
