@@ -72,6 +72,17 @@ requires Numerical<T> struct vector3 final {
         return _data[2];
     }
 
+    [[nodiscard]]
+    auto isFinite() const -> bool {
+        for ( size_t i{}; i < size; ++i ) {
+            if ( !std::isfinite( _data[i] ) ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     auto plus( const self& b ) -> void {
         _data[0] += b._data[0];
         _data[1] += b._data[1];

@@ -766,7 +766,7 @@ public:
     }
 
     auto pointContents( const algebra::vector3f& point ) -> std::expected<int32_t, ResultCodesEnum> {
-        if ( !finiteVector( point ) ) {
+        if ( !point.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
@@ -775,7 +775,7 @@ public:
         }
 
         const auto worldOrigin = algebra::vector3f{ edict( d_worldEntity )->v.origin };
-        if ( !finiteVector( worldOrigin ) ) {
+        if ( !worldOrigin.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
@@ -807,7 +807,7 @@ public:
 
         const auto* selfEntity = edict( self );
         const auto selfView = algebra::vector3f{ selfEntity->v.origin } + algebra::vector3f{ selfEntity->v.view_ofs };
-        if ( !finiteVector( selfView ) ) {
+        if ( !selfView.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
@@ -1396,19 +1396,8 @@ private:
     }
 
     [[nodiscard]]
-    auto finiteVector( const algebra::vector3f& value ) const -> bool {
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
-            if ( !std::isfinite( value[i] ) ) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    [[nodiscard]]
     auto validBounds( const algebra::vector3f& mins, const algebra::vector3f& maxs ) const -> bool {
-        if ( !finiteVector( mins ) || !finiteVector( maxs ) ) {
+        if ( !mins.isFinite() || !maxs.isFinite() ) {
             return false;
         }
 
@@ -1423,7 +1412,7 @@ private:
 
     [[nodiscard]]
     auto validMovementState( const edict_t* entity ) const -> bool {
-        return finiteVector( algebra::vector3f{ entity->v.origin } ) &&
+        return algebra::vector3f{ entity->v.origin }.isFinite() &&
                validBounds( algebra::vector3f{ entity->v.mins }, algebra::vector3f{ entity->v.maxs } );
     }
 
@@ -1488,7 +1477,7 @@ private:
 
         const auto* entity = edict( i );
         const auto view = algebra::vector3f{ entity->v.origin } + algebra::vector3f{ entity->v.view_ofs };
-        if ( !finiteVector( view ) ) {
+        if ( !view.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
@@ -1531,7 +1520,7 @@ private:
         }
 
         auto* entity = edict( entityNumber );
-        if ( !validMovementState( entity ) || !finiteVector( move ) ) {
+        if ( !validMovementState( entity ) || !move.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
@@ -1557,7 +1546,7 @@ private:
                 const auto* enemy = edict( enemyNumber );
                 if ( attempt == 0 && enemyNumber != d_worldEntity ) {
                     const auto enemyOrigin = algebra::vector3f{ enemy->v.origin };
-                    if ( !finiteVector( enemyOrigin ) ) {
+                    if ( !enemyOrigin.isFinite() ) {
                         return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
                     }
 
@@ -1579,7 +1568,7 @@ private:
 
                 const auto& trace = traceResult.value();
                 if ( trace._fraction == 1.0f ) {
-                    if ( !finiteVector( trace._endPos ) ) {
+                    if ( !trace._endPos.isFinite() ) {
                         return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
                     }
 
@@ -1659,7 +1648,7 @@ private:
             return true;
         }
 
-        if ( !finiteVector( traceResult.value()._endPos ) ) {
+        if ( !traceResult.value()._endPos.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
@@ -1784,7 +1773,7 @@ private:
         const auto* goal = edict( goalNumber );
         const auto actorOrigin = algebra::vector3f{ actor->v.origin };
         const auto goalOrigin = algebra::vector3f{ goal->v.origin };
-        if ( !finiteVector( actorOrigin ) || !finiteVector( goalOrigin ) ) {
+        if ( !actorOrigin.isFinite() || !goalOrigin.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
@@ -1949,8 +1938,8 @@ private:
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
-        if ( moveType < d_moveNormal || moveType > d_moveMissile || !finiteVector( start ) || !finiteVector( mins ) ||
-             !finiteVector( maxs ) || !finiteVector( end ) ) {
+        if ( moveType < d_moveNormal || moveType > d_moveMissile || !start.isFinite() || !mins.isFinite() ||
+             !maxs.isFinite() || !end.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
@@ -1961,7 +1950,7 @@ private:
         }
 
         const auto* world = edict( d_worldEntity );
-        if ( !finiteVector( algebra::vector3f{ world->v.origin } ) ) {
+        if ( !algebra::vector3f{ world->v.origin }.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
@@ -2019,11 +2008,11 @@ private:
                 continue;
             }
 
-            if ( !finiteVector( algebra::vector3f{ touch->v.origin } ) ||
-                 !finiteVector( algebra::vector3f{ touch->v.mins } ) ||
-                 !finiteVector( algebra::vector3f{ touch->v.maxs } ) ||
-                 !finiteVector( algebra::vector3f{ touch->v.absmin } ) ||
-                 !finiteVector( algebra::vector3f{ touch->v.absmax } ) ) {
+            if ( !algebra::vector3f{ touch->v.origin }.isFinite() ||
+                 !algebra::vector3f{ touch->v.mins }.isFinite() ||
+                 !algebra::vector3f{ touch->v.maxs }.isFinite() ||
+                 !algebra::vector3f{ touch->v.absmin }.isFinite() ||
+                 !algebra::vector3f{ touch->v.absmax }.isFinite() ) {
                 return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
             }
 
