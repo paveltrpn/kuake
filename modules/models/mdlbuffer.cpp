@@ -1,6 +1,5 @@
 module;
 
-#include <memory>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -25,7 +24,6 @@ import log;
 
 import : mdldef;
 import : anorms;
-import : mdl;
 
 namespace tire {
 
@@ -49,11 +47,12 @@ constexpr auto d_mdlDefaultFrameInterval = float{ 0.1f };
 //   binding 0, offset = i * variantStride           binding 1
 //
 export struct MdlBuffer final {
-    explicit MdlBuffer( std::shared_ptr<Mdl> mdl ) {
+    MdlBuffer( const MdlHeader& header, const std::vector<MdlFrame>& frames, const std::vector<MdlTriangle>& triangles,
+               const std::vector<MdlTexCoord>& texCoords ) {
         //
 
         // Count total frames number.
-        for ( const auto& frame : mdl->frames() ) {
+        for ( const auto& frame : frames ) {
             auto interval = d_mdlDefaultFrameInterval;
             if ( !frame._intervals.empty() && std::isfinite( frame._intervals.front() ) &&
                  frame._intervals.front() > 0.0f ) {
@@ -68,7 +67,7 @@ export struct MdlBuffer final {
             _framesCount += frame._frames.size();
         }
 
-        _frameVertexCount = mdl->header()._numTris * 3;
+        _frameVertexCount = header._numTris * 3;
         _frameBytes = _frameVertexCount * 6 * sizeof( float );
 
         const auto posesSectionSize = _framesCount * _frameBytes;
@@ -79,12 +78,12 @@ export struct MdlBuffer final {
         // Pointer to buffer start position.
         auto stagingMapped = allocate( totalSize );
 
-        fillPosesPart( mdl, stagingMapped );
+        fillPosesPart( header, frames, triangles, stagingMapped );
 
         // Advance buffer mapped pointer to uv data section start.
         stagingMapped = static_cast<char*>( stagingMapped ) + posesSectionSize;
 
-        fillUVPart( mdl, stagingMapped );
+        fillUVPart( header, triangles, texCoords, stagingMapped );
 
         // Blocking copy to device.
         {
@@ -283,16 +282,16 @@ private:
     // Per-pose expanded triangle list, pos3 + normal3 per
     // vertex. Normals come from the anorms table, indexed by each pose
     // vertex normal index (see the alias mdl spec).
-    auto fillPosesPart( std::shared_ptr<Mdl> mdl, void* stagingMapped ) -> void {
+    auto fillPosesPart( const MdlHeader& header, const std::vector<MdlFrame>& frames,
+                        const std::vector<MdlTriangle>& triangles, void* stagingMapped ) -> void {
         //
-        const auto numTris = static_cast<size_t>( mdl->header()._numTris );
-        const auto numVerts = static_cast<size_t>( mdl->header()._numVerts );
-        const auto triangles = mdl->triangles();
+        const auto numTris = static_cast<size_t>( header._numTris );
+        const auto numVerts = static_cast<size_t>( header._numVerts );
 
         // Flatten all poses of all frames into a single pose list.auto poses = std::vector<MdlSimpleFrame>{};
 
         auto poses = std::vector<MdlSimpleFrame>{};
-        for ( const auto& frame : mdl->frames() ) {
+        for ( const auto& frame : frames ) {
             for ( const auto& pose : frame._frames ) {
                 poses.push_back( pose );
             }
@@ -327,7 +326,7 @@ private:
                     const auto& packed = pose._verts[vertexIndex];
 
                     const auto position =
-                        ( algebra::unpackU8( packed._v ) * mdl->header()._scale ) + mdl->header()._translate;
+                        ( algebra::unpackU8( packed._v ) * header._scale ) + header._translate;
 
                     vertexData[corner * 6 + 0] = position[0];
                     vertexData[corner * 6 + 1] = position[1];
@@ -364,11 +363,10 @@ private:
     }
 
     // Frame-invariant UVs, written once for all poses.
-    auto fillUVPart( std::shared_ptr<Mdl> mdl, void* stagingMapped ) -> void {
-        const auto numTris = static_cast<size_t>( mdl->header()._numTris );
-        const auto numVerts = static_cast<size_t>( mdl->header()._numVerts );
-        const auto triangles = mdl->triangles();
-        const auto texCoords = mdl->texCoords();
+    auto fillUVPart( const MdlHeader& header, const std::vector<MdlTriangle>& triangles,
+                     const std::vector<MdlTexCoord>& texCoords, void* stagingMapped ) -> void {
+        const auto numTris = static_cast<size_t>( header._numTris );
+        const auto numVerts = static_cast<size_t>( header._numVerts );
 
         auto* uvData = reinterpret_cast<float*>( stagingMapped );
 
@@ -386,13 +384,13 @@ private:
                 auto texCoord = texCoords[vertexIndex];
 
                 if ( ( triangle._facesFront == 0 ) && ( texCoord._onseam != 0 ) ) {
-                    texCoord._s += mdl->header()._skinWidth / 2;
+                    texCoord._s += header._skinWidth / 2;
                 }
 
                 uvData[( triIndex * 3 + corner ) * 2 + 0] =
-                    ( static_cast<float>( texCoord._s ) + 0.5f ) / static_cast<float>( mdl->header()._skinWidth );
+                    ( static_cast<float>( texCoord._s ) + 0.5f ) / static_cast<float>( header._skinWidth );
                 uvData[( triIndex * 3 + corner ) * 2 + 1] =
-                    ( static_cast<float>( texCoord._t ) + 0.5f ) / static_cast<float>( mdl->header()._skinHeight );
+                    ( static_cast<float>( texCoord._t ) + 0.5f ) / static_cast<float>( header._skinHeight );
             }
         }
     }

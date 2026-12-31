@@ -377,7 +377,7 @@ private:
     }
 
     // One uniform buffer set from the shared descriptor pool. The set itself
-    // dies with the pool (same lifetime as the MdlDrawable skin set).
+    // dies with the pool (same lifetime as the Mdl skin set).
     auto initLightsDescriptorSet() -> void {
         const auto allocInfo = VkDescriptorSetAllocateInfo{
             //

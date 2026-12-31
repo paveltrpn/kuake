@@ -216,7 +216,7 @@ export struct PipelineMdl final : Pipeline {
 
         // ===========================================================================
         // Pipeline layout - one texture sampler descriptor set (set 0, owned per
-        // MdlDrawable) plus the pipeline-owned lights UBO set (set 1), and push
+        // Mdl) plus the pipeline-owned lights UBO set (set 1), and push
         // constants holding projection + view + model matrices (three mat4 = 192
         // bytes, vertex stage) for world-space per-pixel lighting in the shader.
         // ===========================================================================
@@ -397,7 +397,7 @@ private:
     }
 
     // One uniform buffer set from the shared descriptor pool. The set itself
-    // dies with the pool (same lifetime as the MdlDrawable skin set).
+    // dies with the pool (same lifetime as the Mdl skin set).
     auto initLightsDescriptorSet() -> void {
         const auto allocInfo = VkDescriptorSetAllocateInfo{
             //

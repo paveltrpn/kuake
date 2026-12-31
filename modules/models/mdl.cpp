@@ -8,13 +8,20 @@ module;
 #include <cstring>
 #include <expected>
 #include <format>
+#include <memory>
 #include <utility>
+
+#include <vulkan/vulkan.h>
+#include <vulkan/vk_enum_string_helper.h>
 
 export module models : mdl;
 
 import common;
+import context;
+import fileres;
 
 import : mdldef;
+import : mdlbuffer;
 
 namespace tire {
 
@@ -26,8 +33,9 @@ export struct Mdl final {
 public:
     Mdl() = delete;
 
-    Mdl( std::vector<std::byte> mdlData )
-        : _data{ std::move( mdlData ) } {
+    Mdl( std::vector<std::byte> mdlData, std::shared_ptr<Palette> palette, VkDescriptorSetLayout skinLayout )
+        : _data{ std::move( mdlData ) }
+        , _palette{ std::move( palette ) } {
         //
 
         exception::require(
@@ -61,15 +69,28 @@ public:
         _texCoords = parseTexCoords( _mdlHeader._numVerts );
         _triangles = parseTriangles( _mdlHeader._numTris );
         _frames = parseFrames( _mdlHeader._numVerts, _mdlHeader._numFrames );
+
+        _buffer = std::make_unique<MdlBuffer>( _mdlHeader, _frames, _triangles, _texCoords );
+
+        // Skin 0 image 0, expanded to RGBA by the Quake palette.
+        auto image = _skins[0]._images[0];
+        auto skin = QuakeImage{ _mdlHeader._skinWidth, _mdlHeader._skinHeight, std::move( image ), _palette };
+
+        _texture = std::make_unique<TextureImage>( skin );
+
+        initSampler();
+        initDescriptorSet( skinLayout );
     }
 
-    Mdl( const Mdl& other ) = default;
-    Mdl( Mdl&& other ) = default;
+    Mdl( const Mdl& other ) = delete;
+    Mdl( Mdl&& other ) = delete;
 
-    auto operator=( const Mdl& other ) -> Mdl& = default;
-    auto operator=( Mdl&& other ) -> Mdl& = default;
+    auto operator=( const Mdl& other ) -> Mdl& = delete;
+    auto operator=( Mdl&& other ) -> Mdl& = delete;
 
-    ~Mdl() = default;
+    ~Mdl() {
+        vkDestroySampler( Context::instance().device(), _sampler, nullptr );
+    }
 
     [[nodiscard]]
     auto header() const -> MdlHeader {
@@ -101,7 +122,81 @@ public:
         return _frames;
     }
 
+    auto recordLogicalFrameDrawCmd( const VkCommandBuffer cb, const size_t logicalFrame, const float animTime ) -> void {
+        _buffer->recordLogicalFrameDrawCmd( cb, logicalFrame, animTime );
+    }
+
+    [[nodiscard]]
+    auto descriptorSet() const -> VkDescriptorSet {
+        //
+        return _descSet;
+    }
+
 private:
+    // Linear filtering with repeat addressing, mirrors Console font sampling.
+    auto initSampler() -> void {
+        const auto info = VkSamplerCreateInfo{
+            //
+            .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+            .pNext = nullptr,
+            .magFilter = VK_FILTER_LINEAR,
+            .minFilter = VK_FILTER_LINEAR,
+            .mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,
+            .addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+            .addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+            .addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,
+            .mipLodBias = 0.0f,
+            .minLod = 0.0f,
+            .maxLod = VK_LOD_CLAMP_NONE,
+        };
+
+        {
+            const auto err = vkCreateSampler( Context::instance().device(), &info, nullptr, &_sampler );
+            exception::assert( ( err == VK_SUCCESS ), [&]{ return std::format( "failed to create sampler with code {}!",
+                                                                               string_VkResult( err ) ); } );
+        }
+    }
+
+    // Allocates one combined image sampler set from the shared descriptor
+    // pool using the PipelineMdl set layout and writes own sampler + skin
+    // image view into binding 0.
+    auto initDescriptorSet( VkDescriptorSetLayout skinLayout ) -> void {
+        const auto allocInfo = VkDescriptorSetAllocateInfo{
+            //
+            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+            .pNext = nullptr,
+            .descriptorPool = Context::instance().descriptorPool(),
+            .descriptorSetCount = 1,
+            .pSetLayouts = &skinLayout,
+        };
+
+        {
+            const auto err = vkAllocateDescriptorSets( Context::instance().device(), &allocInfo, &_descSet );
+            exception::assert( ( err == VK_SUCCESS ), [&]{ return std::format( "failed to allocate descriptor set with code {}!",
+                                                                               string_VkResult( err ) ); } );
+        }
+
+        const auto imageInfo = VkDescriptorImageInfo{
+            //
+            .sampler = _sampler,
+            .imageView = _texture->view(),
+            .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+        };
+
+        const auto write = VkWriteDescriptorSet{
+            //
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .pNext = nullptr,
+            .dstSet = _descSet,
+            .dstBinding = 0,
+            .descriptorCount = 1,
+            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .pImageInfo = &imageInfo,
+        };
+
+        vkUpdateDescriptorSets( Context::instance().device(), 1, &write, 0, nullptr );
+    }
+
     // DEAR AGENT: introduce a concept for this.
     template <typename T>
     auto read() -> std::pair<T, int> {
@@ -334,6 +429,13 @@ private:
     std::vector<MdlTexCoord> _texCoords{};
     std::vector<MdlTriangle> _triangles{};
     std::vector<MdlFrame> _frames{};
+
+    std::shared_ptr<Palette> _palette{};
+    std::unique_ptr<MdlBuffer> _buffer{};
+    std::unique_ptr<TextureImage> _texture{};
+
+    VkSampler _sampler{ VK_NULL_HANDLE };
+    VkDescriptorSet _descSet{ VK_NULL_HANDLE };
 };
 
 }  // namespace tire

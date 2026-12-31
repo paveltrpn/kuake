@@ -111,7 +111,7 @@ public:
 
 private:
     // Uploads the collected omni lights into the pipeline-owned lights UBO and
-    // binds it as set 1 (set 0 is the per-drawable skin texture set). Same
+    // binds it as set 1 (set 0 is the per-Mdl skin texture set). Same
     // memcmp-guarded write-once behavior as the graph DrawVisitor.
     auto bindLightsUniforms() -> void {
         const auto descSet = _pipeline->lightsDescriptorSet();

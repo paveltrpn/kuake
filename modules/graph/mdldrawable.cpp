@@ -2,16 +2,12 @@ module;
 
 #include <cstddef>
 #include <memory>
-#include <format>
+#include <utility>
 
 #include <vulkan/vulkan.h>
-#include <vulkan/vk_enum_string_helper.h>
 
 export module graph : mdldrawable;
 
-import common;
-import context;
-import fileres;
 import models;
 
 import : leaf;
@@ -25,20 +21,8 @@ namespace tire {
 // NOLINTNEXTLINE(cppcoreguidelines-virtual-class-destructor)
 export struct MdlDrawable final : public Leaf {
 public:
-    MdlDrawable( std::shared_ptr<Mdl> mdl, std::shared_ptr<Palette> palette, VkDescriptorSetLayout skinLayout )
-        : _palette{ std::move( palette ) }
-        , _buffer{ std::make_unique<MdlBuffer>( mdl ) } {
-        const auto& header = mdl->header();
-        auto skins = mdl->skins();
-
-        // Skin 0 image 0, expanded to RGBA by the Quake palette.
-        auto skin = QuakeImage{ header._skinWidth, header._skinHeight, std::move( skins[0]._images[0] ), _palette };
-
-        _texture = std::make_unique<TextureImage>( skin );
-
-        initSampler();
-        initDescriptorSet( skinLayout );
-    }
+    MdlDrawable( std::shared_ptr<Mdl> mdl )
+        : _mdl{ std::move( mdl ) } {}
 
     MdlDrawable( const MdlDrawable& other ) = delete;
     MdlDrawable( MdlDrawable&& other ) = delete;
@@ -46,7 +30,7 @@ public:
     auto operator=( const MdlDrawable& other ) -> MdlDrawable& = delete;
     auto operator=( MdlDrawable&& other ) -> MdlDrawable& = delete;
 
-    ~MdlDrawable() override { vkDestroySampler( Context::instance().device(), _sampler, nullptr ); }
+    ~MdlDrawable() override = default;
 
     auto accept( Visitor& visitor ) -> void override {
         //
@@ -60,86 +44,16 @@ public:
     // Advances only the selected logical frame's pose group and records the draw commands.
     auto draw( const VkCommandBuffer cb, const float dt ) -> void {
         _animTime += dt;
-        _buffer->recordLogicalFrameDrawCmd( cb, _logicalFrame, _animTime );
+        _mdl->recordLogicalFrameDrawCmd( cb, _logicalFrame, _animTime );
     }
 
     [[nodiscard]] auto descriptorSet() const -> VkDescriptorSet {
         //
-        return _descSet;
+        return _mdl->descriptorSet();
     }
 
 private:
-    // Linear filtering with repeat addressing, mirrors Console font sampling.
-    auto initSampler() -> void {
-        const auto info = VkSamplerCreateInfo{
-            //
-            .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
-            .pNext = nullptr,
-            .magFilter = VK_FILTER_LINEAR,
-            .minFilter = VK_FILTER_LINEAR,
-            .mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,
-            .addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,
-            .addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,
-            .addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,
-            .mipLodBias = 0.0f,
-            .minLod = 0.0f,
-            .maxLod = VK_LOD_CLAMP_NONE,
-        };
-
-        {
-            const auto err = vkCreateSampler( Context::instance().device(), &info, nullptr, &_sampler );
-            exception::assert( ( err == VK_SUCCESS ), [&]{ return std::format( "failed to create sampler with code {}!",
-                                                                               string_VkResult( err ) ); } );
-        }
-    }
-
-    // Allocates one combined image sampler set from the shared descriptor
-    // pool using the PipelineMdl set layout and writes own sampler + skin
-    // image view into binding 0.
-    auto initDescriptorSet( VkDescriptorSetLayout skinLayout ) -> void {
-        const auto allocInfo = VkDescriptorSetAllocateInfo{
-            //
-            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
-            .pNext = nullptr,
-            .descriptorPool = Context::instance().descriptorPool(),
-            .descriptorSetCount = 1,
-            .pSetLayouts = &skinLayout,
-        };
-
-        {
-            const auto err = vkAllocateDescriptorSets( Context::instance().device(), &allocInfo, &_descSet );
-            exception::assert( ( err == VK_SUCCESS ), [&]{ return std::format( "failed to allocate descriptor set with code {}!",
-                                                                               string_VkResult( err ) ); } );
-        }
-
-        const auto imageInfo = VkDescriptorImageInfo{
-            //
-            .sampler = _sampler,
-            .imageView = _texture->view(),
-            .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-        };
-
-        const auto write = VkWriteDescriptorSet{
-            //
-            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-            .pNext = nullptr,
-            .dstSet = _descSet,
-            .dstBinding = 0,
-            .descriptorCount = 1,
-            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-            .pImageInfo = &imageInfo,
-        };
-
-        vkUpdateDescriptorSets( Context::instance().device(), 1, &write, 0, nullptr );
-    }
-
-private:
-    std::shared_ptr<Palette> _palette{};
-    std::unique_ptr<MdlBuffer> _buffer{};
-    std::unique_ptr<TextureImage> _texture{};
-
-    VkSampler _sampler{ VK_NULL_HANDLE };
-    VkDescriptorSet _descSet{ VK_NULL_HANDLE };
+    std::shared_ptr<Mdl> _mdl{};
 
     float _animTime{};
     size_t _logicalFrame{};

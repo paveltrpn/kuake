@@ -371,10 +371,14 @@ private:
     [[nodiscard]]
     auto createMdlDrawable( const std::string& model ) -> std::shared_ptr<MdlDrawable> {
         auto mdl = std::shared_ptr<Mdl>{};
+
+        // Search in cache first...
         const auto cached = _mdlCache.find( model );
         if ( cached != _mdlCache.end() ) {
+            // ...found...
             mdl = cached->second;
         } else {
+            //...or load from pack lump...
             auto data = _paks->getLump( model );
             if ( !data.has_value() ) {
                 log::error( "MDL {} not found in loaded paks", model );
@@ -382,18 +386,19 @@ private:
             }
 
             try {
-                mdl = std::make_shared<Mdl>( std::move( *data ) );
+                mdl = std::make_shared<Mdl>( std::move( *data ), _palette, _pipelineMdl->descSetsLayout()[0] );
             } catch ( const exception::bad_value& e ) {
                 log::error( "can't create MDL drawable for {}:\n{}", model, e.what() );
                 return {};
             }
 
+            // ...and store loaded MDL data in cache.
             _mdlCache.emplace( model, mdl );
         }
 
+        // Create a new entity drawable node.
         try {
-            const auto skinLayout = _pipelineMdl->descSetsLayout()[0];
-            return std::make_shared<MdlDrawable>( mdl, _palette, skinLayout );
+            return std::make_shared<MdlDrawable>( mdl );
         } catch ( const exception::bad_value& e ) {
             log::error( "can't create MDL drawable for {}:\n{}", model, e.what() );
             return {};
