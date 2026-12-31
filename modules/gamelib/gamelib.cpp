@@ -867,7 +867,7 @@ public:
         const auto origin = algebra::vector3f{ entity->v.origin };
         const auto mins = origin + algebra::vector3f{ entity->v.mins };
         const auto maxs = origin + algebra::vector3f{ entity->v.maxs };
-        if ( !validBounds( mins, maxs ) ) {
+        if ( !algebra::validBounds( mins, maxs ) ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
@@ -1323,16 +1323,6 @@ private:
     }
 
     [[nodiscard]]
-    auto unsignedValue( float value, double maximum ) const -> std::optional<uint32_t> {
-        const auto wideValue = static_cast<double>( value );
-        if ( !std::isfinite( value ) || std::trunc( wideValue ) != wideValue || wideValue < 0.0 ||
-             wideValue > maximum ) {
-            return std::nullopt;
-        }
-        return static_cast<uint32_t>( wideValue );
-    }
-
-    [[nodiscard]]
     auto makeEntityState( const edict_t* entity, size_t entityNumber, uint32_t frameLimit ) const
         -> std::optional<sproto::EntityStateSct> {
         if ( entityNumber > std::numeric_limits<uint32_t>::max() ) {
@@ -1396,35 +1386,9 @@ private:
     }
 
     [[nodiscard]]
-    auto validBounds( const algebra::vector3f& mins, const algebra::vector3f& maxs ) const -> bool {
-        if ( !mins.isFinite() || !maxs.isFinite() ) {
-            return false;
-        }
-
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
-            if ( mins[i] > maxs[i] ) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    [[nodiscard]]
     auto validMovementState( const edict_t* entity ) const -> bool {
         return algebra::vector3f{ entity->v.origin }.isFinite() &&
-               validBounds( algebra::vector3f{ entity->v.mins }, algebra::vector3f{ entity->v.maxs } );
-    }
-
-    [[nodiscard]]
-    auto int32Value( float value ) const -> std::optional<int32_t> {
-        const auto wideValue = static_cast<double>( value );
-        if ( !std::isfinite( value ) || wideValue < static_cast<double>( std::numeric_limits<int32_t>::lowest() ) ||
-             wideValue > static_cast<double>( std::numeric_limits<int32_t>::max() ) ) {
-            return std::nullopt;
-        }
-
-        return static_cast<int32_t>( value );
+               algebra::validBounds( algebra::vector3f{ entity->v.mins }, algebra::vector3f{ entity->v.maxs } );
     }
 
     auto newCheckClient() -> std::expected<int32_t, ResultCodesEnum> {
@@ -1747,8 +1711,8 @@ private:
 
         const auto* entity = edict( entityNumber );
         const auto* goal = edict( goalNumber );
-        if ( !validBounds( algebra::vector3f{ entity->v.absmin }, algebra::vector3f{ entity->v.absmax } ) ||
-             !validBounds( algebra::vector3f{ goal->v.absmin }, algebra::vector3f{ goal->v.absmax } ) ) {
+        if ( !algebra::validBounds( algebra::vector3f{ entity->v.absmin }, algebra::vector3f{ entity->v.absmax } ) ||
+             !algebra::validBounds( algebra::vector3f{ goal->v.absmin }, algebra::vector3f{ goal->v.absmax } ) ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
@@ -2092,65 +2056,6 @@ private:
     auto clearEntityVars( edict_t* entity ) -> void {
         //
         std::memset( &entity->v, 0, _progData->numEntityFields() * sizeof( uint32_t ) );
-    }
-
-    [[nodiscard]]
-    auto parseFloatValue( std::string_view text ) const -> std::optional<float> {
-        while ( !text.empty() && std::isspace( static_cast<unsigned char>( text.front() ) ) != 0 ) {
-            text.remove_prefix( 1 );
-        }
-        while ( !text.empty() && std::isspace( static_cast<unsigned char>( text.back() ) ) != 0 ) {
-            text.remove_suffix( 1 );
-        }
-
-        if ( text.empty() ) {
-            return std::nullopt;
-        }
-
-        auto value = 0.0f;
-        const auto* begin = text.data();
-        const auto* end = begin + text.size();
-        const auto result = std::from_chars( begin, end, value, std::chars_format::general );
-        if ( result.ec != std::errc{} || result.ptr != end || !std::isfinite( value ) ) {
-            return std::nullopt;
-        }
-
-        return value;
-    }
-
-    [[nodiscard]]
-    auto parseVectorValue( std::string_view text ) const -> std::optional<algebra::vector3f> {
-        auto value = algebra::vector3f{};
-        auto cursor = size_t{};
-
-        const auto skipWhitespace = [&text, &cursor]() -> void {
-            while ( cursor < text.size() && std::isspace( static_cast<unsigned char>( text[cursor] ) ) != 0 ) {
-                ++cursor;
-            }
-        };
-
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
-            skipWhitespace();
-            if ( cursor >= text.size() ) {
-                return std::nullopt;
-            }
-
-            const auto* begin = text.data() + cursor;
-            const auto* end = text.data() + text.size();
-            const auto result = std::from_chars( begin, end, value[i], std::chars_format::general );
-            if ( result.ec != std::errc{} || result.ptr == begin || !std::isfinite( value[i] ) ) {
-                return std::nullopt;
-            }
-
-            cursor = static_cast<size_t>( result.ptr - text.data() );
-        }
-
-        skipWhitespace();
-        if ( cursor != text.size() ) {
-            return std::nullopt;
-        }
-
-        return value;
     }
 
     [[nodiscard]]

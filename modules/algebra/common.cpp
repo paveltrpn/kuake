@@ -36,6 +36,23 @@ constexpr auto radToDeg( T rad ) -> T {
     return rad * ( d_half_circle<T> / std::numbers::pi_v<T> );
 }
 
+export template <IsVector V>
+auto validBounds( const V& mins, const V& maxs ) -> bool {
+    for ( size_t i{}; i < V::size; ++i ) {
+        if ( !std::isfinite( mins[i] ) || !std::isfinite( maxs[i] ) ) {
+            return false;
+        }
+    }
+
+    for ( size_t i{}; i < V::size; ++i ) {
+        if ( mins[i] > maxs[i] ) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /**
  * Component-wise sum with the scalar on the left.
  */
