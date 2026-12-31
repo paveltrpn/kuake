@@ -106,8 +106,8 @@ export struct MdlBuffer final {
         vmaDestroyBuffer( Context::instance().allocator(), _stagingBuffer, _stagingAllocation );
 
         // TODO: remove it?
-        // _stagingBuffer = VK_NULL_HANDLE;
-        // _stagingAllocation = VK_NULL_HANDLE;
+        _stagingBuffer = VK_NULL_HANDLE;
+        _stagingAllocation = VK_NULL_HANDLE;
     }
 
     MdlBuffer( const MdlBuffer& other ) = delete;
