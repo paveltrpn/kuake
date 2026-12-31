@@ -1117,7 +1117,7 @@ public:
             return false;
         }
 
-        entity->v.origin[i] = trace._endPos[i];
+        writeOrigin( entity, trace._endPos );
 
         const auto linkResult = linkEdict( self );
         if ( linkResult != ResultCodesEnum::QCVM_OK ) {

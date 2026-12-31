@@ -8,8 +8,11 @@ module;
 export module protocol : protocol;
 
 import common;
+import algebra;
 
 namespace tire {
+
+using namespace algebra;
 
 // Quake network protocol constants and wire structures.
 
@@ -296,8 +299,8 @@ export constexpr auto d_teBeam = uint8_t{ 13 };
 // PGM 01/21/97
 
 struct entity_state_s {
-    vec3_t origin;
-    vec3_t angles;
+    vector3f origin;
+    vector3f angles;
     unsigned short modelindex;  //johnfitz -- was int
     unsigned short frame;       //johnfitz -- was int
     unsigned char colormap;     //johnfitz -- was int
@@ -310,7 +313,7 @@ struct entity_state_s {
 export using entity_state_t = entity_state_s;
 
 struct usercmd_s {
-    vec3_t viewangles;
+    vector3f viewangles;
 
     // intended velocities
     float forwardmove;

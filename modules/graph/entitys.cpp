@@ -6,8 +6,11 @@ export module graph : entitys;
 
 import common;
 import protocol;
+import algebra;
 
 namespace tire {
+
+using namespace algebra;
 
 constexpr auto d_maxClipPlanes = int32_t{ 11 };
 
@@ -22,7 +25,7 @@ struct lightcache_s {
     // < 0: black surface; == 0: no cache; > 0: 1+index of surface
     int surfidx;
 
-    vec3_t pos;
+    vector3f pos;
     short ds;
     short dt;
 };
@@ -56,10 +59,10 @@ struct entity_s {
     entity_state_t baseline;  // to fill in defaults in updates
 
     double msgtime;         // time of last update
-    vec3_t msg_origins[2];  // last two updates (0 is newest)
-    vec3_t origin;
-    vec3_t msg_angles[2];  // last two updates (0 is newest)
-    vec3_t angles;
+    vector3f msg_origins[2];  // last two updates (0 is newest)
+    vector3f origin;
+    vector3f msg_angles[2];  // last two updates (0 is newest)
+    vector3f angles;
     struct qmodel_s* model;  // NULL = no model
     int frame;
     float syncbase;  // for client-side animations
@@ -82,15 +85,15 @@ struct entity_s {
     short currentpose;      //johnfitz -- animation lerping
                             //	short					futurepose;		//johnfitz -- animation lerping
     float movelerpstart;    //johnfitz -- transform lerping
-    vec3_t previousorigin;  //johnfitz -- transform lerping
-    vec3_t currentorigin;   //johnfitz -- transform lerping
-    vec3_t previousangles;  //johnfitz -- transform lerping
-    vec3_t currentangles;   //johnfitz -- transform lerping
+    vector3f previousorigin;  //johnfitz -- transform lerping
+    vector3f currentorigin;   //johnfitz -- transform lerping
+    vector3f previousangles;  //johnfitz -- transform lerping
+    vector3f currentangles;   //johnfitz -- transform lerping
 
     lightcache_t lightcache;  // alias light trace cache
 
     float traildelay;  // time left until next particle trail update
-    vec3_t trailorg;   // previous particle trail point
+    vector3f trailorg;   // previous particle trail point
 };
 
 export using entity_t = entity_s;
@@ -99,8 +102,8 @@ export using entity_t = entity_s;
 struct refdef_s {
     vrect_t vrect;  // subwindow in video for refresh
                     // FIXME: not need vrect next field here?
-    vec3_t vieworg;
-    vec3_t viewangles;
+    vector3f vieworg;
+    vector3f viewangles;
 
     float basefov;
     float fov_x, fov_y;

@@ -1,15 +1,10 @@
 module;
 
 #include <cstdint>
-#include <cstdlib>
 
 export module common : quaketypes;
 
-import algebra;
-
 namespace tire {
-
-using namespace algebra;
 
 export using byte = uint8_t;
 export using qboolean = int32_t;
@@ -18,8 +13,6 @@ export using func_t = int;
 export using string_t = int;
 
 export using vec_t = float;
-
-export using vec3_t = vec_t[3];
 
 export struct vrect_s {
     int32_t x;

@@ -6,8 +6,11 @@ module;
 export module progdat : progdef;
 
 import common;
+import algebra;
 
 namespace tire {
+
+using namespace algebra;
 
 export struct QCVMHeaderSct {
     // QuakeC program format version (version 6 in vanilla).
@@ -127,14 +130,14 @@ export struct globalvars_s {
     float parm14;
     float parm15;
     float parm16;
-    vec3_t v_forward;
-    vec3_t v_up;
-    vec3_t v_right;
+    vector3f v_forward;
+    vector3f v_up;
+    vector3f v_right;
     float trace_allsolid;
     float trace_startsolid;
     float trace_fraction;
-    vec3_t trace_endpos;
-    vec3_t trace_plane_normal;
+    vector3f trace_endpos;
+    vector3f trace_plane_normal;
     float trace_plane_dist;
     int trace_ent;
     float trace_inopen;
@@ -156,25 +159,25 @@ export using globalvars_t = globalvars_s;
 
 export struct entvars_s {
     float modelindex;
-    vec3_t absmin;
-    vec3_t absmax;
+    vector3f absmin;
+    vector3f absmax;
     float ltime;
     float movetype;
     float solid;
-    vec3_t origin;
-    vec3_t oldorigin;
-    vec3_t velocity;
-    vec3_t angles;
-    vec3_t avelocity;
-    vec3_t punchangle;
+    vector3f origin;
+    vector3f oldorigin;
+    vector3f velocity;
+    vector3f angles;
+    vector3f avelocity;
+    vector3f punchangle;
     string_t classname;
     string_t model;
     float frame;
     float skin;
     float effects;
-    vec3_t mins;
-    vec3_t maxs;
-    vec3_t size;
+    vector3f mins;
+    vector3f maxs;
+    vector3f size;
     func_t touch;
     func_t use;
     func_t think;
@@ -195,13 +198,13 @@ export struct entvars_s {
     float takedamage;
     int chain;
     float deadflag;
-    vec3_t view_ofs;
+    vector3f view_ofs;
     float button0;
     float button1;
     float button2;
     float impulse;
     float fixangle;
-    vec3_t v_angle;
+    vector3f v_angle;
     float idealpitch;
     string_t netname;
     int enemy;
@@ -225,7 +228,7 @@ export struct entvars_s {
     float dmg_save;
     int dmg_inflictor;
     int owner;
-    vec3_t movedir;
+    vector3f movedir;
     string_t message;
     float sounds;
     string_t noise;

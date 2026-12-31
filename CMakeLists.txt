@@ -82,6 +82,7 @@ kuake_module(io       BASE_DIR modules
 
 kuake_module(progdat BASE_DIR modules
                      DEPS common
+                     algebra
                      log
 )
 
@@ -150,6 +151,7 @@ kuake_module(fileres BASE_DIR modules
 
 kuake_module(protocol BASE_DIR modules
                           DEPS common
+                          algebra
 )
 
 kuake_module(models       BASE_DIR modules
