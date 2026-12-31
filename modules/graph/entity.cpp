@@ -26,6 +26,11 @@ export struct Entity : public Group {
 public:
     Entity() = default;
 
+    explicit Entity( const entity_t& entity )
+        : _entity{ entity } {
+        //
+    }
+
     Entity( const Entity& other ) = delete;
     Entity( Entity&& other ) = delete;
 

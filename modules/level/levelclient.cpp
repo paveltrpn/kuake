@@ -157,14 +157,11 @@ export struct LevelClient final : Level {
                 return false;
             }
 
-            auto entityNode = std::make_shared<Entity>();
-            auto entityData = entity_t{};
-            for ( size_t i{}; i < entity._origin.size(); ++i ) {
-                entityData.origin[i] = entity._origin[i];
-                entityData.angles[i] = entity._angles[i];
-            }
+            auto entityNode = std::make_shared<Entity>( entity_t{
+                .origin = entity._origin,
+                .angles = entity._angles,
+            } );
 
-            entityNode->setEntity( entityData );
             entityNode->attach( drawable );
 
             _bspStateGroup->attach( entityNode );
@@ -188,14 +185,11 @@ export struct LevelClient final : Level {
 
         drawable->setLogicalFrame( static_cast<size_t>( entity._frame ) );
 
-        auto entityNode = std::make_shared<Entity>();
-        auto entityData = entity_t{};
-        for ( size_t i{}; i < entity._origin.size(); ++i ) {
-            entityData.origin[i] = entity._origin[i];
-            entityData.angles[i] = entity._angles[i];
-        }
+        auto entityNode = std::make_shared<Entity>( entity_t{
+            .origin = entity._origin,
+            .angles = entity._angles,
+        } );
 
-        entityNode->setEntity( entityData );
         entityNode->attach( drawable );
 
         _mdlStateGroup->attach( entityNode );
@@ -228,6 +222,7 @@ export struct LevelClient final : Level {
         }
 
         _modelPrecaches.assign( models.begin(), models.end() );
+
         return true;
     }
 
@@ -238,6 +233,7 @@ export struct LevelClient final : Level {
 
         auto& record = _entityRecords[baseline._entityNumber];
         record._baseline = baseline;
+
         return true;
     }
 
@@ -255,7 +251,9 @@ export struct LevelClient final : Level {
             }
 
             auto found = _entityRecords.find( state._entityNumber );
+
             auto createNode = found == _entityRecords.end();
+
             if ( found != _entityRecords.end() ) {
                 if ( !found->second._entity && !found->second._drawable ) {
                     createNode = true;
@@ -271,8 +269,11 @@ export struct LevelClient final : Level {
                 }
 
                 auto entityNode = std::make_shared<Entity>();
+
                 applyEntityState( entityNode, drawable, state );
+
                 entityNode->attach( drawable );
+
                 _mdlStateGroup->attach( entityNode );
 
                 if ( found == _entityRecords.end() ) {
@@ -302,12 +303,14 @@ export struct LevelClient final : Level {
                 }
 
                 drawable->setLogicalFrame( static_cast<size_t>( state._frame ) );
+
                 record._entity->detach( record._drawable.get() );
                 record._entity->attach( drawable );
                 record._drawable = std::move( drawable );
             }
 
             applyEntityState( record._entity, record._drawable, state );
+
             record._current = state;
             record._modelIndex = state._modelIndex;
         }
