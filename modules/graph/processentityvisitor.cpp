@@ -13,6 +13,9 @@ import : matrixstack;
 
 namespace tire {
 
+// Traverse trough Entity nodes and upadte entity related data for
+// correct rendering.
+
 export struct ProcessEntityVisitor final : public Visitor {
 public:
 };

@@ -41,8 +41,33 @@ public:
         visitor.apply( *this );
     }
 
+    auto matrix() const -> matrix4f {
+        //
+        return _matrix;
+    }
+
+    auto setMatrix( const matrix4f& matrix ) -> void {
+        //
+        _matrix = matrix;
+    }
+
+    auto entity() const -> matrix4f {
+        //
+        return _matrix;
+    }
+
+    auto setEntity( const entity_t& entity ) -> void {
+        //
+        _entity = entity;
+    }
+
+    // When entity data updated this function need to be called.
+    // Update a node matrix according to entity data.
+    auto syncMatrixWithEntity() -> void {}
+
 private:
     matrix4f _matrix{};
+    entity_t _entity{};
 };
 
 }  // namespace tire

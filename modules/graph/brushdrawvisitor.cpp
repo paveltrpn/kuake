@@ -15,6 +15,7 @@ import : light;
 import : group;
 import : stategroup;
 import : transformgroup;
+import : entity;
 
 namespace tire {
 
@@ -60,7 +61,14 @@ public:
         _stack.pop();
     }
 
-    // Acyclic dispatch: only BrushDrawable leaves are drawn.
+    auto apply( Entity& node ) -> void override {
+        _stack.push( node.matrix() );
+
+        node.traverse( *this );
+
+        _stack.pop();
+    }
+
     auto apply( Leaf& node ) -> void override {
         auto brushNode = dynamic_cast<BrushDrawable*>( &node );
 
@@ -71,8 +79,6 @@ public:
         apply( *brushNode );
     }
 
-    // The actual draw command for this node type: descriptor set, push
-    // constants and the whole map draw.
     auto apply( BrushDrawable& node ) -> void {
         const auto model = _stack.top();
 
