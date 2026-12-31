@@ -401,7 +401,7 @@ auto PF_traceline( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     }
 
     const auto moveType = static_cast<int32_t>( moveTypeValue );
-    const auto passingEntity = G_INT( vm, d_ofsParm3 );
+    const auto passingEntity = vm->_progData->globalsTyped()->self;
     const auto traceResult = gm->traceLine( start, end, moveType, passingEntity );
     if ( !traceResult.has_value() ) {
         return traceResult.error();

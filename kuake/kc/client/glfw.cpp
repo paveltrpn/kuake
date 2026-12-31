@@ -379,7 +379,7 @@ auto KuakeClient::terminateWindow() -> void {
 auto KuakeClient::initWindowAndContext() -> void {
     {
         const auto r = glfwInit();
-        exception::require( r == GLFW_TRUE, [&]{ return "can't init GLFW"; }, exception::ErrCode::RENDER );
+        exception::require( r == GLFW_TRUE, [&] { return "can't init GLFW"; }, exception::ErrCode::RENDER );
     }
 
     glfwSetErrorCallback( []( int, const char* err_str ) -> void {
@@ -398,11 +398,11 @@ auto KuakeClient::initWindowAndContext() -> void {
     const auto windowTitle = tire::EngineControl::cvar()->_application_name._string;
     _window = glfwCreateWindow( width, height, windowTitle.c_str(), nullptr, nullptr );
 
-    exception::require( _window != nullptr, [&]{ return "can't init window"; }, exception::ErrCode::RENDER );
+    exception::require( _window != nullptr, [&] { return "can't init window"; }, exception::ErrCode::RENDER );
 
     // Grab the cursor for mouse look: the pointer is hidden and locked
     // to the window, the cursor callback reports raw position deltas.
-    glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_DISABLED );
+    //glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_DISABLED );
 
 #ifdef SURFACE_X11
     tire::log::info( "glfw platform X11 is used!" );

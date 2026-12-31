@@ -61,14 +61,16 @@ auto KuakeServer::loop() -> int {
 }
 
 auto KuakeServer::advanceGame( float tickDt ) -> void {
-    const auto result = _level->runFrame( tickDt );
-    if ( result != ResultCodesEnum::QCVM_OK ) {
-        log::error( "QC frame failed: {}", resultString( result ) );
-        _isRun = false;
-        return;
+    if ( !_gameFaulted ) {
+        const auto result = _level->runFrame( tickDt );
+        if ( result != ResultCodesEnum::QCVM_OK ) {
+            log::error( "QC frame failed: {}; simulation paused", resultString( result ) );
+            _gameFaulted = true;
+        } else {
+            _playerState = _level->playerState();
+        }
     }
 
-    _playerState = _level->playerState();
     sendSnapshot( _lastMoveSequence );
 }
 

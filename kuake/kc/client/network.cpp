@@ -31,6 +31,10 @@ auto KuakeClient::sendSpawnMe() -> void {
 }
 
 auto KuakeClient::sendKeepAlive( double now ) -> void {
+    if ( _session.status() != NetSessionStatus::CONNECTED ) {
+        return;
+    }
+
     if ( now - static_cast<double>( _clientState._lastKeepaliveSentTime ) >=
          sproto::d_keepaliveDelayMilliseconds / 1000.0 ) {
         _clientState._sendBuffer.flush();
@@ -40,6 +44,7 @@ auto KuakeClient::sendKeepAlive( double now ) -> void {
         _clientState._sendBuffer.writeFloat( static_cast<float>( now ) );
 
         _session.trySend( _clientState._sendBuffer.data() );
+        _clientState._lastKeepaliveSentTime = static_cast<float>( now );
     }
 }
 

@@ -2258,12 +2258,41 @@ private:
         entity->v.flags = static_cast<float>( flags );
     }
 
-    auto runGlobal( func_t function ) -> ResultCodesEnum {
-        if ( function <= 0 ) {
-            return ResultCodesEnum::QCVM_INVALID_FUNCTION;
+    auto logExecutionFailure( ResultCodesEnum result, func_t requestedFunction ) -> void {
+        const char* requestedFunctionName = "unavailable";
+        if ( requestedFunction > 0 && static_cast<size_t>( requestedFunction ) < _progData->functions().size() ) {
+            const auto& function = _progData->functions()[static_cast<size_t>( requestedFunction )];
+            requestedFunctionName = _vm.stringFromOffset( function._ofsName );
         }
 
-        return _vm.run( static_cast<uint32_t>( function ) );
+        const char* activeFunctionName = "unavailable";
+        if ( _vm._currentFunction != nullptr ) {
+            activeFunctionName = _vm.stringFromOffset( _vm._currentFunction->_ofsName );
+        }
+
+        auto statementIndex = std::string{ "unavailable" };
+        if ( _vm._currentStatement != nullptr ) {
+            statementIndex = std::to_string( _vm._currentStatementIndex );
+        }
+
+        const auto self = _progData->globalsTyped()->self;
+        log::error( "QC execution failed: result {}, requested function {}, active function {}, statement {}, self {}",
+                    resultString( result ), requestedFunctionName, activeFunctionName, statementIndex, self );
+    }
+
+    auto runGlobal( func_t function ) -> ResultCodesEnum {
+        if ( function <= 0 ) {
+            const auto result = ResultCodesEnum::QCVM_INVALID_FUNCTION;
+            logExecutionFailure( result, function );
+            return result;
+        }
+
+        const auto result = _vm.run( static_cast<uint32_t>( function ) );
+        if ( result != ResultCodesEnum::QCVM_OK ) {
+            logExecutionFailure( result, function );
+        }
+
+        return result;
     }
 
     auto runThink( int32_t entityNumber, float dt ) -> std::expected<bool, ResultCodesEnum> {
@@ -2280,7 +2309,10 @@ private:
         }
 
         if ( entity->v.think == 0 ) {
-            return std::unexpected( ResultCodesEnum::QCVM_INVALID_FUNCTION );
+            const auto result = ResultCodesEnum::QCVM_INVALID_FUNCTION;
+            _progData->globalsTyped()->self = entityNumber;
+            logExecutionFailure( result, entity->v.think );
+            return std::unexpected( result );
         }
 
         entity->oldthinktime = thinkTime;
@@ -2294,6 +2326,7 @@ private:
 
         const auto result = _vm.run( static_cast<uint32_t>( entity->v.think ) );
         if ( result != ResultCodesEnum::QCVM_OK ) {
+            logExecutionFailure( result, entity->v.think );
             return std::unexpected( result );
         }
 

@@ -119,8 +119,10 @@ private:
             case sproto::d_clcMove: {
                 const auto [cmd, _] = sproto::decodeUserCmd( payload );
 
-                _level->submitUserCmd( cmd );
-                _lastMoveSequence = cmd._sequence;
+                if ( !_gameFaulted ) {
+                    _level->submitUserCmd( cmd );
+                    _lastMoveSequence = cmd._sequence;
+                }
 
                 break;
             }
@@ -207,6 +209,7 @@ private:
     // Cached DTO of the player edict used only by the snapshot encoder.
     PlayerStateSct _playerState{};
     uint32_t _lastMoveSequence{};
+    bool _gameFaulted{ false };
 
     // Time reading of the previous loop iteration, the base for the
     // measured tick dt fed to the physics step.
