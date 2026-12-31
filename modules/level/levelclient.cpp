@@ -106,12 +106,37 @@ export struct LevelClient final : Level {
         _palette.reset();
         _levelGraph.reset();
         _bsp.reset();
+
+        _totalEntitiesCount = 0;
+        _mdlEntitiesCount = 0;
+        _bspEntitiesCount = 0;
+        _spriteEntitiesCount = 0;
     }
 
     [[nodiscard]]
     auto camera() const -> std::shared_ptr<View> {
         //
         return _camera;
+    }
+
+    [[nodiscard]]
+    auto totalEntitiesCount() const -> size_t {
+        return _totalEntitiesCount;
+    }
+
+    [[nodiscard]]
+    auto mdlEntitiesCount() const -> size_t {
+        return _mdlEntitiesCount;
+    }
+
+    [[nodiscard]]
+    auto bspEntitiesCount() const -> size_t {
+        return _bspEntitiesCount;
+    }
+
+    [[nodiscard]]
+    auto spriteEntitiesCount() const -> size_t {
+        return _spriteEntitiesCount;
     }
 
     auto spawnStatic( const sproto::StaticEntitySct& entity ) -> bool {
@@ -322,11 +347,20 @@ export struct LevelClient final : Level {
         _camera->traverse( dt );
 
         if ( !_levelGraph ) {
+            _totalEntitiesCount = 0;
+            _mdlEntitiesCount = 0;
+            _bspEntitiesCount = 0;
+        _spriteEntitiesCount = 0;
             return;
         }
 
         auto processEntityVisitor = ProcessEntityVisitor{};
         _levelGraph->accept( processEntityVisitor );
+
+        _totalEntitiesCount = processEntityVisitor.totalEntitiesCount();
+        _mdlEntitiesCount = processEntityVisitor.mdlEntitiesCount();
+        _bspEntitiesCount = processEntityVisitor.bspEntitiesCount();
+        _spriteEntitiesCount = processEntityVisitor.spriteEntitiesCount();
 
         auto lightVisitor = LightCollectorVisitor{};
         _levelGraph->accept( lightVisitor );
@@ -370,6 +404,8 @@ private:
 
     [[nodiscard]]
     auto createMdlDrawable( const std::string& model ) -> std::shared_ptr<MdlDrawable> {
+        // log::debug( "request create mdl drawable \"{}\"", model );
+
         auto mdl = std::shared_ptr<Mdl>{};
 
         // Search in cache first...
@@ -515,6 +551,11 @@ private:
 
     // Graph.
     std::shared_ptr<Locale> _levelGraph{};
+
+    size_t _totalEntitiesCount{};
+    size_t _mdlEntitiesCount{};
+    size_t _bspEntitiesCount{};
+    size_t _spriteEntitiesCount{};
 
     std::shared_ptr<StateGroup> _bspStateGroup{};
     std::shared_ptr<StateGroup> _mdlStateGroup{};

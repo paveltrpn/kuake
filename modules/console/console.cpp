@@ -145,6 +145,13 @@ export struct Console
         _keepaliveLastTime = lastTime;
     }
 
+    auto entitiesData( size_t total, size_t mdl, size_t bsp, size_t sprite ) -> void override {
+        _totalEntitiesCount = total;
+        _mdlEntitiesCount = mdl;
+        _bspEntitiesCount = bsp;
+        _spriteEntitiesCount = sprite;
+    }
+
     auto snapshotData( bool valid, uint32_t sequence, float serverTime, algebra::vector3f origin,
                        algebra::vector3f velocity, algebra::vector3f viewAngles ) -> void override {
         //
@@ -268,15 +275,16 @@ export struct Console
             createBlock( -43.2f, 32.0f, page, snapshotLines );
         }
 
-        // PAGE_2: placeholder labels.
+        // PAGE_2: entity metrics.
         {
             const auto page = ConsolePagesList::PAGE_2;
 
-            const auto b1Strings = std::array<std::string, 2>{ "page 2", "placeholder" };
+            const auto b1Strings = std::array<std::string, 5>{ "MODEL ENTITIES",
+                                                               std::format( "total  : {:6}", _totalEntitiesCount ),
+                                                               std::format( "mdl    : {:6}", _mdlEntitiesCount ),
+                                                               std::format( "bsp    : {:6}", _bspEntitiesCount ),
+                                                               std::format( "sprite : {:6}", _spriteEntitiesCount ) };
             createBlock( -44.0f, 44.0f, page, b1Strings );
-
-            const auto b2Strings = std::array<std::string, 2>{ "page 2", "placeholder" };
-            createBlock( -44.0f, 22.0f, page, b2Strings );
         }
 
         // BLANK: most bottom page.

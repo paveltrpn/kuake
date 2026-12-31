@@ -29,6 +29,7 @@ export struct ConsoleData {
     virtual auto cameraAnglesData( float azimuth, float elevation ) -> void = 0;
     virtual auto eyeVectorData( algebra::vector3f eye ) -> void = 0;
     virtual auto keepaliveData( size_t count, float lastTime ) -> void = 0;
+    virtual auto entitiesData( size_t total, size_t mdl, size_t bsp, size_t sprite ) -> void = 0;
     virtual auto snapshotData( bool valid, uint32_t sequence, float serverTime,
                                algebra::vector3f origin, algebra::vector3f velocity,
                                algebra::vector3f viewAngles ) -> void = 0;
@@ -42,6 +43,11 @@ protected:
 
     size_t _keepaliveCount{};
     float _keepaliveLastTime{};
+
+    size_t _totalEntitiesCount{};
+    size_t _mdlEntitiesCount{};
+    size_t _bspEntitiesCount{};
+    size_t _spriteEntitiesCount{};
 
     bool _snapshotValid{};
     uint32_t _snapshotSequence{};

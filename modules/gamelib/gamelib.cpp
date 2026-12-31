@@ -78,6 +78,20 @@ constexpr auto d_checkClientRefresh = float{ 0.1f };
 
 auto gameLibStateCallback( QCVM* vm, float frame, int32_t think, void* user ) -> ResultCodesEnum;
 
+// Quake/Ironwail distinguishes these practical entities categories:
+// - World entity — entity/edict 0, representing the BSP world (cl_entities[0] in cl_parse.c:423).
+//
+// - Dynamic/server entities — numbered edicts such as monsters, doors, items, projectiles,
+//   and players. They receive a baseline followed by delta updates in SV_WriteEntitiesToClient (sv_main.c:692).
+//
+// - Static entities — created with makestatic, transmitted once during signon,
+//   then freed on the server (pr_cmds.c:1593, pr_cmds.c:1677).
+//
+// - Temporary entities (TEnts) — short-lived client-side effects such as explosions,
+//   spikes, and lightning beams (cl_tent.c:270).
+//
+// - View entity/viewmodel — the local first-person weapon, stored separately as cl.viewent (client.h:241).
+
 // ============================================================================
 // ============== GameLib =====================================================
 // ============================================================================

@@ -65,6 +65,8 @@ auto KuakeClient::updateScreen() -> void {
     _console->cameraAnglesData( _level->camera()->azimuth(), _level->camera()->elevation() );
     _console->eyeVectorData( _level->camera()->look() );
     _console->keepaliveData( _clientState._keepaliveCount, _clientState._lastKeepaliveTime );
+    _console->entitiesData( _level->totalEntitiesCount(), _level->mdlEntitiesCount(), _level->bspEntitiesCount(),
+                            _level->spriteEntitiesCount() );
 
     if ( _clientState._lastSnapshot.has_value() ) {
         const auto& snapshot = _clientState._lastSnapshot.value();
