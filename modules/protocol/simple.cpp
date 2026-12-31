@@ -40,7 +40,10 @@ export constexpr auto d_serverHost = std::string_view{ "127.0.0.1" };
 export constexpr auto d_serverPort = uint16_t{ 45454 };
 
 export constexpr auto d_serverTickMilliseconds = double{ 16.0 };
-export constexpr auto d_serverKeepaliveTimeoutSeconds = double{ 30.0 };
+export constexpr auto d_serverKeepaliveTimeoutSeconds = double{ 5.0 };
+
+// Long live server. For debug.
+export constexpr auto d_serverKeepaliveTimeoutSecondsDEBUG = double{ 60.0 };
 
 export struct MoveIntentSct {
     bool _forward{ false };

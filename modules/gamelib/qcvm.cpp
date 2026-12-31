@@ -117,15 +117,40 @@ public:
 
         auto globals = _progData->globals();
 
+        _currentStatement = nullptr;
+        _eval = {};
+
+        if ( _currentStatementIndex < 0 ||
+             static_cast<size_t>( _currentStatementIndex ) >= _progData->statements().size() ) {
+            return ResultCodesEnum::QCVM_INVALID_PROGS;
+        }
+
         _currentStatement = &_progData->statements()[_currentStatementIndex];
-        _eval[0] = reinterpret_cast<QCVMEval*>( &globals[_currentStatement->_vars[0]] );
-        _eval[1] = reinterpret_cast<QCVMEval*>( &globals[_currentStatement->_vars[1]] );
-        _eval[2] = reinterpret_cast<QCVMEval*>( &globals[_currentStatement->_vars[2]] );
+
+        const auto opcode = static_cast<OpcodeEnum>( _currentStatement->_opcode );
+        if ( opcode >= OpcodeEnum::NUM_OPCODES ) {
+            return ResultCodesEnum::QCVM_INVALID_OPCODE;
+        }
+
+        auto operandCount = _eval.size();
+        if ( opcode == OpcodeEnum::OPCODE_GOTO ) {
+            operandCount = 0;
+        } else if ( opcode == OpcodeEnum::OPCODE_IF || opcode == OpcodeEnum::OPCODE_IFNOT ) {
+            operandCount = 1;
+        }
+
+        for ( size_t i{}; i < operandCount; ++i ) {
+            const auto operand = _currentStatement->_vars[i];
+            if ( operand < 0 || static_cast<size_t>( operand ) >= globals.size() ) {
+                return ResultCodesEnum::QCVM_INVALID_PROGS;
+            }
+
+            _eval[i] = reinterpret_cast<QCVMEval*>( &globals[static_cast<size_t>( operand )] );
+        }
 
         ++_xstack._function->_profile;
         _xstack._statement = _currentStatementIndex;
 
-        const auto opcode = static_cast<OpcodeEnum>( _currentStatement->_opcode );
         switch ( opcode ) {
             case OpcodeEnum::OPCODE_CALL0:
             case OpcodeEnum::OPCODE_CALL1:
@@ -158,9 +183,16 @@ public:
 
             case OpcodeEnum::OPCODE_RETURN:
             case OpcodeEnum::OPCODE_DONE: {
-                globals[d_ofsReturn] = globals[_currentStatement->_vars[0]];
-                globals[d_ofsReturn + 1] = globals[_currentStatement->_vars[0] + 1];
-                globals[d_ofsReturn + 2] = globals[_currentStatement->_vars[0] + 2];
+                const auto source = _currentStatement->_vars[0];
+                if ( source < 0 || static_cast<size_t>( source ) >= globals.size() ||
+                     globals.size() - static_cast<size_t>( source ) < 3 ) {
+                    return ResultCodesEnum::QCVM_INVALID_PROGS;
+                }
+
+                const auto sourceIndex = static_cast<size_t>( source );
+                globals[d_ofsReturn] = globals[sourceIndex];
+                globals[d_ofsReturn + 1] = globals[sourceIndex + 1];
+                globals[d_ofsReturn + 2] = globals[sourceIndex + 2];
 
                 const auto result = closeFunction();
                 if ( result != ResultCodesEnum::QCVM_OK ) {
