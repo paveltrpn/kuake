@@ -95,6 +95,8 @@ Follow it and all will be ok.
   
 - If you need introduce a new function or method that must return multiple values prefer using `pair` or `tuple` if count of returning values <= 4. Introduce a didicated struct only if more return values is necessary.  
   
+- If you need to use types from `algebra` namespace introduce a namespace using derictive instead of `algebra::some_type` usage.  
+  
 ### Project specific
 - This project is implementing a quake 1 like engine about.  
   
@@ -111,6 +113,8 @@ long     = 32 bit signed integer
 u_long   = 32 bit unsigned integer (DWORD)  
 float    = 32 bit single precision real (floating point)  
   
+- Use vector3f type instead of vec3_t alias.  
+    
 - Use cstdint types with explicetely defined size insetad of plain c-types.
 - For struct definitions (POD like types) use same convention as for calss nameing - PascalCase (if first letter is self meaning or name start from abbriviation then all this letters must be capital - i.e. `MDLLoader` for example)  
   
