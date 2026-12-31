@@ -97,7 +97,8 @@ public:
     ~GameLib() = default;
 
     auto initialize( std::string_view mapName, const HullSct& worldHull, const WorldVisibilitySct& worldVisibility,
-                     std::span<const BspModel> bspModels, const std::vector<EntityRawData>& entities ) -> ResultCodesEnum {
+                     std::span<const BspModel> bspModels, const std::vector<EntityRawData>& entities )
+        -> ResultCodesEnum {
         if ( _initialized ) {
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
         }
@@ -2211,6 +2212,7 @@ private:
         for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
             entity->v.absmin[i] = entity->v.origin[i] + entity->v.mins[i];
             entity->v.absmax[i] = entity->v.origin[i] + entity->v.maxs[i];
+            ;
         }
 
         return ResultCodesEnum::QCVM_OK;

@@ -86,7 +86,7 @@ auto KuakeServer::checkSessionError() -> void {
 auto KuakeServer::checkKeepAlive() -> void {
     const auto delay = _lastTickTime - _lastKeepaliveReceivedTime;
 
-    if ( delay > sproto::d_serverKeepaliveTimeoutSeconds ) {
+    if ( delay > _keepaliveTimeoutSeconds ) {
         log::info( "no keepalive for {:.3f} s, shutting down", delay );
         _isRun = false;
     }

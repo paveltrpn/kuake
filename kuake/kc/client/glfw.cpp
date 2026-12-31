@@ -400,8 +400,7 @@ auto KuakeClient::initWindowAndContext() -> void {
 
     exception::require( _window != nullptr, [&] { return "can't init window"; }, exception::ErrCode::RENDER );
 
-    // Grab the cursor for mouse look: the pointer is hidden and locked
-    // to the window, the cursor callback reports raw position deltas.
+    // Grab the cursor for mouse look. Use --nogrub if needed.
     if ( !_noGrub ) {
         glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_DISABLED );
     }

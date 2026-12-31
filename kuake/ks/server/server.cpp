@@ -36,9 +36,14 @@ export struct KuakeServer final {
 
     KuakeServer() = delete;
 
-    explicit KuakeServer( std::shared_ptr<tire::Storage> paks, bool didicated, std::optional<std::string> execString )
+    explicit KuakeServer( std::shared_ptr<tire::Storage> paks, bool didicated, bool longlive,
+                          std::optional<std::string> execString )
         : _paks{ std::move( paks ) }
         , _didicated{ didicated } {
+        if ( longlive ) {
+            _keepaliveTimeoutSeconds = sproto::d_serverKeepaliveTimeoutSecondsDEBUG;
+        }
+
         _level = std::make_shared<LevelServer>( _paks );
 
         _level->loadLevel( sproto::d_defaultMap );
@@ -183,6 +188,8 @@ private:
     UVStatus _sessionError{ UVStatus::OK };
 
     bool _didicated{};
+
+    double _keepaliveTimeoutSeconds{ sproto::d_serverKeepaliveTimeoutSeconds };
 
     // Pak files storage.
     std::shared_ptr<tire::Storage> _paks{};

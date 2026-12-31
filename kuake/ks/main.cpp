@@ -92,7 +92,8 @@ auto main( int argc, char** argv ) -> int {
     }
 
     try {
-        server = std::make_shared<tire::KuakeServer>( std::move( paks ), cmdOpt->svDidicated(), cmdOpt->execString() );
+        server = std::make_shared<tire::KuakeServer>( std::move( paks ), cmdOpt->svDidicated(), cmdOpt->svLonglive(),
+                                                      cmdOpt->execString() );
 
         server->loop();
     } catch ( const tire::exception::fatal& e ) {

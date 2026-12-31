@@ -35,6 +35,7 @@ export struct CmdOpt final {
         std::println( "  --alone           client starts the server process" );
         std::println( "  --nogrub          disable cursor grab at startup" );
         std::println( "  --didicated       server runs alone beside the client" );
+        std::println( "  --longlive        use debug server keepalive timeout" );
         std::println( "  --exec <string>   string to execute" );
         std::println( "  --help            print this help and exit" );
     }
@@ -66,6 +67,11 @@ export struct CmdOpt final {
     auto svDidicated() const -> bool {
         //
         return _svDidicated;
+    }
+
+    [[nodiscard]]
+    auto svLonglive() const -> bool {
+        return _svLonglive;
     }
 
     [[nodiscard]]
@@ -115,6 +121,12 @@ private:
                 continue;
             }
 
+            if ( arg == "--longlive" ) {
+                _svLonglive = true;
+
+                continue;
+            }
+
             if ( arg == "--exec" ) {
                 if ( ( i + 1 ) >= static_cast<size_t>( argc ) ) {
                     throw std::runtime_error( "--exec requires a string argument" );
@@ -145,6 +157,8 @@ private:
 
     // Server runs alone, bside of client (--didicated).
     bool _svDidicated{};
+
+    bool _svLonglive{};
 
     // String to execute (--exec "{some tokens; to execute;}").
     std::optional<std::string> _execString{};
