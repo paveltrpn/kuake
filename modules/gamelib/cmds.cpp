@@ -521,7 +521,35 @@ findradius (origin, radius)
 =================
 */
 auto PF_findradius( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
-    return unsupportedFunction( "findradius" );
+    float x{};
+    float y{};
+    float z{};
+    std::tie( x, y, z ) = G_VECTOR( vm, d_ofsParm0 );
+    const auto queryOrigin = vector3f{ x, y, z };
+    const auto radius = G_FLOAT( vm, d_ofsParm1 );
+    auto chainHead = int32_t{};
+
+    for ( size_t i{ 1 }; i < vm->_entitiesData->activeEntityCount(); ++i ) {
+        auto* entity = vm->_entitiesData->entityAt( i );
+        if ( entity->free ) {
+            continue;
+        }
+
+        auto delta = vector3f{};
+        for ( size_t axis{}; axis < vector3f::size; ++axis ) {
+            delta[axis] = queryOrigin[axis] -
+                          ( entity->v.origin[axis] + ( entity->v.mins[axis] + entity->v.maxs[axis] ) * 0.5f );
+        }
+
+        if ( delta.length() > radius ) {
+            continue;
+        }
+
+        entity->v.chain = chainHead;
+        chainHead = static_cast<int32_t>( i );
+    }
+
+    return vm->returnEntity( static_cast<uint32_t>( chainHead ) );
 }
 
 /*
