@@ -94,7 +94,9 @@ export struct LevelClient final : Level {
     auto releaseLevel() -> void override {
         //
         resetStatics();
+
         _brushDrawables.clear();
+
         _bspStateGroup.reset();
         _mdlStateGroup.reset();
         _palette.reset();
@@ -102,8 +104,6 @@ export struct LevelClient final : Level {
         _bsp.reset();
     }
 
-    // Get camera object, driven by the client snapshots. Consumed by the
-    // client to apply server state and to feed the console camera data.
     [[nodiscard]]
     auto camera() const -> std::shared_ptr<View> {
         //
@@ -152,6 +152,7 @@ export struct LevelClient final : Level {
 
         try {
             auto mdl = std::make_shared<Mdl>( std::move( *data ) );
+
             const auto skinLayout = _pipelineMdl->descSetsLayout()[0];
             auto drawable = std::make_shared<MdlDrawable>( mdl, _palette, skinLayout );
 
@@ -214,6 +215,7 @@ export struct LevelClient final : Level {
 private:
     [[nodiscard]]
     auto inlineModelIndex( std::string_view name ) const -> std::optional<int32_t> {
+        // MOdel name must be something `*56` `*111` etc
         if ( name.size() < 2 || name.front() != '*' ) {
             return std::nullopt;
         }
@@ -367,9 +369,12 @@ private:
 
     // Graph.
     std::shared_ptr<Locale> _levelGraph{};
+
     std::shared_ptr<StateGroup> _bspStateGroup{};
     std::shared_ptr<StateGroup> _mdlStateGroup{};
+
     std::vector<std::shared_ptr<BrushDrawable>> _brushDrawables{};
+
     std::vector<std::shared_ptr<TransformGroup>> _staticBspNodes{};
     std::vector<std::shared_ptr<TransformGroup>> _staticMdlNodes{};
 };

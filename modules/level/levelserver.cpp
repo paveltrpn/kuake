@@ -72,10 +72,11 @@ export struct LevelServer final : Level {
             ._leaves = std::span<const BspLeafShort>{ _leaves.data(), _leaves.size() },
             ._visibility = std::span<const std::byte>{ _visibility.data(), _visibility.size() },
         };
+
         const auto result = _game->initialize( levelName, worldHull(), worldVisibility, _models, entities );
-        if ( result != ResultCodesEnum::QCVM_OK ) {
-            throw std::runtime_error( std::format( "QC world initialization failed: {}", resultString( result ) ) );
-        }
+        exception::assert( ( result == ResultCodesEnum::QCVM_OK ), [result] {
+            return std::format( "QC world initialization failed: {}", resultString( result ) );
+        } );
     }
 
     // Drops the collision world and the parsed bsp map data.
@@ -83,12 +84,12 @@ export struct LevelServer final : Level {
         //
         _game.reset();
 
-        _planes = std::vector<BspPlane>{};
-        _clipNodes = std::vector<BspClipNodeShort>{};
-        _nodes = std::vector<BspNodeShort>{};
-        _leaves = std::vector<BspLeafShort>{};
-        _visibility = std::vector<std::byte>{};
-        _models = std::vector<BspModel>{};
+        _planes.clear();
+        _clipNodes.clear();
+        _nodes.clear();
+        _leaves.clear();
+        _visibility.clear();
+        _models.clear();
 
         _bsp.reset();
     }
@@ -114,6 +115,7 @@ export struct LevelServer final : Level {
         if ( !_game ) {
             return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
+
         return _game->spawnPlayer();
     }
 
@@ -127,6 +129,7 @@ export struct LevelServer final : Level {
         if ( !_game ) {
             return ResultCodesEnum::QCVM_INVALID_PROGS;
         }
+
         return _game->runFrame( dt );
     }
 
