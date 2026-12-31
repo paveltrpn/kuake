@@ -402,7 +402,9 @@ auto KuakeClient::initWindowAndContext() -> void {
 
     // Grab the cursor for mouse look: the pointer is hidden and locked
     // to the window, the cursor callback reports raw position deltas.
-    glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_DISABLED );
+    if ( !_noGrub ) {
+        glfwSetInputMode( _window, GLFW_CURSOR, GLFW_CURSOR_DISABLED );
+    }
 
 #ifdef SURFACE_X11
     tire::log::info( "glfw platform X11 is used!" );

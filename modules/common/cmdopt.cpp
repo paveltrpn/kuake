@@ -33,6 +33,7 @@ export struct CmdOpt final {
         std::println( "options:" );
         std::println( "  --pakpath <path>  path to the id1 directory (default: <base_path>/id1)" );
         std::println( "  --alone           client starts the server process" );
+        std::println( "  --nogrub          disable cursor grab at startup" );
         std::println( "  --didicated       server runs alone beside the client" );
         std::println( "  --exec <string>   string to execute" );
         std::println( "  --help            print this help and exit" );
@@ -54,6 +55,11 @@ export struct CmdOpt final {
     auto clAlone() const -> bool {
         //
         return _clAlone;
+    }
+
+    [[nodiscard]]
+    auto noGrub() const -> bool {
+        return _noGrub;
     }
 
     [[nodiscard]]
@@ -97,6 +103,12 @@ private:
                 continue;
             }
 
+            if ( arg == "--nogrub" ) {
+                _noGrub = true;
+
+                continue;
+            }
+
             if ( arg == "--didicated" ) {
                 _svDidicated = true;
 
@@ -128,6 +140,8 @@ private:
 
     // Is client launch server process (--alone).
     bool _clAlone{};
+
+    bool _noGrub{};
 
     // Server runs alone, bside of client (--didicated).
     bool _svDidicated{};
