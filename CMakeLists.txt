@@ -69,7 +69,9 @@ endfunction()
 
 kuake_module(algebra BASE_DIR modules)
 
-kuake_module(common BASE_DIR modules)
+kuake_module(common BASE_DIR modules 
+             DEPS algebra
+)
 
 kuake_module(log BASE_DIR modules
              DEPS common)

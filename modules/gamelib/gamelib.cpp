@@ -1117,9 +1117,7 @@ public:
             return false;
         }
 
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
-            entity->v.origin[i] = trace._endPos[i];
-        }
+        entity->v.origin[i] = trace._endPos[i];
 
         const auto linkResult = linkEdict( self );
         if ( linkResult != ResultCodesEnum::QCVM_OK ) {
@@ -1367,7 +1365,7 @@ private:
         }
 
         return sproto::EntityStateSct{
-            ._entityNumber = static_cast<uint32_t>( entityNumber),
+            ._entityNumber = static_cast<uint32_t>( entityNumber ),
             ._modelIndex = modelIndex.value(),
             ._frame = frame.value(),
             ._origin = { entity->v.origin[0], entity->v.origin[1], entity->v.origin[2] },
