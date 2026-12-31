@@ -1,6 +1,7 @@
 module;
 
 #include <cstdint>
+#include <cstdlib>
 
 export module common : quaketypes;
 
@@ -24,20 +25,28 @@ export struct vec3_t {
         return _data[index];
     }
 
-    vec_t[3] _data{};
-}
+    auto operator=( vector3f b ) -> vec3_t& {
+        _data[0] = b.x();
+        _data[1] = b.y();
+        _data[2] = b.z();
 
-operator=( vec3_t a, vector3f b )
-    ->void {
-    a[0] = b.x();
-    a[1] = b.y();
-    a[2] = b.z();
-};
+        return *this;
+    };
 
-export auto operator=( vec3_t a, vector3d b ) -> void {
-    a[0] = static_cast<float>( b.x() );
-    a[1] = static_cast<float>( b.y() );
-    a[2] = static_cast<float>( b.z() );
+    auto operator=( vector3d b ) -> vec3_t& {
+        _data[0] = static_cast<float>( b.x() );
+        _data[1] = static_cast<float>( b.y() );
+        _data[2] = static_cast<float>( b.z() );
+
+        return *this;
+    };
+
+    [[nodiscard]]
+    auto data() const -> const vec_t* {
+        return _data;
+    }
+
+    vec_t _data[3];
 };
 
 export struct vrect_s {
