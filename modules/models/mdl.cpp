@@ -42,7 +42,7 @@ public:
             _mdlHeader._version == 6, [] { return "unsupported version"; }, exception::ErrCode::RESOURCE );
 
         // === PARANOID ===
-        exception::require( _mdlHeader._numSkins == 1, [] { return "skin count != 1"; }, exception::ErrCode::RESOURCE );
+        exception::require( _mdlHeader._numSkins > 0, [] { return "skin count <= 0"; }, exception::ErrCode::RESOURCE );
 
         // exception::require( ( _mdlHeader._skinWidth > 1 ) || ( _mdlHeader._skinHeight > 1 ),
         //                     [] { return "invalid skin dimansions"; }, exception::ErrCode::RESOURCE );
