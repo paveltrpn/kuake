@@ -9,7 +9,6 @@ module;
 #include <cstdint>
 #include <cstring>
 #include <expected>
-#include <format>
 #include <limits>
 #include <memory>
 #include <numbers>
@@ -40,6 +39,8 @@ import : phys;
 import : move;
 
 namespace tire {
+
+using namespace algebra;
 
 constexpr auto d_spawnParmCount = size_t{ 16 };
 constexpr auto d_lightStyleCount = size_t{ 64 };
@@ -371,7 +372,7 @@ public:
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
         }
 
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+        for ( size_t i{}; i < vector3f::size; ++i ) {
             player->v.v_angle[i] = player->v.angles[i];
             _currentCmd._viewAngles[i] = player->v.angles[i];
         }
@@ -401,7 +402,7 @@ public:
         globals->frametime = _frameTime;
         globals->time = _time;
 
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+        for ( size_t i{}; i < vector3f::size; ++i ) {
             player->v.v_angle[i] = _currentCmd._viewAngles[i];
         }
 
@@ -501,9 +502,9 @@ public:
         const auto* player = _entitiesData->entityAt( static_cast<size_t>( d_clientEntity ) );
 
         auto state = PlayerStateSct{
-            ._origin = algebra::vector3f{ player->v.origin },
-            ._velocity = algebra::vector3f{ player->v.velocity },
-            ._viewAngles = algebra::vector3f{ player->v.v_angle },
+            ._origin = vector3f{ player->v.origin },
+            ._velocity = vector3f{ player->v.velocity },
+            ._viewAngles = vector3f{ player->v.v_angle },
         };
 
         const auto flags = static_cast<int32_t>( player->v.flags );
@@ -580,7 +581,7 @@ public:
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
         }
 
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+        for ( size_t i{}; i < vector3f::size; ++i ) {
             if ( !std::isfinite( entity->v.origin[i] ) || !std::isfinite( entity->v.angles[i] ) ) {
                 log::error( "makestatic entity transform is not finite" );
                 return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
@@ -693,7 +694,7 @@ public:
         entity->v.nextthink = -1.0f;
         entity->v.solid = 0.0f;
 
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+        for ( size_t i{}; i < vector3f::size; ++i ) {
             entity->v.origin[i] = 0.0f;
             entity->v.angles[i] = 0.0f;
         }
@@ -747,25 +748,25 @@ public:
         return d_worldEntity;
     }
 
-    auto setOrigin( int32_t entityNumber, const algebra::vector3f& origin ) -> ResultCodesEnum {
+    auto setOrigin( int32_t entityNumber, const vector3f& origin ) -> ResultCodesEnum {
         if ( !validActiveEntity( entityNumber ) ) {
             return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
         }
 
         auto* entity = edict( entityNumber );
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+        for ( size_t i{}; i < vector3f::size; ++i ) {
             entity->v.origin[i] = origin[i];
         }
 
         return linkEdict( entityNumber );
     }
 
-    auto traceLine( const algebra::vector3f& start, const algebra::vector3f& end, int32_t moveType,
-                    int32_t passingEntity ) -> std::expected<TraceSct, ResultCodesEnum> {
-        return moveTrace( start, algebra::vector3f{}, algebra::vector3f{}, end, moveType, passingEntity );
+    auto traceLine( const vector3f& start, const vector3f& end, int32_t moveType, int32_t passingEntity )
+        -> std::expected<TraceSct, ResultCodesEnum> {
+        return moveTrace( start, vector3f{}, vector3f{}, end, moveType, passingEntity );
     }
 
-    auto pointContents( const algebra::vector3f& point ) -> std::expected<int32_t, ResultCodesEnum> {
+    auto pointContents( const vector3f& point ) -> std::expected<int32_t, ResultCodesEnum> {
         if ( !point.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
@@ -774,7 +775,7 @@ public:
             return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
         }
 
-        const auto worldOrigin = algebra::vector3f{ edict( d_worldEntity )->v.origin };
+        const auto worldOrigin = vector3f{ edict( d_worldEntity )->v.origin };
         if ( !worldOrigin.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
@@ -806,7 +807,7 @@ public:
         }
 
         const auto* selfEntity = edict( self );
-        const auto selfView = algebra::vector3f{ selfEntity->v.origin } + algebra::vector3f{ selfEntity->v.view_ofs };
+        const auto selfView = vector3f{ selfEntity->v.origin } + vector3f{ selfEntity->v.view_ofs };
         if ( !selfView.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
@@ -864,14 +865,14 @@ public:
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
-        const auto origin = algebra::vector3f{ entity->v.origin };
-        const auto mins = origin + algebra::vector3f{ entity->v.mins };
-        const auto maxs = origin + algebra::vector3f{ entity->v.maxs };
+        const auto origin = vector3f{ entity->v.origin };
+        const auto mins = origin + vector3f{ entity->v.mins };
+        const auto maxs = origin + vector3f{ entity->v.maxs };
         if ( !algebra::validBounds( mins, maxs ) ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
-        auto start = algebra::vector3f{};
+        auto start = vector3f{};
         start[2] = mins[2] - 1.0f;
 
         auto allCornersSolid = true;
@@ -914,8 +915,7 @@ public:
         auto stop = start;
         stop[2] = start[2] - 2.0f * d_stepSize;
 
-        const auto middleTrace =
-            moveTrace( start, algebra::vector3f{}, algebra::vector3f{}, stop, d_moveNoMonsters, entityNumber );
+        const auto middleTrace = moveTrace( start, vector3f{}, vector3f{}, stop, d_moveNoMonsters, entityNumber );
         if ( !middleTrace.has_value() ) {
             return std::unexpected( middleTrace.error() );
         }
@@ -942,7 +942,7 @@ public:
                 }
 
                 const auto cornerTrace =
-                    moveTrace( start, algebra::vector3f{}, algebra::vector3f{}, stop, d_moveNoMonsters, entityNumber );
+                    moveTrace( start, vector3f{}, vector3f{}, stop, d_moveNoMonsters, entityNumber );
                 if ( !cornerTrace.has_value() ) {
                     return std::unexpected( cornerTrace.error() );
                 }
@@ -976,7 +976,7 @@ public:
         }
 
         const auto radians = yaw * 2.0f * std::numbers::pi_v<float> / 360.0f;
-        const auto move = algebra::vector3f{ std::cos( radians ) * dist, std::sin( radians ) * dist, 0.0f };
+        const auto move = vector3f{ std::cos( radians ) * dist, std::sin( radians ) * dist, 0.0f };
 
         return moveStep( self, move, true );
     }
@@ -1102,12 +1102,12 @@ public:
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
-        const auto start = algebra::vector3f{ entity->v.origin };
+        const auto start = vector3f{ entity->v.origin };
         auto end = start;
         end[2] -= d_dropDistance;
 
-        const auto traceResult = moveTrace( start, algebra::vector3f{ entity->v.mins },
-                                            algebra::vector3f{ entity->v.maxs }, end, d_moveNormal, self );
+        const auto traceResult =
+            moveTrace( start, vector3f{ entity->v.mins }, vector3f{ entity->v.maxs }, end, d_moveNormal, self );
         if ( !traceResult.has_value() ) {
             return std::unexpected( traceResult.error() );
         }
@@ -1130,8 +1130,7 @@ public:
         return true;
     }
 
-    auto setSize( int32_t entityNumber, const algebra::vector3f& mins, const algebra::vector3f& maxs )
-        -> ResultCodesEnum {
+    auto setSize( int32_t entityNumber, const vector3f& mins, const vector3f& maxs ) -> ResultCodesEnum {
         if ( !validActiveEntity( entityNumber ) ) {
             return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
         }
@@ -1141,7 +1140,7 @@ public:
             return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
         }
 
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+        for ( size_t i{}; i < vector3f::size; ++i ) {
             entity->v.mins[i] = mins[i];
             entity->v.maxs[i] = maxs[i];
             entity->v.size[i] = maxs[i] - mins[i];
@@ -1194,13 +1193,13 @@ public:
         if ( inlineIndex.has_value() ) {
             const auto& model = _bspModels[static_cast<size_t>( inlineIndex.value() )];
 
-            for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            for ( size_t i{}; i < vector3f::size; ++i ) {
                 entity->v.mins[i] = model._mins[i];
                 entity->v.maxs[i] = model._maxs[i];
                 entity->v.size[i] = model._maxs[i] - model._mins[i];
             }
         } else {
-            for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            for ( size_t i{}; i < vector3f::size; ++i ) {
                 entity->v.mins[i] = 0.0f;
                 entity->v.maxs[i] = 0.0f;
                 entity->v.size[i] = 0.0f;
@@ -1304,7 +1303,7 @@ private:
             }
 
             entity->baseline = entity_state_t{};
-            for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            for ( size_t i{}; i < vector3f::size; ++i ) {
                 entity->baseline.origin[i] = state->_origin[i];
                 entity->baseline.angles[i] = state->_angles[i];
             }
@@ -1349,7 +1348,7 @@ private:
             return std::nullopt;
         }
 
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+        for ( size_t i{}; i < vector3f::size; ++i ) {
             if ( !std::isfinite( entity->v.origin[i] ) || !std::isfinite( entity->v.angles[i] ) ) {
                 return std::nullopt;
             }
@@ -1388,8 +1387,8 @@ private:
 
     [[nodiscard]]
     auto validMovementState( const edict_t* entity ) const -> bool {
-        return algebra::vector3f{ entity->v.origin }.isFinite() &&
-               algebra::validBounds( algebra::vector3f{ entity->v.mins }, algebra::vector3f{ entity->v.maxs } );
+        return vector3f{ entity->v.origin }.isFinite() &&
+               algebra::validBounds( vector3f{ entity->v.mins }, vector3f{ entity->v.maxs } );
     }
 
     auto newCheckClient() -> std::expected<int32_t, ResultCodesEnum> {
@@ -1441,7 +1440,7 @@ private:
         }
 
         const auto* entity = edict( i );
-        const auto view = algebra::vector3f{ entity->v.origin } + algebra::vector3f{ entity->v.view_ofs };
+        const auto view = vector3f{ entity->v.origin } + vector3f{ entity->v.view_ofs };
         if ( !view.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
@@ -1460,13 +1459,13 @@ private:
         return i;
     }
 
-    auto writeOrigin( edict_t* entity, const algebra::vector3f& origin ) -> void {
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+    auto writeOrigin( edict_t* entity, const vector3f& origin ) -> void {
+        for ( size_t i{}; i < vector3f::size; ++i ) {
             entity->v.origin[i] = origin[i];
         }
     }
 
-    auto rollbackMove( int32_t entityNumber, const algebra::vector3f& oldOrigin, ResultCodesEnum error )
+    auto rollbackMove( int32_t entityNumber, const vector3f& oldOrigin, ResultCodesEnum error )
         -> std::expected<bool, ResultCodesEnum> {
         writeOrigin( edict( entityNumber ), oldOrigin );
 
@@ -1478,8 +1477,7 @@ private:
         return std::unexpected( error );
     }
 
-    auto moveStep( int32_t entityNumber, const algebra::vector3f& move, bool relink )
-        -> std::expected<bool, ResultCodesEnum> {
+    auto moveStep( int32_t entityNumber, const vector3f& move, bool relink ) -> std::expected<bool, ResultCodesEnum> {
         if ( !validActiveEntity( entityNumber ) ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
@@ -1494,7 +1492,7 @@ private:
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
-        const auto oldOrigin = algebra::vector3f{ entity->v.origin };
+        const auto oldOrigin = vector3f{ entity->v.origin };
         const auto oldFlags = entity->v.flags;
         const auto oldGroundentity = entity->v.groundentity;
         auto wishedOrigin = oldOrigin + move;
@@ -1510,7 +1508,7 @@ private:
 
                 const auto* enemy = edict( enemyNumber );
                 if ( attempt == 0 && enemyNumber != d_worldEntity ) {
-                    const auto enemyOrigin = algebra::vector3f{ enemy->v.origin };
+                    const auto enemyOrigin = vector3f{ enemy->v.origin };
                     if ( !enemyOrigin.isFinite() ) {
                         return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
                     }
@@ -1524,9 +1522,8 @@ private:
                     }
                 }
 
-                const auto traceResult =
-                    moveTrace( oldOrigin, algebra::vector3f{ entity->v.mins }, algebra::vector3f{ entity->v.maxs },
-                               wishedOrigin, d_moveNormal, entityNumber );
+                const auto traceResult = moveTrace( oldOrigin, vector3f{ entity->v.mins }, vector3f{ entity->v.maxs },
+                                                    wishedOrigin, d_moveNormal, entityNumber );
                 if ( !traceResult.has_value() ) {
                     return std::unexpected( traceResult.error() );
                 }
@@ -1571,8 +1568,8 @@ private:
         auto end = wishedOrigin;
         end[2] -= d_stepSize * 2.0f;
 
-        auto traceResult = moveTrace( wishedOrigin, algebra::vector3f{ entity->v.mins },
-                                      algebra::vector3f{ entity->v.maxs }, end, d_moveNormal, entityNumber );
+        auto traceResult = moveTrace( wishedOrigin, vector3f{ entity->v.mins }, vector3f{ entity->v.maxs }, end,
+                                      d_moveNormal, entityNumber );
         if ( !traceResult.has_value() ) {
             return std::unexpected( traceResult.error() );
         }
@@ -1583,8 +1580,8 @@ private:
 
         if ( traceResult.value()._startSolid ) {
             wishedOrigin[2] -= d_stepSize;
-            traceResult = moveTrace( wishedOrigin, algebra::vector3f{ entity->v.mins },
-                                     algebra::vector3f{ entity->v.maxs }, end, d_moveNormal, entityNumber );
+            traceResult = moveTrace( wishedOrigin, vector3f{ entity->v.mins }, vector3f{ entity->v.maxs }, end,
+                                     d_moveNormal, entityNumber );
             if ( !traceResult.has_value() ) {
                 return std::unexpected( traceResult.error() );
             }
@@ -1671,8 +1668,8 @@ private:
         }
 
         const auto radians = yaw * 2.0f * std::numbers::pi_v<float> / 360.0f;
-        const auto move = algebra::vector3f{ std::cos( radians ) * dist, std::sin( radians ) * dist, 0.0f };
-        const auto oldOrigin = algebra::vector3f{ entity->v.origin };
+        const auto move = vector3f{ std::cos( radians ) * dist, std::sin( radians ) * dist, 0.0f };
+        const auto oldOrigin = vector3f{ entity->v.origin };
         const auto oldFlags = entity->v.flags;
         const auto oldGroundentity = entity->v.groundentity;
 
@@ -1712,12 +1709,11 @@ private:
 
         const auto* entity = edict( entityNumber );
         const auto* goal = edict( goalNumber );
-        const auto entityAbsMin = algebra::vector3f{ entity->v.absmin };
-        const auto entityAbsMax = algebra::vector3f{ entity->v.absmax };
-        const auto goalAbsMin = algebra::vector3f{ goal->v.absmin };
-        const auto goalAbsMax = algebra::vector3f{ goal->v.absmax };
-        if ( !algebra::validBounds( entityAbsMin, entityAbsMax ) ||
-             !algebra::validBounds( goalAbsMin, goalAbsMax ) ) {
+        const auto entityAbsMin = vector3f{ entity->v.absmin };
+        const auto entityAbsMax = vector3f{ entity->v.absmax };
+        const auto goalAbsMin = vector3f{ goal->v.absmin };
+        const auto goalAbsMax = vector3f{ goal->v.absmax };
+        if ( !algebra::validBounds( entityAbsMin, entityAbsMax ) || !algebra::validBounds( goalAbsMin, goalAbsMax ) ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
@@ -1735,8 +1731,8 @@ private:
 
         auto* actor = edict( actorNumber );
         const auto* goal = edict( goalNumber );
-        const auto actorOrigin = algebra::vector3f{ actor->v.origin };
-        const auto goalOrigin = algebra::vector3f{ goal->v.origin };
+        const auto actorOrigin = vector3f{ actor->v.origin };
+        const auto goalOrigin = vector3f{ goal->v.origin };
         if ( !actorOrigin.isFinite() || !goalOrigin.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
@@ -1895,9 +1891,8 @@ private:
         return {};
     }
 
-    auto moveTrace( const algebra::vector3f& start, const algebra::vector3f& mins, const algebra::vector3f& maxs,
-                    const algebra::vector3f& end, int32_t moveType, int32_t passingEntity )
-        -> std::expected<TraceSct, ResultCodesEnum> {
+    auto moveTrace( const vector3f& start, const vector3f& mins, const vector3f& maxs, const vector3f& end,
+                    int32_t moveType, int32_t passingEntity ) -> std::expected<TraceSct, ResultCodesEnum> {
         if ( !validActiveEntity( passingEntity ) || _bspModels.empty() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
@@ -1912,12 +1907,12 @@ private:
         }
 
         const auto* world = edict( d_worldEntity );
-        if ( !algebra::vector3f{ world->v.origin }.isFinite() ) {
+        if ( !vector3f{ world->v.origin }.isFinite() ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
         const auto worldTrace = traceBrushModel( _bspModels.front(), _worldHull._clipNodes, _worldHull._planes,
-                                                 algebra::vector3f{ world->v.origin }, mins, maxs, start, end );
+                                                 vector3f{ world->v.origin }, mins, maxs, start, end );
         if ( !worldTrace.has_value() ) {
             return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
         }
@@ -1931,9 +1926,9 @@ private:
             secondaryMaxs = { 15.0f, 15.0f, 15.0f };
         }
 
-        auto boxMins = algebra::vector3f{};
-        auto boxMaxs = algebra::vector3f{};
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+        auto boxMins = vector3f{};
+        auto boxMaxs = vector3f{};
+        for ( size_t i{}; i < vector3f::size; ++i ) {
             if ( end[i] > start[i] ) {
                 boxMins[i] = start[i] + secondaryMins[i] - 1.0f;
                 boxMaxs[i] = end[i] + secondaryMaxs[i] + 1.0f;
@@ -1975,8 +1970,8 @@ private:
                 return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
             }
 
-            const auto touchAbsMin = algebra::vector3f{ touch->v.absmin };
-            const auto touchAbsMax = algebra::vector3f{ touch->v.absmax };
+            const auto touchAbsMin = vector3f{ touch->v.absmin };
+            const auto touchAbsMax = vector3f{ touch->v.absmax };
             if ( boxMins.anyGreater( touchAbsMax ) || boxMaxs.anyLess( touchAbsMin ) ) {
                 continue;
             }
@@ -2010,20 +2005,20 @@ private:
 
                 const auto brushTrace = traceBrushModel(
                     _bspModels[static_cast<size_t>( modelIndex.value() )], _worldHull._clipNodes, _worldHull._planes,
-                    algebra::vector3f{ touch->v.origin }, candidateMins, candidateMaxs, start, end );
+                    vector3f{ touch->v.origin }, candidateMins, candidateMaxs, start, end );
                 if ( !brushTrace.has_value() ) {
                     return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
                 }
 
                 candidate = brushTrace.value();
             } else {
-                const auto touchMins = algebra::vector3f{ touch->v.mins };
-                const auto touchMaxs = algebra::vector3f{ touch->v.maxs };
+                const auto touchMins = vector3f{ touch->v.mins };
+                const auto touchMaxs = vector3f{ touch->v.maxs };
                 if ( touchMins.anyGreater( touchMaxs ) ) {
                     return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
                 }
 
-                candidate = traceEntityBox( algebra::vector3f{ touch->v.origin }, touchMins, touchMaxs, candidateMins,
+                candidate = traceEntityBox( vector3f{ touch->v.origin }, touchMins, touchMaxs, candidateMins,
                                             candidateMaxs, start, end );
             }
 
@@ -2160,7 +2155,7 @@ private:
 
             auto wordCount = size_t{ 1 };
             if ( fieldType == VariableTypesEnum::QCVM_TYPE_VECTOR ) {
-                wordCount = algebra::vector3f::size;
+                wordCount = vector3f::size;
             }
 
             if ( fieldOffset > numEntityFields || wordCount > numEntityFields - fieldOffset ) {
@@ -2200,7 +2195,7 @@ private:
                 return ResultCodesEnum::QCVM_INVALID_PROGS;
             }
 
-            for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            for ( size_t i{}; i < vector3f::size; ++i ) {
                 const auto component = parsed.value()[i];
                 std::memcpy( fieldBytes + i * sizeof( uint32_t ), &component, sizeof( component ) );
             }
@@ -2241,7 +2236,7 @@ private:
         }
 
         auto* entity = edict( entityNumber );
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+        for ( size_t i{}; i < vector3f::size; ++i ) {
             entity->v.absmin[i] = entity->v.origin[i] + entity->v.mins[i];
             entity->v.absmax[i] = entity->v.origin[i] + entity->v.maxs[i];
             ;
@@ -2252,9 +2247,9 @@ private:
 
     auto stateFromEdict( const edict_t* entity ) const -> PlayerStateSct {
         auto state = PlayerStateSct{
-            ._origin = algebra::vector3f{ entity->v.origin },
-            ._velocity = algebra::vector3f{ entity->v.velocity },
-            ._viewAngles = algebra::vector3f{ entity->v.v_angle },
+            ._origin = vector3f{ entity->v.origin },
+            ._velocity = vector3f{ entity->v.velocity },
+            ._viewAngles = vector3f{ entity->v.v_angle },
         };
 
         const auto flags = static_cast<int32_t>( entity->v.flags );
@@ -2266,14 +2261,14 @@ private:
     }
 
     auto writeClientThinkState( edict_t* entity, const PlayerStateSct& state ) -> void {
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+        for ( size_t i{}; i < vector3f::size; ++i ) {
             entity->v.velocity[i] = state._velocity[i];
             entity->v.v_angle[i] = state._viewAngles[i];
         }
     }
 
     auto writePhysicsState( edict_t* entity, const PlayerStateSct& state ) -> void {
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+        for ( size_t i{}; i < vector3f::size; ++i ) {
             entity->v.origin[i] = state._origin[i];
             entity->v.velocity[i] = state._velocity[i];
         }
