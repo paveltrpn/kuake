@@ -22,3 +22,6 @@ export import : mdldrawable;
 export import : mdldrawvisitor;
 export import : spritedrawable;
 export import : spritedrawvisitor;
+export import : entity;
+export import : entitys;
+export import : processentityvisitor;
