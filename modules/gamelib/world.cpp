@@ -45,6 +45,8 @@ export struct WorldVisibilitySct {
     std::span<const std::byte> _visibility{};
 };
 
+// Спускается по BSP-дереву от корня, выбирая дочерний узел по положению точки относительно разделяющей плоскости.
+// Возвращает индекс содержащего точку листа или std::nullopt при некорректных данных.
 export auto queryPointLeaf( const WorldVisibilitySct& world, const vector3f& point ) -> std::optional<size_t> {
     if ( world._nodes.empty() ) {
         return std::nullopt;
@@ -86,6 +88,9 @@ export auto queryPointLeaf( const WorldVisibilitySct& world, const vector3f& poi
     return std::nullopt;
 }
 
+// Формирует битовую PVS-маску потенциально видимых листьев, распаковывая сжатые нулевые последовательности.
+// Обрабатывает нулевой лист и отсутствие данных видимости как полную видимость.
+// Возвращает std::nullopt при некорректных индексах или данных.
 export auto queryLeafPvs( const WorldVisibilitySct& world, size_t leafIndex ) -> std::optional<std::vector<uint8_t>> {
     if ( world._leaves.empty() || leafIndex >= world._leaves.size() ) {
         return std::nullopt;
@@ -172,6 +177,7 @@ auto hullPointContents( const HullSct& hull, int32_t num, const vector3f& p ) ->
     return num;
 }
 
+// Проверяет корневой узел халла и возвращает содержимое в заданной точке или std::nullopt при некорректных данных.
 export auto queryPointContents( const HullSct& hull, const vector3f& point ) -> std::optional<int32_t> {
     if ( hull._firstClipNode >= 0 ) {
         const auto root = static_cast<size_t>( hull._firstClipNode );
@@ -302,6 +308,8 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
     return { trace, false };
 }
 
+// Трассирует отрезок через халл, смещая его концы в локальное пространство халла.
+// Корректирует конечную точку и долю пройденного пути при столкновении или старте в твёрдой области.
 auto traceHull( const HullSct& hull, const vector3f& start, const vector3f& end, const vector3f& offset ) -> TraceSct {
     auto trace = TraceSct{};
     trace._allSolid = true;
@@ -340,6 +348,8 @@ export auto traceBox( const HullSct& hull, const vector3f& start, const vector3f
     return traceHull( hull, start, end, hull._clipMins - mins );
 }
 
+// Трассирует бокс через брашевую модель, выбирая халл по его ширине и учитывая положение сущности.
+// Возвращает std::nullopt при некорректном корневом узле выбранного халла.
 export auto traceBrushModel( const BspModel& model, std::span<const BspClipNodeShort> clipNodes,
                              std::span<const BspPlane> planes, const vector3f& entityOrigin, const vector3f& mins,
                              const vector3f& maxs, const vector3f& start, const vector3f& end )
@@ -378,6 +388,8 @@ export auto traceBrushModel( const BspModel& model, std::span<const BspClipNodeS
     return traceHull( hull, start, end, offset );
 }
 
+// Строит халл из габаритов сущности, расширенных размерами движущегося бокса.
+// Трассирует через него заданный отрезок с учётом положения сущности.
 export auto traceEntityBox( const vector3f& entityOrigin, const vector3f& entityMins, const vector3f& entityMaxs,
                             const vector3f& mins, const vector3f& maxs, const vector3f& start, const vector3f& end )
     -> TraceSct {
