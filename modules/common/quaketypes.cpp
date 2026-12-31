@@ -19,35 +19,7 @@ export using string_t = int;
 
 export using vec_t = float;
 
-export struct vec3_t {
-    auto operator[]( size_t index ) const -> vec_t {
-        //
-        return _data[index];
-    }
-
-    auto operator=( vector3f b ) -> vec3_t& {
-        _data[0] = b.x();
-        _data[1] = b.y();
-        _data[2] = b.z();
-
-        return *this;
-    };
-
-    auto operator=( vector3d b ) -> vec3_t& {
-        _data[0] = static_cast<float>( b.x() );
-        _data[1] = static_cast<float>( b.y() );
-        _data[2] = static_cast<float>( b.z() );
-
-        return *this;
-    };
-
-    [[nodiscard]]
-    auto data() const -> const vec_t* {
-        return _data;
-    }
-
-    vec_t _data[3];
-};
+export using vec3_t = vec_t[3];
 
 export struct vrect_s {
     int32_t x;
