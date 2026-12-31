@@ -15,6 +15,7 @@ namespace tire {
 auto KuakeClient::sendSpawnMe() -> void {
     if ( _level ) {
         _level->resetStatics();
+        _level->resetEntities();
     }
 
     // Build signon spawn request: [d_clcSignon][SPAWN_ME]
@@ -52,6 +53,18 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
     const auto type = std::to_integer<uint8_t>( payload.front() );
 
     switch ( type ) {
+        case sproto::d_svcModelPrecache: {
+            log::error( "unexpected model precache after spawn" );
+            _isRun = false;
+            break;
+        }
+
+        case sproto::d_svcSpawnBaseline: {
+            log::error( "unexpected entity baseline after spawn" );
+            _isRun = false;
+            break;
+        }
+
         case sproto::d_svcSpawnStatic: {
             log::error( "unexpected static entity after spawn" );
             _isRun = false;
@@ -67,6 +80,22 @@ auto KuakeClient::updateState( std::span<std::byte> payload ) -> void {
                 _clientState._anglesLatched = true;
 
                 setViewAngles( snapshot._viewAngles );
+            }
+
+            break;
+        }
+
+        case sproto::d_svcEntityUpdate: {
+            const auto states = sproto::decodeEntityUpdate( payload );
+            if ( !states.has_value() ) {
+                log::error( "malformed entity update message" );
+                _isRun = false;
+                break;
+            }
+
+            if ( !_level || !_level->updateEntities( states.value() ) ) {
+                log::error( "entity update scene graph reconciliation failed" );
+                _isRun = false;
             }
 
             break;
@@ -118,6 +147,40 @@ auto KuakeClient::readFromServer() -> void {
 
             case sproto::SignonEnum::SENT: {
                 const auto type = std::to_integer<uint8_t>( ( *message ).front() );
+
+                if ( type == sproto::d_svcModelPrecache ) {
+                    const auto models = sproto::decodeModelPrecaches( *message );
+                    if ( !models.has_value() ) {
+                        log::error( "malformed model precache message" );
+                        _isRun = false;
+                        return;
+                    }
+
+                    if ( !_level || !_level->setModelPrecaches( models.value() ) ) {
+                        log::error( "model precache initialization failed" );
+                        _isRun = false;
+                        return;
+                    }
+
+                    continue;
+                }
+
+                if ( type == sproto::d_svcSpawnBaseline ) {
+                    const auto baseline = sproto::decodeBaseline( *message );
+                    if ( !baseline.has_value() ) {
+                        log::error( "malformed entity baseline message" );
+                        _isRun = false;
+                        return;
+                    }
+
+                    if ( !_level || !_level->setEntityBaseline( baseline.value() ) ) {
+                        log::error( "entity baseline initialization failed" );
+                        _isRun = false;
+                        return;
+                    }
+
+                    continue;
+                }
 
                 if ( type == sproto::d_svcSpawnStatic ) {
                     const auto staticEntity = sproto::decodeStaticEntity( *message );

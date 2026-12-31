@@ -83,6 +83,14 @@ private:
                 _playerState = _level->playerState();
             }
 
+            const auto modelPrecachePayload = sproto::encodeModelPrecaches( _level->modelPrecaches() );
+            _session.trySend( modelPrecachePayload );
+
+            for ( const auto& baseline : _level->entityBaselines() ) {
+                const auto baselinePayload = sproto::encodeBaseline( baseline );
+                _session.trySend( baselinePayload );
+            }
+
             for ( const auto& entity : _level->staticEntities() ) {
                 const auto staticPayload = sproto::encodeStaticEntity( entity );
                 _session.trySend( staticPayload );
@@ -95,6 +103,8 @@ private:
             _sendBuffer.writeUint32( sproto::d_sigonSpawnAccepted );
 
             _session.trySend( _sendBuffer.data() );
+
+            sendEntityUpdate();
 
             if ( firstSpawn ) {
                 sendSnapshot( _lastMoveSequence );
@@ -141,6 +151,12 @@ private:
                 break;
             }
         }
+    }
+
+    auto sendEntityUpdate() -> void {
+        const auto states = _level->currentEntityStates();
+        const auto payload = sproto::encodeEntityUpdate( states );
+        _session.trySend( payload );
     }
 
     auto sendSnapshot( uint32_t sequence ) -> void {

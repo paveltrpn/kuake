@@ -165,6 +165,7 @@ public:
         _soundPrecaches.emplace_back();
         _inlineModels.clear();
         _staticEntities.clear();
+        _entityBaselines.clear();
         _initializingMapEntities = false;
 
         std::fill( _lightStyles.begin(), _lightStyles.end(), std::string{ "m" } );
@@ -303,6 +304,11 @@ public:
         if ( !playerStartSpawned ) {
             log::error( "no active info_player_start was spawned" );
             return ResultCodesEnum::QCVM_INVALID_PROGS;
+        }
+
+        result = captureBaselines();
+        if ( result != ResultCodesEnum::QCVM_OK ) {
+            return result;
         }
 
         _initialized = true;
@@ -620,6 +626,50 @@ public:
     [[nodiscard]]
     auto staticEntities() const -> std::span<const sproto::StaticEntitySct> {
         return _staticEntities;
+    }
+
+    [[nodiscard]]
+    auto modelPrecaches() const -> std::span<const std::string> {
+        return _modelPrecaches;
+    }
+
+    [[nodiscard]]
+    auto entityBaselines() const -> std::span<const sproto::EntityStateSct> {
+        return _entityBaselines;
+    }
+
+    [[nodiscard]]
+    auto currentEntityStates() const -> std::vector<sproto::EntityStateSct> {
+        auto states = std::vector<sproto::EntityStateSct>{};
+        if ( !_entitiesData ) {
+            return states;
+        }
+
+        for ( size_t entityNumber{ static_cast<size_t>( d_firstGeneralEntity ) };
+              entityNumber < _entitiesData->activeEntityCount(); ++entityNumber ) {
+            const auto* entity = _entitiesData->entityAt( entityNumber );
+            if ( entity->free ) {
+                continue;
+            }
+
+            const auto modelName = _progData->string( entity->v.model );
+            if ( !modelName.has_value() ) {
+                log::error( "entity {} has an invalid model string and will be omitted", entityNumber );
+                continue;
+            }
+            if ( modelName->size() <= 4 || !modelName->ends_with( ".mdl" ) ) {
+                continue;
+            }
+
+            const auto state = makeEntityState( entity, entityNumber, std::numeric_limits<uint32_t>::max() );
+            if ( !state.has_value() ) {
+                log::error( "entity {} has invalid replicated MDL state and will be omitted", entityNumber );
+                continue;
+            }
+            states.push_back( state.value() );
+        }
+
+        return states;
     }
 
     auto removeEdict( int32_t entityNumber ) -> ResultCodesEnum {
@@ -1225,6 +1275,108 @@ public:
     }
 
 private:
+    auto captureBaselines() -> ResultCodesEnum {
+        if ( !_entitiesData ) {
+            return ResultCodesEnum::QCVM_INVALID_PROGS;
+        }
+
+        auto baselines = std::vector<sproto::EntityStateSct>{};
+        for ( size_t entityNumber{ static_cast<size_t>( d_firstGeneralEntity ) };
+              entityNumber < _entitiesData->activeEntityCount(); ++entityNumber ) {
+            auto* entity = _entitiesData->entityAt( entityNumber );
+            if ( entity->free ) {
+                continue;
+            }
+
+            const auto modelName = _progData->string( entity->v.model );
+            if ( !modelName.has_value() ) {
+                log::error( "entity {} has an invalid model string", entityNumber );
+                return ResultCodesEnum::QCVM_INVALID_PROGS;
+            }
+            if ( modelName->size() <= 4 || !modelName->ends_with( ".mdl" ) ) {
+                continue;
+            }
+
+            const auto frameLimit = std::numeric_limits<decltype( entity->baseline.frame )>::max();
+            const auto state = makeEntityState( entity, entityNumber, frameLimit );
+            if ( !state.has_value() ) {
+                log::error( "entity {} has invalid baseline MDL state", entityNumber );
+                return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+            }
+
+            entity->baseline = entity_state_t{};
+            for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+                entity->baseline.origin[i] = state->_origin[i];
+                entity->baseline.angles[i] = state->_angles[i];
+            }
+            entity->baseline.modelindex = static_cast<unsigned short>( state->_modelIndex );
+            entity->baseline.frame = static_cast<unsigned short>( state->_frame );
+            entity->baseline.colormap = state->_colormap;
+            entity->baseline.skin = state->_skin;
+            entity->baseline.alpha = d_entAlphaDefault;
+            entity->baseline.scale = static_cast<unsigned char>( d_entScaleDefault );
+            entity->baseline.effects = 0;
+
+            baselines.push_back( state.value() );
+        }
+
+        _entityBaselines = std::move( baselines );
+        return ResultCodesEnum::QCVM_OK;
+    }
+
+    [[nodiscard]]
+    auto unsignedValue( float value, double maximum ) const -> std::optional<uint32_t> {
+        const auto wideValue = static_cast<double>( value );
+        if ( !std::isfinite( value ) || std::trunc( wideValue ) != wideValue || wideValue < 0.0 ||
+             wideValue > maximum ) {
+            return std::nullopt;
+        }
+        return static_cast<uint32_t>( wideValue );
+    }
+
+    [[nodiscard]]
+    auto makeEntityState( const edict_t* entity, size_t entityNumber, uint32_t frameLimit ) const
+        -> std::optional<sproto::EntityStateSct> {
+        if ( entityNumber > std::numeric_limits<uint32_t>::max() ) {
+            return std::nullopt;
+        }
+
+        const auto modelName = _progData->string( entity->v.model );
+        if ( !modelName.has_value() || modelName->size() <= 4 || !modelName->ends_with( ".mdl" ) ) {
+            return std::nullopt;
+        }
+
+        const auto modelIndex =
+            unsignedValue( entity->v.modelindex, static_cast<double>( std::numeric_limits<uint32_t>::max() ) );
+        const auto frame = unsignedValue( entity->v.frame, static_cast<double>( frameLimit ) );
+        const auto colormap =
+            unsignedValue( entity->v.colormap, static_cast<double>( std::numeric_limits<uint8_t>::max() ) );
+        const auto skin = unsignedValue( entity->v.skin, static_cast<double>( std::numeric_limits<uint8_t>::max() ) );
+        if ( !modelIndex.has_value() || modelIndex.value() >= _modelPrecaches.size() || !frame.has_value() ||
+             !colormap.has_value() || !skin.has_value() ) {
+            return std::nullopt;
+        }
+        if ( _modelPrecaches[modelIndex.value()] != modelName.value() ) {
+            return std::nullopt;
+        }
+
+        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
+            if ( !std::isfinite( entity->v.origin[i] ) || !std::isfinite( entity->v.angles[i] ) ) {
+                return std::nullopt;
+            }
+        }
+
+        return sproto::EntityStateSct{
+            ._entityNumber = static_cast<uint32_t>( entityNumber),
+            ._modelIndex = modelIndex.value(),
+            ._frame = frame.value(),
+            ._origin = { entity->v.origin[0], entity->v.origin[1], entity->v.origin[2] },
+            ._angles = { entity->v.angles[0], entity->v.angles[1], entity->v.angles[2] },
+            ._colormap = static_cast<uint8_t>( colormap.value() ),
+            ._skin = static_cast<uint8_t>( skin.value() ),
+        };
+    }
+
     auto edict( int32_t entityNumber ) -> edict_t* {
         //
         return _entitiesData->entityAt( static_cast<size_t>( entityNumber ) );
@@ -2420,6 +2572,9 @@ public:
     bool _initializingMapEntities{};
 
     int32_t _playerString{};
+
+private:
+    std::vector<sproto::EntityStateSct> _entityBaselines{};
 };
 
 auto gameLibStateCallback( QCVM* vm, float frame, int32_t think, void* user ) -> ResultCodesEnum {

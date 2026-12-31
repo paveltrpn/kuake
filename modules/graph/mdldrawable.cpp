@@ -1,6 +1,5 @@
 module;
 
-#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <format>
@@ -54,15 +53,14 @@ public:
         visitor.apply( static_cast<Leaf&>( *this ) );
     }
 
-    // Advances the animation accumulator (10 poses per second) and records
-    // the vertex-bind + draw commands for the looping pose index.
+    auto setLogicalFrame( size_t frame ) -> void {
+        _logicalFrame = frame;
+    }
+
+    // Advances only the selected logical frame's pose group and records the draw commands.
     auto draw( const VkCommandBuffer cb, const float dt ) -> void {
         _animTime += dt;
-
-        const auto poses = static_cast<float>( _buffer->framesCount() );
-        const auto frame = static_cast<size_t>( std::fmod( _animTime * 10.0f, poses ) );
-
-        _buffer->recordDrawCmd( cb, frame );
+        _buffer->recordLogicalFrameDrawCmd( cb, _logicalFrame, _animTime );
     }
 
     [[nodiscard]] auto descriptorSet() const -> VkDescriptorSet {
@@ -144,6 +142,7 @@ private:
     VkDescriptorSet _descSet{ VK_NULL_HANDLE };
 
     float _animTime{};
+    size_t _logicalFrame{};
 };
 
 }  // namespace tire

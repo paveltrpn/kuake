@@ -149,6 +149,30 @@ export struct LevelServer final : Level {
         return _game->staticEntities();
     }
 
+    [[nodiscard]]
+    auto modelPrecaches() const -> std::span<const std::string> {
+        if ( !_game ) {
+            return {};
+        }
+        return _game->modelPrecaches();
+    }
+
+    [[nodiscard]]
+    auto entityBaselines() const -> std::span<const sproto::EntityStateSct> {
+        if ( !_game ) {
+            return {};
+        }
+        return _game->entityBaselines();
+    }
+
+    [[nodiscard]]
+    auto currentEntityStates() const -> std::vector<sproto::EntityStateSct> {
+        if ( !_game ) {
+            return {};
+        }
+        return _game->currentEntityStates();
+    }
+
     auto completeInitialSnapshot() -> void {
         if ( _game ) {
             _game->completeInitialSnapshot();

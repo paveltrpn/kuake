@@ -9,6 +9,7 @@ module;
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 #include <span>
 
@@ -107,8 +108,22 @@ export constexpr auto d_svcSignon = uint8_t{ 255 - 1 };
 export constexpr auto d_svcKeepalive = uint8_t{ 255 - 2 };
 export constexpr auto d_svcSnapshot = uint8_t{ 255 - 3 };
 export constexpr auto d_svcSpawnStatic = uint8_t{ 255 - 4 };
+export constexpr auto d_svcModelPrecache = uint8_t{ 255 - 5 };
+export constexpr auto d_svcSpawnBaseline = uint8_t{ 255 - 6 };
+export constexpr auto d_svcEntityUpdate = uint8_t{ 255 - 7 };
 
 constexpr auto d_staticModelMaxLength = size_t{ 255 };
+constexpr auto d_entityStatePayloadSize = size_t{ 38 };
+
+export struct EntityStateSct {
+    uint32_t _entityNumber{};
+    uint32_t _modelIndex{};
+    uint32_t _frame{};
+    std::array<float, 3> _origin{};
+    std::array<float, 3> _angles{};
+    uint8_t _colormap{};
+    uint8_t _skin{};
+};
 
 export struct StaticEntitySct {
     std::string _model{};
@@ -378,6 +393,198 @@ export auto decodeStaticEntity( std::span<const std::byte> payload ) -> std::opt
     entity._skin = skin;
 
     return entity;
+}
+
+auto writeEntityState( std::vector<std::byte>& payload, const EntityStateSct& state ) -> void {
+    msgcodec::writeUint32( payload, state._entityNumber );
+    msgcodec::writeUint32( payload, state._modelIndex );
+    msgcodec::writeUint32( payload, state._frame );
+    for ( const auto component : state._origin ) {
+        msgcodec::writeFloat( payload, component );
+    }
+    for ( const auto component : state._angles ) {
+        msgcodec::writeFloat( payload, component );
+    }
+    msgcodec::writeByte( payload, state._colormap );
+    msgcodec::writeByte( payload, state._skin );
+}
+
+auto readEntityState( std::span<const std::byte> payload, size_t offset )
+    -> std::optional<std::pair<EntityStateSct, size_t>> {
+    if ( offset > payload.size() || payload.size() - offset < d_entityStatePayloadSize ) {
+        return std::nullopt;
+    }
+
+    auto state = EntityStateSct{};
+    auto cursor = offset;
+
+    const auto [entityNumber, entityNumberConsumed] = msgcodec::readUint32( payload, cursor );
+    if ( entityNumberConsumed == 0 ) {
+        return std::nullopt;
+    }
+    state._entityNumber = entityNumber;
+    cursor += entityNumberConsumed;
+
+    const auto [modelIndex, modelIndexConsumed] = msgcodec::readUint32( payload, cursor );
+    if ( modelIndexConsumed == 0 ) {
+        return std::nullopt;
+    }
+    state._modelIndex = modelIndex;
+    cursor += modelIndexConsumed;
+
+    const auto [frame, frameConsumed] = msgcodec::readUint32( payload, cursor );
+    if ( frameConsumed == 0 ) {
+        return std::nullopt;
+    }
+    state._frame = frame;
+    cursor += frameConsumed;
+
+    for ( size_t i{}; i < state._origin.size(); ++i ) {
+        const auto [value, consumed] = msgcodec::readFloat( payload, cursor );
+        if ( consumed == 0 || !std::isfinite( value ) ) {
+            return std::nullopt;
+        }
+        state._origin[i] = value;
+        cursor += consumed;
+    }
+
+    for ( size_t i{}; i < state._angles.size(); ++i ) {
+        const auto [value, consumed] = msgcodec::readFloat( payload, cursor );
+        if ( consumed == 0 || !std::isfinite( value ) ) {
+            return std::nullopt;
+        }
+        state._angles[i] = value;
+        cursor += consumed;
+    }
+
+    const auto [colormap, colormapConsumed] = msgcodec::readUint8( payload, cursor );
+    if ( colormapConsumed == 0 ) {
+        return std::nullopt;
+    }
+    state._colormap = colormap;
+    cursor += colormapConsumed;
+
+    const auto [skin, skinConsumed] = msgcodec::readUint8( payload, cursor );
+    if ( skinConsumed == 0 ) {
+        return std::nullopt;
+    }
+    state._skin = skin;
+    cursor += skinConsumed;
+
+    return std::pair{ state, cursor - offset };
+}
+
+// Build MODEL_PRECACHE: [MODEL_PRECACHE][uint32 count][model NUL]...
+export auto encodeModelPrecaches( std::span<const std::string> models ) -> std::vector<std::byte> {
+    auto payload = std::vector<std::byte>{};
+    msgcodec::writeByte( payload, d_svcModelPrecache );
+    msgcodec::writeUint32( payload, static_cast<uint32_t>( models.size() ) );
+    for ( const auto& model : models ) {
+        msgcodec::writeString( payload, model );
+    }
+    return payload;
+}
+
+export auto decodeModelPrecaches( std::span<const std::byte> payload ) -> std::optional<std::vector<std::string>> {
+    if ( payload.size() < 5 || std::to_integer<uint8_t>( payload.front() ) != d_svcModelPrecache ) {
+        return std::nullopt;
+    }
+
+    const auto [count, countConsumed] = msgcodec::readUint32( payload, 1 );
+    if ( countConsumed == 0 ) {
+        return std::nullopt;
+    }
+
+    auto cursor = size_t{ 1 } + countConsumed;
+    if ( count > payload.size() - cursor ) {
+        return std::nullopt;
+    }
+
+    auto models = std::vector<std::string>{};
+    models.reserve( count );
+    for ( size_t i{}; i < count; ++i ) {
+        auto [model, consumed] = msgcodec::readString( payload, cursor );
+        if ( consumed == 0 || model.size() > d_staticModelMaxLength ) {
+            return std::nullopt;
+        }
+        models.push_back( std::move( model ) );
+        cursor += consumed;
+    }
+
+    if ( cursor != payload.size() ) {
+        return std::nullopt;
+    }
+
+    return models;
+}
+
+// Build BASELINE: [SPAWN_BASELINE][EntityStateSct].
+export auto encodeBaseline( const EntityStateSct& baseline ) -> std::vector<std::byte> {
+    auto payload = std::vector<std::byte>{};
+    payload.reserve( 1 + d_entityStatePayloadSize );
+    msgcodec::writeByte( payload, d_svcSpawnBaseline );
+    writeEntityState( payload, baseline );
+    return payload;
+}
+
+export auto decodeBaseline( std::span<const std::byte> payload ) -> std::optional<EntityStateSct> {
+    if ( payload.size() != 1 + d_entityStatePayloadSize ||
+         std::to_integer<uint8_t>( payload.front() ) != d_svcSpawnBaseline ) {
+        return std::nullopt;
+    }
+
+    const auto decoded = readEntityState( payload, 1 );
+    if ( !decoded.has_value() || decoded->second + 1 != payload.size() ) {
+        return std::nullopt;
+    }
+    return decoded->first;
+}
+
+// Build ENTITY_UPDATE: [ENTITY_UPDATE][uint32 count][EntityStateSct]...
+export auto encodeEntityUpdate( std::span<const EntityStateSct> states ) -> std::vector<std::byte> {
+    auto payload = std::vector<std::byte>{};
+    payload.reserve( 5 + states.size() * d_entityStatePayloadSize );
+    msgcodec::writeByte( payload, d_svcEntityUpdate );
+    msgcodec::writeUint32( payload, static_cast<uint32_t>( states.size() ) );
+    for ( const auto& state : states ) {
+        writeEntityState( payload, state );
+    }
+    return payload;
+}
+
+export auto decodeEntityUpdate( std::span<const std::byte> payload ) -> std::optional<std::vector<EntityStateSct>> {
+    if ( payload.size() < 5 || std::to_integer<uint8_t>( payload.front() ) != d_svcEntityUpdate ) {
+        return std::nullopt;
+    }
+
+    const auto [count, countConsumed] = msgcodec::readUint32( payload, 1 );
+    if ( countConsumed == 0 ) {
+        return std::nullopt;
+    }
+
+    auto cursor = size_t{ 1 } + countConsumed;
+    if ( count > ( payload.size() - cursor ) / d_entityStatePayloadSize ) {
+        return std::nullopt;
+    }
+
+    auto states = std::vector<EntityStateSct>{};
+    auto entityNumbers = std::unordered_set<uint32_t>{};
+    states.reserve( count );
+    entityNumbers.reserve( count );
+    for ( size_t i{}; i < count; ++i ) {
+        const auto decoded = readEntityState( payload, cursor );
+        if ( !decoded.has_value() || !entityNumbers.insert( decoded->first._entityNumber ).second ) {
+            return std::nullopt;
+        }
+        cursor += decoded->second;
+        states.push_back( decoded->first );
+    }
+
+    if ( cursor != payload.size() ) {
+        return std::nullopt;
+    }
+
+    return states;
 }
 
 export struct ClientState final {

@@ -2,6 +2,7 @@ module;
 
 #include <memory>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -28,6 +29,8 @@ import : mdl;
 
 namespace tire {
 
+constexpr auto d_mdlDefaultFrameInterval = float{ 0.1f };
+
 // ============================================================================
 // ============================== MdlBuffer ===================================
 // ============================================================================
@@ -51,9 +54,18 @@ export struct MdlBuffer final {
 
         // Count total frames number.
         for ( const auto& frame : mdl->frames() ) {
-            for ( const auto& pose : frame._frames ) {
-                _framesCount++;
+            auto interval = d_mdlDefaultFrameInterval;
+            if ( !frame._intervals.empty() && std::isfinite( frame._intervals.front() ) &&
+                 frame._intervals.front() > 0.0f ) {
+                interval = frame._intervals.front();
             }
+
+            _logicalFrames.push_back( LogicalFrameSct{
+                ._firstPose = _framesCount,
+                ._poseCount = frame._frames.size(),
+                ._interval = interval,
+            } );
+            _framesCount += frame._frames.size();
         }
 
         _frameVertexCount = mdl->header()._numTris * 3;
@@ -104,6 +116,7 @@ export struct MdlBuffer final {
         _framesCount = std::exchange( other._framesCount, size_t{} );
         _frameVertexCount = std::exchange( other._frameVertexCount, uint32_t{} );
         _frameBytes = std::exchange( other._frameBytes, size_t{} );
+        _logicalFrames = std::move( other._logicalFrames );
 
         _stagingBuffer = std::exchange( other._stagingBuffer, VK_NULL_HANDLE );
         _stagingAllocation = std::exchange( other._stagingAllocation, VK_NULL_HANDLE );
@@ -121,6 +134,7 @@ export struct MdlBuffer final {
             _framesCount = std::exchange( other._framesCount, size_t{} );
             _frameVertexCount = std::exchange( other._frameVertexCount, uint32_t{} );
             _frameBytes = std::exchange( other._frameBytes, size_t{} );
+            _logicalFrames = std::move( other._logicalFrames );
 
             _stagingBuffer = std::exchange( other._stagingBuffer, VK_NULL_HANDLE );
             _stagingAllocation = std::exchange( other._stagingAllocation, VK_NULL_HANDLE );
@@ -136,6 +150,42 @@ export struct MdlBuffer final {
         //
         clean();
     };
+
+    auto recordLogicalFrameDrawCmd( const VkCommandBuffer cb, const size_t logicalFrame, const float animTime ) -> void {
+        if ( _logicalFrames.empty() ) {
+            log::warning( "MdlBuffer has no logical frames" );
+            return;
+        }
+
+        auto selectedFrame = logicalFrame;
+        if ( selectedFrame >= _logicalFrames.size() ) {
+            log::warning( "MdlBuffer logical frame {} out of range, {} frames available; using frame 0", logicalFrame,
+                          _logicalFrames.size() );
+            selectedFrame = 0;
+        }
+
+        const auto& frame = _logicalFrames[selectedFrame];
+        if ( frame._poseCount == 0 ) {
+            log::warning( "MdlBuffer logical frame {} has no poses", selectedFrame );
+            return;
+        }
+
+        auto poseOffset = size_t{};
+        if ( frame._poseCount > 1 ) {
+            auto time = static_cast<double>( animTime );
+            if ( !std::isfinite( time ) || time < 0.0 ) {
+                time = 0.0;
+            }
+
+            const auto framePosition = std::floor( time / static_cast<double>( frame._interval ) );
+            if ( std::isfinite( framePosition ) ) {
+                poseOffset = static_cast<size_t>(
+                    std::fmod( framePosition, static_cast<double>( frame._poseCount ) ) );
+            }
+        }
+
+        recordDrawCmd( cb, frame._firstPose + poseOffset );
+    }
 
     auto recordDrawCmd( const VkCommandBuffer cb, const size_t frameIndex ) -> void {
         if ( frameIndex >= _framesCount ) {
@@ -355,9 +405,16 @@ private:
     }
 
 private:
+    struct LogicalFrameSct {
+        size_t _firstPose{};
+        size_t _poseCount{};
+        float _interval{ d_mdlDefaultFrameInterval };
+    };
+
     size_t _framesCount{};
     size_t _frameVertexCount{};
     size_t _frameBytes{};
+    std::vector<LogicalFrameSct> _logicalFrames{};
 
     VkBuffer _stagingBuffer{ VK_NULL_HANDLE };
     VmaAllocation _stagingAllocation{ VK_NULL_HANDLE };

@@ -2,15 +2,17 @@ module;
 
 #include <charconv>
 #include <cctype>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
-#include <format>
 #include <memory>
 #include <optional>
-#include <stdexcept>
+#include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include <vulkan/vulkan.h>
@@ -93,6 +95,7 @@ export struct LevelClient final : Level {
     // Drop the level graph and the parsed bsp map data.
     auto releaseLevel() -> void override {
         //
+        resetEntities();
         resetStatics();
 
         _brushDrawables.clear();
@@ -161,6 +164,7 @@ export struct LevelClient final : Level {
 
             const auto skinLayout = _pipelineMdl->descSetsLayout()[0];
             auto drawable = std::make_shared<MdlDrawable>( mdl, _palette, skinLayout );
+            drawable->setLogicalFrame( static_cast<size_t>( entity._frame ) );
 
             auto entityNode = std::make_shared<Entity>();
             auto entityData = entity_t{};
@@ -200,6 +204,122 @@ export struct LevelClient final : Level {
         _staticMdlNodes.clear();
     }
 
+    auto setModelPrecaches( std::span<const std::string> models ) -> bool {
+        if ( !_mdlStateGroup || !_entityRecords.empty() ) {
+            return false;
+        }
+
+        _modelPrecaches.assign( models.begin(), models.end() );
+        return true;
+    }
+
+    auto setEntityBaseline( const sproto::EntityStateSct& baseline ) -> bool {
+        if ( !validEntityState( baseline ) ) {
+            return false;
+        }
+
+        auto& record = _entityRecords[baseline._entityNumber];
+        record._baseline = baseline;
+        return true;
+    }
+
+    auto updateEntities( std::span<const sproto::EntityStateSct> states ) -> bool {
+        if ( !_mdlStateGroup || !_palette ) {
+            return false;
+        }
+
+        auto present = std::unordered_set<uint32_t>{};
+        present.reserve( states.size() );
+
+        for ( const auto& state : states ) {
+            if ( !validEntityState( state ) || !present.insert( state._entityNumber ).second ) {
+                return false;
+            }
+
+            auto found = _entityRecords.find( state._entityNumber );
+            auto createNode = found == _entityRecords.end();
+            if ( found != _entityRecords.end() ) {
+                if ( !found->second._entity && !found->second._drawable ) {
+                    createNode = true;
+                } else if ( !found->second._entity || !found->second._drawable ) {
+                    return false;
+                }
+            }
+
+            if ( createNode ) {
+                auto drawable = createMdlDrawable( _modelPrecaches[state._modelIndex] );
+                if ( !drawable ) {
+                    return false;
+                }
+
+                auto entityNode = std::make_shared<Entity>();
+                applyEntityState( entityNode, drawable, state );
+                entityNode->attach( drawable );
+                _mdlStateGroup->attach( entityNode );
+
+                if ( found == _entityRecords.end() ) {
+                    auto record = ClientEntityRecordSct{
+                        ._baseline = state,
+                        ._current = state,
+                        ._entity = std::move( entityNode ),
+                        ._drawable = std::move( drawable ),
+                        ._modelIndex = state._modelIndex,
+                    };
+                    _entityRecords.emplace( state._entityNumber, std::move( record ) );
+                } else {
+                    found->second._current = state;
+                    found->second._entity = std::move( entityNode );
+                    found->second._drawable = std::move( drawable );
+                    found->second._modelIndex = state._modelIndex;
+                }
+
+                continue;
+            }
+
+            auto& record = found->second;
+            if ( record._modelIndex != state._modelIndex ) {
+                auto drawable = createMdlDrawable( _modelPrecaches[state._modelIndex] );
+                if ( !drawable ) {
+                    return false;
+                }
+
+                drawable->setLogicalFrame( static_cast<size_t>( state._frame ) );
+                record._entity->detach( record._drawable.get() );
+                record._entity->attach( drawable );
+                record._drawable = std::move( drawable );
+            }
+
+            applyEntityState( record._entity, record._drawable, state );
+            record._current = state;
+            record._modelIndex = state._modelIndex;
+        }
+
+        for ( auto it = _entityRecords.begin(); it != _entityRecords.end(); ) {
+            if ( present.contains( it->first ) ) {
+                ++it;
+                continue;
+            }
+
+            if ( it->second._entity ) {
+                _mdlStateGroup->detach( it->second._entity.get() );
+            }
+            it = _entityRecords.erase( it );
+        }
+
+        return true;
+    }
+
+    auto resetEntities() -> void {
+        for ( const auto& entry : _entityRecords ) {
+            if ( _mdlStateGroup && entry.second._entity ) {
+                _mdlStateGroup->detach( entry.second._entity.get() );
+            }
+        }
+
+        _entityRecords.clear();
+        _modelPrecaches.clear();
+    }
+
     auto traverse( const VkCommandBuffer cb, float dt ) -> void {
         const auto [width, height] = Context::instance().currentExtent();
 
@@ -228,6 +348,65 @@ export struct LevelClient final : Level {
     }
 
 private:
+    struct ClientEntityRecordSct {
+        sproto::EntityStateSct _baseline{};
+        sproto::EntityStateSct _current{};
+        std::shared_ptr<Entity> _entity{};
+        std::shared_ptr<MdlDrawable> _drawable{};
+        uint32_t _modelIndex{};
+    };
+
+    [[nodiscard]]
+    auto validEntityState( const sproto::EntityStateSct& state ) const -> bool {
+        if ( state._entityNumber < 2 || state._modelIndex >= _modelPrecaches.size() ) {
+            return false;
+        }
+
+        const auto& model = _modelPrecaches[state._modelIndex];
+        if ( model.size() <= 4 || !model.ends_with( ".mdl" ) ) {
+            return false;
+        }
+
+        for ( size_t i{}; i < state._origin.size(); ++i ) {
+            if ( !std::isfinite( state._origin[i] ) || !std::isfinite( state._angles[i] ) ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    [[nodiscard]]
+    auto createMdlDrawable( const std::string& model ) const -> std::shared_ptr<MdlDrawable> {
+        auto data = _paks->getLump( model );
+        if ( !data.has_value() ) {
+            log::error( "MDL {} not found in loaded paks", model );
+            return {};
+        }
+
+        try {
+            auto mdl = std::make_shared<Mdl>( std::move( *data ) );
+            const auto skinLayout = _pipelineMdl->descSetsLayout()[0];
+            return std::make_shared<MdlDrawable>( mdl, _palette, skinLayout );
+        } catch ( const exception::bad_value& e ) {
+            log::error( "can't create replicated MDL drawable for {}:\n{}", model, e.what() );
+            return {};
+        }
+    }
+
+    auto applyEntityState( const std::shared_ptr<Entity>& entityNode,
+                           const std::shared_ptr<MdlDrawable>& drawable, const sproto::EntityStateSct& state ) -> void {
+        auto entityData = entity_t{};
+        for ( size_t i{}; i < state._origin.size(); ++i ) {
+            entityData.origin[i] = state._origin[i];
+            entityData.angles[i] = state._angles[i];
+        }
+        entityData.skinnum = state._skin;
+
+        entityNode->setEntity( entityData );
+        drawable->setLogicalFrame( static_cast<size_t>( state._frame ) );
+    }
+
     [[nodiscard]]
     auto inlineModelIndex( std::string_view name ) const -> std::optional<int32_t> {
         // MOdel name must be something `*56` `*111` etc
@@ -309,68 +488,7 @@ private:
 
         // Attach MDL models nodes.
         {
-            const auto skinLayout = _pipelineMdl->descSetsLayout()[0];
-
             _mdlStateGroup = std::make_shared<StateGroup>( _pipelineMdl );
-
-            for ( const auto& entity : _bsp->entities() ) {
-                const auto classname = entity.getValue( "classname" );
-
-                if ( !classname.has_value() ) {
-                    continue;
-                }
-
-                auto entry = std::string{};
-
-                if ( classname.value() == "monster_army" ) {
-                    entry = "progs/soldier.mdl";
-                }
-
-                if ( classname.value() == "monster_dog" ) {
-                    entry = "progs/dog.mdl";
-                }
-
-                if ( entry.empty() ) {
-                    continue;
-                }
-
-                const auto originText = entity.getValue( "origin" );
-
-                if ( !originText.has_value() ) {
-                    log::warning( "{} is missing its origin", classname.value() );
-                    continue;
-                }
-
-                auto origin = algebra::vector3f{};
-
-                if ( std::sscanf( originText.value().c_str(), "%f %f %f", &origin[0], &origin[1], &origin[2] ) != 3 ) {
-                    log::warning( "{} has a malformed origin", classname.value() );
-                    continue;
-                }
-
-                auto data = _paks->getLump( entry );
-
-                if ( !data.has_value() ) {
-                    throw std::runtime_error( std::format( "entry {} not found in loaded paks", entry ) );
-                }
-
-                auto mdl = std::make_shared<Mdl>( std::move( *data ) );
-
-                auto drawable = std::make_shared<MdlDrawable>( mdl, _palette, skinLayout );
-
-                auto entityNode = std::make_shared<Entity>();
-
-                entityNode->setEntity( entity_t{
-                    .origin[0] = origin.x(),
-                    .origin[1] = origin.y(),
-                    .origin[2] = origin.z(),
-                } );
-
-                entityNode->attach( drawable );
-
-                _mdlStateGroup->attach( entityNode );
-            }
-
             _levelGraph->attachStateGroup( _mdlStateGroup );
         }
     }
@@ -394,6 +512,9 @@ private:
 
     std::vector<std::shared_ptr<Entity>> _staticBspNodes{};
     std::vector<std::shared_ptr<Entity>> _staticMdlNodes{};
+
+    std::vector<std::string> _modelPrecaches{};
+    std::unordered_map<uint32_t, ClientEntityRecordSct> _entityRecords{};
 };
 
 }  // namespace tire

@@ -71,6 +71,7 @@ auto KuakeServer::advanceGame( float tickDt ) -> void {
         }
     }
 
+    sendEntityUpdate();
     sendSnapshot( _lastMoveSequence );
 }
 
