@@ -31,6 +31,7 @@ import algebra;
 import protocol;
 
 import : level;
+import : structs;
 
 namespace tire {
 
@@ -320,6 +321,7 @@ export struct LevelClient final : Level {
             if ( it->second._entity ) {
                 _mdlStateGroup->detach( it->second._entity.get() );
             }
+
             it = _entityRecords.erase( it );
         }
 
@@ -350,7 +352,7 @@ export struct LevelClient final : Level {
             _totalEntitiesCount = 0;
             _mdlEntitiesCount = 0;
             _bspEntitiesCount = 0;
-        _spriteEntitiesCount = 0;
+            _spriteEntitiesCount = 0;
             return;
         }
 
@@ -374,14 +376,6 @@ export struct LevelClient final : Level {
     }
 
 private:
-    struct ClientEntityRecordSct {
-        sproto::EntityStateSct _baseline{};
-        sproto::EntityStateSct _current{};
-        std::shared_ptr<Entity> _entity{};
-        std::shared_ptr<MdlDrawable> _drawable{};
-        uint32_t _modelIndex{};
-    };
-
     [[nodiscard]]
     auto validEntityState( const sproto::EntityStateSct& state ) const -> bool {
         if ( state._entityNumber < 2 || state._modelIndex >= _modelPrecaches.size() ) {
