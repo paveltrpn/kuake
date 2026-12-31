@@ -418,8 +418,12 @@ public:
 
         if ( player->v.movetype != 0.0f && player->v.health > 0.0f ) {
             auto state = stateFromEdict( player );
+
             playerClientThink( state, _currentCmd, dt );
-            writeClientThinkState( player, state );
+
+            // Write client think state;
+            player->v.velocity = state._velocity;
+            player->v.v_angle = state._viewAngles;
         }
 
         if ( player->v.fixangle == 0.0f ) {
@@ -2236,11 +2240,9 @@ private:
         }
 
         auto* entity = edict( entityNumber );
-        for ( size_t i{}; i < vector3f::size; ++i ) {
-            entity->v.absmin[i] = entity->v.origin[i] + entity->v.mins[i];
-            entity->v.absmax[i] = entity->v.origin[i] + entity->v.maxs[i];
-            ;
-        }
+
+        entity->v.absmin = entity->v.origin + entity->v.mins;
+        entity->v.absmax = entity->v.origin + entity->v.maxs;
 
         return ResultCodesEnum::QCVM_OK;
     }
@@ -2260,18 +2262,9 @@ private:
         return state;
     }
 
-    auto writeClientThinkState( edict_t* entity, const PlayerStateSct& state ) -> void {
-        for ( size_t i{}; i < vector3f::size; ++i ) {
-            entity->v.velocity[i] = state._velocity[i];
-            entity->v.v_angle[i] = state._viewAngles[i];
-        }
-    }
-
     auto writePhysicsState( edict_t* entity, const PlayerStateSct& state ) -> void {
-        for ( size_t i{}; i < vector3f::size; ++i ) {
-            entity->v.origin[i] = state._origin[i];
-            entity->v.velocity[i] = state._velocity[i];
-        }
+        entity->v.origin = state._origin;
+        entity->v.velocity = state._velocity;
 
         auto flags = static_cast<int32_t>( entity->v.flags );
         flags &= ~( d_flOnground | d_flJumpReleased );
