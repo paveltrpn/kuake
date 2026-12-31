@@ -83,6 +83,22 @@ requires Numerical<T> struct vector3 final {
         return true;
     }
 
+    [[nodiscard]]
+    auto anyGreater( const self& rhs ) const -> bool {
+        for ( size_t i{}; i < size; ++i ) {
+            if ( _data[i] > rhs._data[i] ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    [[nodiscard]]
+    auto anyLess( const self& rhs ) const -> bool {
+        return rhs.anyGreater( *this );
+    }
+
     auto plus( const self& b ) -> void {
         _data[0] += b._data[0];
         _data[1] += b._data[1];

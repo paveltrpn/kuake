@@ -1137,10 +1137,11 @@ public:
         }
 
         auto* entity = edict( entityNumber );
+        if ( mins.anyGreater( maxs ) ) {
+            return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
+        }
+
         for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
-            if ( mins[i] > maxs[i] ) {
-                return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
-            }
             entity->v.mins[i] = mins[i];
             entity->v.maxs[i] = maxs[i];
             entity->v.size[i] = maxs[i] - mins[i];
@@ -1711,18 +1712,17 @@ private:
 
         const auto* entity = edict( entityNumber );
         const auto* goal = edict( goalNumber );
-        if ( !algebra::validBounds( algebra::vector3f{ entity->v.absmin }, algebra::vector3f{ entity->v.absmax } ) ||
-             !algebra::validBounds( algebra::vector3f{ goal->v.absmin }, algebra::vector3f{ goal->v.absmax } ) ) {
+        const auto entityAbsMin = algebra::vector3f{ entity->v.absmin };
+        const auto entityAbsMax = algebra::vector3f{ entity->v.absmax };
+        const auto goalAbsMin = algebra::vector3f{ goal->v.absmin };
+        const auto goalAbsMax = algebra::vector3f{ goal->v.absmax };
+        if ( !algebra::validBounds( entityAbsMin, entityAbsMax ) ||
+             !algebra::validBounds( goalAbsMin, goalAbsMax ) ) {
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
-            if ( goal->v.absmin[i] > entity->v.absmax[i] + dist ) {
-                return false;
-            }
-            if ( goal->v.absmax[i] < entity->v.absmin[i] - dist ) {
-                return false;
-            }
+        if ( goalAbsMin.anyGreater( entityAbsMax + dist ) || goalAbsMax.anyLess( entityAbsMin - dist ) ) {
+            return false;
         }
 
         return true;
@@ -1907,10 +1907,8 @@ private:
             return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
-        for ( size_t i{}; i < algebra::vector3f::size; ++i ) {
-            if ( mins[i] > maxs[i] ) {
-                return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
-            }
+        if ( mins.anyGreater( maxs ) ) {
+            return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
         }
 
         const auto* world = edict( d_worldEntity );
@@ -1977,15 +1975,9 @@ private:
                 return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
             }
 
-            auto outside = false;
-            for ( size_t axis{}; axis < algebra::vector3f::size; ++axis ) {
-                if ( boxMins[axis] > touch->v.absmax[axis] || boxMaxs[axis] < touch->v.absmin[axis] ) {
-                    outside = true;
-                    break;
-                }
-            }
-
-            if ( outside ) {
+            const auto touchAbsMin = algebra::vector3f{ touch->v.absmin };
+            const auto touchAbsMax = algebra::vector3f{ touch->v.absmax };
+            if ( boxMins.anyGreater( touchAbsMax ) || boxMaxs.anyLess( touchAbsMin ) ) {
                 continue;
             }
 
@@ -2025,15 +2017,14 @@ private:
 
                 candidate = brushTrace.value();
             } else {
-                for ( size_t axis{}; axis < algebra::vector3f::size; ++axis ) {
-                    if ( touch->v.mins[axis] > touch->v.maxs[axis] ) {
-                        return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
-                    }
+                const auto touchMins = algebra::vector3f{ touch->v.mins };
+                const auto touchMaxs = algebra::vector3f{ touch->v.maxs };
+                if ( touchMins.anyGreater( touchMaxs ) ) {
+                    return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
                 }
 
-                candidate =
-                    traceEntityBox( algebra::vector3f{ touch->v.origin }, algebra::vector3f{ touch->v.mins },
-                                    algebra::vector3f{ touch->v.maxs }, candidateMins, candidateMaxs, start, end );
+                candidate = traceEntityBox( algebra::vector3f{ touch->v.origin }, touchMins, touchMaxs, candidateMins,
+                                            candidateMaxs, start, end );
             }
 
             candidate._entity = entityNumber;
