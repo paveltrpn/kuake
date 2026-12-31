@@ -1972,11 +1972,8 @@ private:
                 continue;
             }
 
-            if ( !algebra::vector3f{ touch->v.origin }.isFinite() ||
-                 !algebra::vector3f{ touch->v.mins }.isFinite() ||
-                 !algebra::vector3f{ touch->v.maxs }.isFinite() ||
-                 !algebra::vector3f{ touch->v.absmin }.isFinite() ||
-                 !algebra::vector3f{ touch->v.absmax }.isFinite() ) {
+            if ( !touch->v.origin.isFinite() || !touch->v.mins.isFinite() || !touch->v.maxs.isFinite() ||
+                 !touch->v.absmin.isFinite() || !touch->v.absmax.isFinite() ) {
                 return std::unexpected( ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE );
             }
 
