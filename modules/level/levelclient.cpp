@@ -97,6 +97,7 @@ export struct LevelClient final : Level {
         //
         resetEntities();
         resetStatics();
+        _mdlCache.clear();
 
         _brushDrawables.clear();
 
@@ -154,36 +155,27 @@ export struct LevelClient final : Level {
             return false;
         }
 
-        auto data = _paks->getLump( entity._model );
-        if ( !data.has_value() ) {
+        auto drawable = createMdlDrawable( entity._model );
+        if ( !drawable ) {
             return false;
         }
 
-        try {
-            auto mdl = std::make_shared<Mdl>( std::move( *data ) );
+        drawable->setLogicalFrame( static_cast<size_t>( entity._frame ) );
 
-            const auto skinLayout = _pipelineMdl->descSetsLayout()[0];
-            auto drawable = std::make_shared<MdlDrawable>( mdl, _palette, skinLayout );
-            drawable->setLogicalFrame( static_cast<size_t>( entity._frame ) );
-
-            auto entityNode = std::make_shared<Entity>();
-            auto entityData = entity_t{};
-            for ( size_t i{}; i < entity._origin.size(); ++i ) {
-                entityData.origin[i] = entity._origin[i];
-                entityData.angles[i] = entity._angles[i];
-            }
-
-            entityNode->setEntity( entityData );
-            entityNode->attach( drawable );
-
-            _mdlStateGroup->attach( entityNode );
-            _staticMdlNodes.push_back( std::move( entityNode ) );
-
-            return true;
-        } catch ( const exception::bad_value& e ) {
-            log::error( "can't create static MDL drawable for {}:\n{}", entity._model, e.what() );
-            return false;
+        auto entityNode = std::make_shared<Entity>();
+        auto entityData = entity_t{};
+        for ( size_t i{}; i < entity._origin.size(); ++i ) {
+            entityData.origin[i] = entity._origin[i];
+            entityData.angles[i] = entity._angles[i];
         }
+
+        entityNode->setEntity( entityData );
+        entityNode->attach( drawable );
+
+        _mdlStateGroup->attach( entityNode );
+        _staticMdlNodes.push_back( std::move( entityNode ) );
+
+        return true;
     }
 
     auto resetStatics() -> void {
@@ -377,19 +369,33 @@ private:
     }
 
     [[nodiscard]]
-    auto createMdlDrawable( const std::string& model ) const -> std::shared_ptr<MdlDrawable> {
-        auto data = _paks->getLump( model );
-        if ( !data.has_value() ) {
-            log::error( "MDL {} not found in loaded paks", model );
-            return {};
+    auto createMdlDrawable( const std::string& model ) -> std::shared_ptr<MdlDrawable> {
+        auto mdl = std::shared_ptr<Mdl>{};
+        const auto cached = _mdlCache.find( model );
+        if ( cached != _mdlCache.end() ) {
+            mdl = cached->second;
+        } else {
+            auto data = _paks->getLump( model );
+            if ( !data.has_value() ) {
+                log::error( "MDL {} not found in loaded paks", model );
+                return {};
+            }
+
+            try {
+                mdl = std::make_shared<Mdl>( std::move( *data ) );
+            } catch ( const exception::bad_value& e ) {
+                log::error( "can't create MDL drawable for {}:\n{}", model, e.what() );
+                return {};
+            }
+
+            _mdlCache.emplace( model, mdl );
         }
 
         try {
-            auto mdl = std::make_shared<Mdl>( std::move( *data ) );
             const auto skinLayout = _pipelineMdl->descSetsLayout()[0];
             return std::make_shared<MdlDrawable>( mdl, _palette, skinLayout );
         } catch ( const exception::bad_value& e ) {
-            log::error( "can't create replicated MDL drawable for {}:\n{}", model, e.what() );
+            log::error( "can't create MDL drawable for {}:\n{}", model, e.what() );
             return {};
         }
     }
@@ -513,6 +519,7 @@ private:
     std::vector<std::shared_ptr<Entity>> _staticBspNodes{};
     std::vector<std::shared_ptr<Entity>> _staticMdlNodes{};
 
+    std::unordered_map<std::string, std::shared_ptr<Mdl>> _mdlCache{};
     std::vector<std::string> _modelPrecaches{};
     std::unordered_map<uint32_t, ClientEntityRecordSct> _entityRecords{};
 };
