@@ -17,6 +17,7 @@ import : matrixstack;
 import : group;
 import : stategroup;
 import : transformgroup;
+import : entity;
 
 namespace tire {
 
@@ -60,6 +61,14 @@ public:
     }
 
     auto apply( TransformGroup& node ) -> void override {
+        _stack.push( node.matrix() );
+
+        node.traverse( *this );
+
+        _stack.pop();
+    }
+
+    auto apply( Entity& node ) -> void override {
         _stack.push( node.matrix() );
 
         node.traverse( *this );

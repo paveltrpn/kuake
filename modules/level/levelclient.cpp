@@ -127,12 +127,18 @@ export struct LevelClient final : Level {
                 return false;
             }
 
-            auto tg = std::make_shared<TransformGroup>();
-            tg->attach( drawable );
-            tg->setMatrix( staticTransform( entity ) );
+            auto entityNode = std::make_shared<Entity>();
+            auto entityData = entity_t{};
+            for ( size_t i{}; i < entity._origin.size(); ++i ) {
+                entityData.origin[i] = entity._origin[i];
+                entityData.angles[i] = entity._angles[i];
+            }
 
-            _bspStateGroup->attach( tg );
-            _staticBspNodes.push_back( std::move( tg ) );
+            entityNode->setEntity( entityData );
+            entityNode->attach( drawable );
+
+            _bspStateGroup->attach( entityNode );
+            _staticBspNodes.push_back( std::move( entityNode ) );
 
             return true;
         }
@@ -156,12 +162,18 @@ export struct LevelClient final : Level {
             const auto skinLayout = _pipelineMdl->descSetsLayout()[0];
             auto drawable = std::make_shared<MdlDrawable>( mdl, _palette, skinLayout );
 
-            auto tg = std::make_shared<TransformGroup>();
-            tg->attach( drawable );
-            tg->setMatrix( staticTransform( entity ) );
+            auto entityNode = std::make_shared<Entity>();
+            auto entityData = entity_t{};
+            for ( size_t i{}; i < entity._origin.size(); ++i ) {
+                entityData.origin[i] = entity._origin[i];
+                entityData.angles[i] = entity._angles[i];
+            }
 
-            _mdlStateGroup->attach( tg );
-            _staticMdlNodes.push_back( std::move( tg ) );
+            entityNode->setEntity( entityData );
+            entityNode->attach( drawable );
+
+            _mdlStateGroup->attach( entityNode );
+            _staticMdlNodes.push_back( std::move( entityNode ) );
 
             return true;
         } catch ( const exception::bad_value& e ) {
@@ -200,6 +212,9 @@ export struct LevelClient final : Level {
         if ( !_levelGraph ) {
             return;
         }
+
+        auto processEntityVisitor = ProcessEntityVisitor{};
+        _levelGraph->accept( processEntityVisitor );
 
         auto lightVisitor = LightCollectorVisitor{};
         _levelGraph->accept( lightVisitor );
@@ -283,12 +298,10 @@ private:
                     continue;
                 }
 
-                auto tg = std::make_shared<TransformGroup>();
-                tg->attach( drawable );
-                tg->setMatrix( algebra::translate( 0.0f, 0.0f, 0.0f ) *
-                               algebra::scale( d_worldScale, d_worldScale, d_worldScale ) );
+                auto entityNode = std::make_shared<Entity>();
+                entityNode->attach( drawable );
 
-                _bspStateGroup->attach( tg );
+                _bspStateGroup->attach( entityNode );
             }
 
             _levelGraph->attachStateGroup( _bspStateGroup );
@@ -324,34 +337,38 @@ private:
                 const auto originText = entity.getValue( "origin" );
 
                 if ( !originText.has_value() ) {
-                    log::warning( "mdl: {} is missing its origin", classname.value() );
+                    log::warning( "{} is missing its origin", classname.value() );
                     continue;
                 }
 
                 auto origin = algebra::vector3f{};
 
                 if ( std::sscanf( originText.value().c_str(), "%f %f %f", &origin[0], &origin[1], &origin[2] ) != 3 ) {
-                    log::warning( "mdl: {} has a malformed origin", classname.value() );
+                    log::warning( "{} has a malformed origin", classname.value() );
                     continue;
                 }
 
                 auto data = _paks->getLump( entry );
 
                 if ( !data.has_value() ) {
-                    throw std::runtime_error( std::format( "mdl: entry {} not found in loaded paks", entry ) );
+                    throw std::runtime_error( std::format( "entry {} not found in loaded paks", entry ) );
                 }
 
                 auto mdl = std::make_shared<Mdl>( std::move( *data ) );
 
                 auto drawable = std::make_shared<MdlDrawable>( mdl, _palette, skinLayout );
 
-                auto tg = std::make_shared<TransformGroup>();
-                tg->attach( drawable );
-                tg->setMatrix( algebra::translate( origin.x() * d_worldScale, origin.y() * d_worldScale,
-                                                   origin.z() * d_worldScale ) *
-                               algebra::scale( d_worldScale, d_worldScale, d_worldScale ) );
+                auto entityNode = std::make_shared<Entity>();
 
-                _mdlStateGroup->attach( tg );
+                entityNode->setEntity( entity_t{
+                    .origin[0] = origin.x(),
+                    .origin[1] = origin.y(),
+                    .origin[2] = origin.z(),
+                } );
+
+                entityNode->attach( drawable );
+
+                _mdlStateGroup->attach( entityNode );
             }
 
             _levelGraph->attachStateGroup( _mdlStateGroup );
@@ -375,8 +392,8 @@ private:
 
     std::vector<std::shared_ptr<BrushDrawable>> _brushDrawables{};
 
-    std::vector<std::shared_ptr<TransformGroup>> _staticBspNodes{};
-    std::vector<std::shared_ptr<TransformGroup>> _staticMdlNodes{};
+    std::vector<std::shared_ptr<Entity>> _staticBspNodes{};
+    std::vector<std::shared_ptr<Entity>> _staticMdlNodes{};
 };
 
 }  // namespace tire

@@ -16,6 +16,7 @@ import : light;
 import : lightvisitor;
 import : transformgroup;
 import : stategroup;
+import : entity;
 
 namespace tire {
 
@@ -66,6 +67,14 @@ public:
     }
 
     auto apply( TransformGroup& node ) -> void override {
+        _stack.push( node.matrix() );
+
+        node.traverse( *this );
+
+        _stack.pop();
+    }
+
+    auto apply( Entity& node ) -> void override {
         _stack.push( node.matrix() );
 
         node.traverse( *this );

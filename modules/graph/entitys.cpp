@@ -93,7 +93,7 @@ struct entity_s {
     vec3_t trailorg;   // previous particle trail point
 };
 
-using entity_t = entity_s;
+export using entity_t = entity_s;
 
 // !!! if this is changed, it must be changed in asm_draw.h too !!!
 struct refdef_s {

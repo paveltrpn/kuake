@@ -8,6 +8,7 @@ export struct Node;
 export struct Group;
 export struct StateGroup;
 export struct TransformGroup;
+export struct Entity;
 export struct Switch;
 export struct Leaf;
 export struct Light;
@@ -43,6 +44,10 @@ public:
     }
 
     virtual auto apply( TransformGroup& node ) -> void {
+        //
+    }
+
+    virtual auto apply( Entity& node ) -> void {
         //
     }
 
