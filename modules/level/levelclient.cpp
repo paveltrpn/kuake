@@ -400,8 +400,8 @@ private:
         }
     }
 
-    auto applyEntityState( const std::shared_ptr<Entity>& entityNode,
-                           const std::shared_ptr<MdlDrawable>& drawable, const sproto::EntityStateSct& state ) -> void {
+    auto applyEntityState( const std::shared_ptr<Entity>& entityNode, const std::shared_ptr<MdlDrawable>& drawable,
+                           const sproto::EntityStateSct& state ) -> void {
         auto entityData = entity_t{};
         for ( size_t i{}; i < state._origin.size(); ++i ) {
             entityData.origin[i] = state._origin[i];
@@ -415,7 +415,7 @@ private:
 
     [[nodiscard]]
     auto inlineModelIndex( std::string_view name ) const -> std::optional<int32_t> {
-        // MOdel name must be something `*56` `*111` etc
+        // Model name must be something `*56` `*111` etc
         if ( name.size() < 2 || name.front() != '*' ) {
             return std::nullopt;
         }
