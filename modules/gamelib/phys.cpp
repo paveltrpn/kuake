@@ -372,7 +372,8 @@ export auto stepSlideMove( PlayerStateSct& state, const HullSct& hull, bool allo
     const auto downTrace = traceBox( hull, stepped._origin, d_playerMins, d_playerMaxs, downEnd );
 
     if ( ( downTrace._fraction == 1.0f ) || ( downTrace._plane._normal[2] < d_walkableNormalZ ) ) {
-        return;  // Did not land on a walkable step floor.
+        // Did not land on a walkable step floor.
+        return;
     }
 
     stepped._origin = downTrace._endPos;

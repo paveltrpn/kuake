@@ -585,11 +585,9 @@ public:
             return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
         }
 
-        for ( size_t i{}; i < vector3f::size; ++i ) {
-            if ( !std::isfinite( entity->v.origin[i] ) || !std::isfinite( entity->v.angles[i] ) ) {
-                log::error( "makestatic entity transform is not finite" );
-                return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
-            }
+        if ( !entity->v.origin.isFinite() || !std::isfinite( entity->v.angles.isFinite() ) ) {
+            log::error( "makestatic entity transform is not finite" );
+            return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
         }
 
         const auto byteValue = []( float value ) -> std::optional<uint8_t> {
@@ -604,6 +602,7 @@ public:
         const auto frame = byteValue( entity->v.frame );
         const auto colormap = byteValue( entity->v.colormap );
         const auto skin = byteValue( entity->v.skin );
+
         if ( !frame.has_value() || !colormap.has_value() || !skin.has_value() ) {
             log::error( "makestatic frame, colormap, and skin must be integral byte values" );
             return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
@@ -662,6 +661,7 @@ public:
                 log::error( "entity {} has an invalid model string and will be omitted", entityNumber );
                 continue;
             }
+
             if ( modelName->size() <= 4 || !modelName->ends_with( ".mdl" ) ) {
                 continue;
             }
@@ -671,6 +671,7 @@ public:
                 log::error( "entity {} has invalid replicated MDL state and will be omitted", entityNumber );
                 continue;
             }
+
             states.push_back( state.value() );
         }
 
