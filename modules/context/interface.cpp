@@ -11,4 +11,3 @@ export import : commandscope;
 export import : depthimage;
 export import : context;
 export import : textureimage;
-export import : bufferobject;

@@ -109,9 +109,7 @@ kuake_module(context       BASE_DIR modules
 )
 
 kuake_module(mesh         BASE_DIR modules
-                          DEPS log
-                          algebra
-                          context
+                          DEPS context
 )
 
 kuake_module(program      BASE_DIR modules
@@ -158,9 +156,7 @@ kuake_module(models       BASE_DIR modules
                           DEPS log
                           common
                           context
-                          pipeline
                           algebra
-                          image
                           fileres
 )
 
@@ -171,7 +167,6 @@ kuake_module(level BASE_DIR modules
                           graph
                           engcontrol
                           context
-                          image
                           pipeline
                           program
                           gamelib
@@ -181,7 +176,6 @@ kuake_module(level BASE_DIR modules
 kuake_module(transport BASE_DIR modules
                        DEPS io
                        common
-                       time
                        log
 )
 
@@ -190,8 +184,7 @@ kuake_module(engcontrol BASE_DIR modules)
 kuake_module(time BASE_DIR modules)
 
 kuake_module(console      BASE_DIR modules
-                          DEPS log
-                          algebra
+                          DEPS algebra
                           image
                           context
                           engcontrol
@@ -208,15 +201,11 @@ kuake_module(client       BASE_DIR kuake/kc
                           graph
                           context
                           algebra
-                          mesh
                           program
-                          pipeline
                           glfw
                           vulkan
                           fileres
                           level
-                          models
-                           image
                           io
                           transport
                           console
@@ -227,13 +216,11 @@ kuake_module(server         BASE_DIR kuake/ks
                             DEPS log
                             common
                             time
-                            engcontrol
                             io
                             transport
                             protocol
                             level
                             fileres
-                            models
                             gamelib
 )
 
