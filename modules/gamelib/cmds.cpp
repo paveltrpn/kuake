@@ -107,15 +107,9 @@ auto PF_makevectors( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
 
     std::tie( x, y, z ) = G_VECTOR( vm, d_ofsParm0 );
 
-    auto [forward, right, up] = angleVectors( vector3f{ x, y, z } );
-
     auto globals = vm->_progData->globalsTyped();
 
-    for ( size_t i{}; i < vector3f::size; ++i ) {
-        globals->v_forward[i] = forward[i];
-        globals->v_right[i] = right[i];
-        globals->v_up[i] = up[i];
-    }
+    std::tie( globals->v_forward, globals->v_right, globals->v_up ) = angleVectors( vector3f{ x, y, z } );
 
     return ResultCodesEnum::QCVM_OK;
 }
@@ -138,7 +132,9 @@ auto PF_setorigin( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     float x{};
     float y{};
     float z{};
+
     std::tie( x, y, z ) = G_VECTOR( vm, d_ofsParm1 );
+
     return gm->setOrigin( G_EDICTNUM( vm, d_ofsParm0 ), vector3f{ x, y, z } );
 }
 
