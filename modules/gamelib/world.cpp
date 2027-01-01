@@ -45,6 +45,22 @@ export struct WorldVisibilitySct {
     std::span<const std::byte> _visibility{};
 };
 
+// Result of one hull trace.
+export struct TraceSct {
+    bool _allSolid{ false };
+    bool _startSolid{ false };
+    bool _inOpen{ false };
+    bool _inWater{ false };
+
+    float _fraction{ 1.0f };
+
+    vector3f _endPos{};
+
+    TracePlaneSct _plane{};
+
+    int32_t _entity{};
+};
+
 // Спускается по BSP-дереву от корня, выбирая дочерний узел по положению точки относительно разделяющей плоскости.
 // Возвращает индекс содержащего точку листа или std::nullopt при некорректных данных.
 export auto queryPointLeaf( const WorldVisibilitySct& world, const vector3f& point ) -> std::optional<size_t> {
@@ -141,22 +157,6 @@ export auto queryLeafPvs( const WorldVisibilitySct& world, size_t leafIndex ) ->
 
     return pvs;
 }
-
-// Result of one hull trace.
-export struct TraceSct {
-    bool _allSolid{ false };
-    bool _startSolid{ false };
-    bool _inOpen{ false };
-    bool _inWater{ false };
-
-    float _fraction{ 1.0f };
-
-    vector3f _endPos{};
-
-    TracePlaneSct _plane{};
-
-    int32_t _entity{};
-};
 
 // Contents at a point inside the hull (SV_HullPointContents parity): walks
 // the clipnode tree down to the first negative contents value.
