@@ -2,7 +2,6 @@ module;
 
 #include <charconv>
 #include <cctype>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -341,6 +340,8 @@ export struct LevelClient final : Level {
         _modelPrecaches.clear();
     }
 
+    // Main level graph traverese function.
+    // Create visitors, traverse over graph, call draw commands and other.
     auto traverse( const VkCommandBuffer cb, float dt ) -> void {
         const auto [width, height] = Context::instance().currentExtent();
 
@@ -389,10 +390,8 @@ private:
             return false;
         }
 
-        for ( size_t i{}; i < state._origin.size(); ++i ) {
-            if ( !std::isfinite( state._origin[i] ) || !std::isfinite( state._angles[i] ) ) {
-                return false;
-            }
+        if ( !state._origin.isFinite() || !state._angles.isFinite() ) {
+            return false;
         }
 
         return true;
@@ -440,10 +439,8 @@ private:
     auto applyEntityState( const std::shared_ptr<Entity>& entityNode, const std::shared_ptr<MdlDrawable>& drawable,
                            const sproto::EntityStateSct& state ) -> void {
         auto entityData = entity_t{};
-        for ( size_t i{}; i < state._origin.size(); ++i ) {
-            entityData.origin[i] = state._origin[i];
-            entityData.angles[i] = state._angles[i];
-        }
+        entityData.origin = state._origin;
+        entityData.angles = state._angles;
         entityData.skinnum = state._skin;
 
         entityNode->setEntity( entityData );
@@ -476,7 +473,7 @@ private:
 
     [[nodiscard]]
     auto staticTransform( const sproto::StaticEntitySct& entity ) const -> algebra::matrix4f {
-        const auto [forward, right, up] = algebra::angleVectors( algebra::vector3f{ entity._angles } );
+        const auto [forward, right, up] = algebra::angleVectors( entity._angles );
 
         auto rotation = algebra::matrix4f{};
         for ( size_t i{}; i < algebra::vector3f::size; ++i ) {

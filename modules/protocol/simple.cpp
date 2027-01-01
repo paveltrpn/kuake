@@ -2,9 +2,7 @@ module;
 
 #include <cstddef>
 #include <cstdint>
-#include <array>
 #include <algorithm>
-#include <cmath>
 #include <utility>
 #include <optional>
 #include <string>
@@ -16,9 +14,12 @@ module;
 export module protocol : simple;
 
 import common;
+import algebra;
 
 // NOTE: Simple protocol. Exist just to get things work somehow.
 namespace tire::sproto {
+
+using namespace algebra;
 
 export constexpr auto d_keepaliveDelayMilliseconds = uint64_t{ 500 };
 
@@ -53,7 +54,7 @@ export struct MoveIntentSct {
     bool _moveRight{ false };
     bool _speedKey{ false };
     bool _jump{ false };
-    std::array<float, 3> _viewAngles{};
+    vector3f _viewAngles{};
 };
 
 export enum SignonEnum {
@@ -119,16 +120,16 @@ export struct EntityStateSct {
     uint32_t _entityNumber{};
     uint32_t _modelIndex{};
     uint32_t _frame{};
-    std::array<float, 3> _origin{};
-    std::array<float, 3> _angles{};
+    vector3f _origin{};
+    vector3f _angles{};
     uint8_t _colormap{};
     uint8_t _skin{};
 };
 
 export struct StaticEntitySct {
     std::string _model{};
-    std::array<float, 3> _origin{};
-    std::array<float, 3> _angles{};
+    vector3f _origin{};
+    vector3f _angles{};
     uint8_t _frame{};
     uint8_t _colormap{};
     uint8_t _skin{};
@@ -136,7 +137,7 @@ export struct StaticEntitySct {
 
 // User movement command payload of the clc_move message.
 export struct UserCmdSct {
-    std::array<float, 3> _viewAngles{};
+    vector3f _viewAngles{};
 
     // Intended velocities.
     float _forwardMove{};
@@ -157,9 +158,9 @@ export struct UserCmdSct {
 
 // Authoritative player state snapshot payload, server to client.
 export struct SnapshotSct {
-    std::array<float, 3> _origin{};
-    std::array<float, 3> _velocity{};
-    std::array<float, 3> _viewAngles{};
+    vector3f _origin{};
+    vector3f _velocity{};
+    vector3f _viewAngles{};
 
     uint32_t _sequence{};  // Last applied usercmd sequence.
     float _serverTime{};
@@ -296,12 +297,12 @@ export auto decodeSnapshot( std::span<const std::byte> payload ) -> std::pair<Sn
     const auto [serverTime, _] = msgcodec::readFloat( payload, 5 );
     snapshot._serverTime = serverTime;
 
-    auto readVec3 = [&]( size_t offset ) -> std::pair<std::array<float, 3>, size_t> {
+    auto readVec3 = [&]( size_t offset ) -> std::pair<vector3f, size_t> {
         const auto [x, _] = msgcodec::readFloat( payload, offset );
         const auto [y, _] = msgcodec::readFloat( payload, offset + 4 );
         const auto [z, _] = msgcodec::readFloat( payload, offset + 8 );
 
-        return { std::array<float, 3>{ x, y, z }, 12 };
+        return { vector3f{ x, y, z }, 12 };
     };
 
     const auto [origin, _] = readVec3( 9 );
@@ -322,11 +323,11 @@ export auto encodeStaticEntity( const StaticEntitySct& entity ) -> std::vector<s
 
     msgcodec::writeByte( payload, d_svcSpawnStatic );
     msgcodec::writeString( payload, entity._model );
-    for ( const auto component : entity._origin ) {
-        msgcodec::writeFloat( payload, component );
+    for ( size_t i{}; i < vector3f::size; ++i ) {
+        msgcodec::writeFloat( payload, entity._origin[i] );
     }
-    for ( const auto component : entity._angles ) {
-        msgcodec::writeFloat( payload, component );
+    for ( size_t i{}; i < vector3f::size; ++i ) {
+        msgcodec::writeFloat( payload, entity._angles[i] );
     }
     msgcodec::writeByte( payload, entity._frame );
     msgcodec::writeByte( payload, entity._colormap );
@@ -351,24 +352,30 @@ export auto decodeStaticEntity( std::span<const std::byte> payload ) -> std::opt
     entity._model = std::move( model );
     cursor += modelConsumed;
 
-    for ( size_t i{}; i < entity._origin.size(); ++i ) {
+    for ( size_t i{}; i < vector3f::size; ++i ) {
         const auto [value, consumed] = msgcodec::readFloat( payload, cursor );
-        if ( consumed == 0 || !std::isfinite( value ) ) {
+        if ( consumed == 0 ) {
             return std::nullopt;
         }
 
         entity._origin[i] = value;
         cursor += consumed;
     }
+    if ( !entity._origin.isFinite() ) {
+        return std::nullopt;
+    }
 
-    for ( size_t i{}; i < entity._angles.size(); ++i ) {
+    for ( size_t i{}; i < vector3f::size; ++i ) {
         const auto [value, consumed] = msgcodec::readFloat( payload, cursor );
-        if ( consumed == 0 || !std::isfinite( value ) ) {
+        if ( consumed == 0 ) {
             return std::nullopt;
         }
 
         entity._angles[i] = value;
         cursor += consumed;
+    }
+    if ( !entity._angles.isFinite() ) {
+        return std::nullopt;
     }
 
     const auto [frame, frameConsumed] = msgcodec::readUint8( payload, cursor );
@@ -399,11 +406,11 @@ auto writeEntityState( std::vector<std::byte>& payload, const EntityStateSct& st
     msgcodec::writeUint32( payload, state._entityNumber );
     msgcodec::writeUint32( payload, state._modelIndex );
     msgcodec::writeUint32( payload, state._frame );
-    for ( const auto component : state._origin ) {
-        msgcodec::writeFloat( payload, component );
+    for ( size_t i{}; i < vector3f::size; ++i ) {
+        msgcodec::writeFloat( payload, state._origin[i] );
     }
-    for ( const auto component : state._angles ) {
-        msgcodec::writeFloat( payload, component );
+    for ( size_t i{}; i < vector3f::size; ++i ) {
+        msgcodec::writeFloat( payload, state._angles[i] );
     }
     msgcodec::writeByte( payload, state._colormap );
     msgcodec::writeByte( payload, state._skin );
@@ -439,22 +446,28 @@ auto readEntityState( std::span<const std::byte> payload, size_t offset )
     state._frame = frame;
     cursor += frameConsumed;
 
-    for ( size_t i{}; i < state._origin.size(); ++i ) {
+    for ( size_t i{}; i < vector3f::size; ++i ) {
         const auto [value, consumed] = msgcodec::readFloat( payload, cursor );
-        if ( consumed == 0 || !std::isfinite( value ) ) {
+        if ( consumed == 0 ) {
             return std::nullopt;
         }
         state._origin[i] = value;
         cursor += consumed;
     }
+    if ( !state._origin.isFinite() ) {
+        return std::nullopt;
+    }
 
-    for ( size_t i{}; i < state._angles.size(); ++i ) {
+    for ( size_t i{}; i < vector3f::size; ++i ) {
         const auto [value, consumed] = msgcodec::readFloat( payload, cursor );
-        if ( consumed == 0 || !std::isfinite( value ) ) {
+        if ( consumed == 0 ) {
             return std::nullopt;
         }
         state._angles[i] = value;
         cursor += consumed;
+    }
+    if ( !state._angles.isFinite() ) {
+        return std::nullopt;
     }
 
     const auto [colormap, colormapConsumed] = msgcodec::readUint8( payload, cursor );

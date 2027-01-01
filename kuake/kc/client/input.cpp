@@ -8,10 +8,13 @@ export module client : input;
 import console;
 import common;
 import protocol;
+import algebra;
 
 import : keys;
 
 namespace tire {
+
+using namespace algebra;
 
 constexpr auto d_inputEventCapacity = int{ 256 };
 
@@ -85,7 +88,7 @@ export struct Input {
     // parity): the first post-spawn snapshot carries the map spawn yaw,
     // latching it keeps the spawn angle before the first command overwrites
     // the server angles.
-    auto setViewAngles( const std::array<float, 3>& angles ) -> void {
+    auto setViewAngles( const vector3f& angles ) -> void {
         _pitch = angles[0];
         _yaw = angles[1];
     }

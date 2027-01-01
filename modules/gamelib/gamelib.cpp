@@ -622,14 +622,12 @@ public:
             return ResultCodesEnum::QCVM_ARGUMENT_OUT_OF_RANGE;
         }
 
-        auto captured = sproto::StaticEntitySct{
-            ._model = std::string{ modelName },
-            ._origin = { entity->v.origin[0], entity->v.origin[1], entity->v.origin[2] },
-            ._angles = { entity->v.angles[0], entity->v.angles[1], entity->v.angles[2] },
-            ._frame = frame.value(),
-            ._colormap = colormap.value(),
-            ._skin = skin.value(),
-        };
+        auto captured = sproto::StaticEntitySct{ ._model = std::string{ modelName },
+                                                 ._origin = entity->v.origin,
+                                                 ._angles = entity->v.angles,
+                                                 ._frame = frame.value(),
+                                                 ._colormap = colormap.value(),
+                                                 ._skin = skin.value() };
 
         _staticEntities.push_back( std::move( captured ) );
 
@@ -1322,10 +1320,8 @@ private:
             }
 
             entity->baseline = entity_state_t{};
-            for ( size_t i{}; i < vector3f::size; ++i ) {
-                entity->baseline.origin[i] = state->_origin[i];
-                entity->baseline.angles[i] = state->_angles[i];
-            }
+            entity->baseline.origin = state->_origin;
+            entity->baseline.angles = state->_angles;
             entity->baseline.modelindex = static_cast<unsigned short>( state->_modelIndex );
             entity->baseline.frame = static_cast<unsigned short>( state->_frame );
             entity->baseline.colormap = state->_colormap;
@@ -1367,18 +1363,16 @@ private:
             return std::nullopt;
         }
 
-        for ( size_t i{}; i < vector3f::size; ++i ) {
-            if ( !std::isfinite( entity->v.origin[i] ) || !std::isfinite( entity->v.angles[i] ) ) {
-                return std::nullopt;
-            }
+        if ( !entity->v.origin.isFinite() || !entity->v.angles.isFinite() ) {
+            return std::nullopt;
         }
 
         return sproto::EntityStateSct{
             ._entityNumber = static_cast<uint32_t>( entityNumber ),
             ._modelIndex = modelIndex.value(),
             ._frame = frame.value(),
-            ._origin = { entity->v.origin[0], entity->v.origin[1], entity->v.origin[2] },
-            ._angles = { entity->v.angles[0], entity->v.angles[1], entity->v.angles[2] },
+            ._origin = entity->v.origin,
+            ._angles = entity->v.angles,
             ._colormap = static_cast<uint8_t>( colormap.value() ),
             ._skin = static_cast<uint8_t>( skin.value() ),
         };
