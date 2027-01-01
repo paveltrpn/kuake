@@ -64,9 +64,11 @@ auto G_STRING( QCVM* vm, int32_t parm ) -> const char* {
 
 auto argumentText( QCVM* vm, int32_t first ) -> std::string {
     auto text = std::string{};
+
     for ( int32_t i{ first }; i < vm->_currentArgc; ++i ) {
         text += G_STRING( vm, d_ofsParm0 + i * 3 );
     }
+
     return text;
 }
 
@@ -380,6 +382,7 @@ auto PF_traceline( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     float endX{};
     float endY{};
     float endZ{};
+
     std::tie( startX, startY, startZ ) = G_VECTOR( vm, d_ofsParm0 );
     std::tie( endX, endY, endZ ) = G_VECTOR( vm, d_ofsParm1 );
 
@@ -402,6 +405,7 @@ auto PF_traceline( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
 
     const auto moveType = static_cast<int32_t>( moveTypeValue );
     const auto passingEntity = vm->_progData->globalsTyped()->self;
+
     const auto traceResult = gm->traceLine( start, end, moveType, passingEntity );
     if ( !traceResult.has_value() ) {
         return traceResult.error();
@@ -418,10 +422,8 @@ auto PF_traceline( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     globals->trace_inopen = static_cast<float>( trace._inOpen );
     globals->trace_inwater = static_cast<float>( trace._inWater );
 
-    for ( size_t i{}; i < vector3f::size; ++i ) {
-        globals->trace_endpos[i] = trace._endPos[i];
-        globals->trace_plane_normal[i] = trace._plane._normal[i];
-    }
+    globals->trace_endpos = trace._endPos;
+    globals->trace_plane_normal = trace._plane._normal;
 
     return ResultCodesEnum::QCVM_OK;
 }
@@ -460,9 +462,11 @@ entity(entity start, .string fld, string match) find
 auto PF_Find( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     const auto entity =
         gm->findEntity( G_EDICTNUM( vm, d_ofsParm0 ), G_INT( vm, d_ofsParm1 ), G_STRING( vm, d_ofsParm2 ) );
+
     if ( !entity.has_value() ) {
         return entity.error();
     }
+
     return vm->returnEntity( static_cast<uint32_t>( entity.value() ) );
 }
 
@@ -475,10 +479,13 @@ void(string s) precache_sound
 */
 auto PF_precache_sound( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     const auto result = gm->precacheSound( G_STRING( vm, d_ofsParm0 ) );
+
     if ( result != ResultCodesEnum::QCVM_OK ) {
         return result;
     }
+
     G_INT( vm, d_ofsReturn ) = G_INT( vm, d_ofsParm0 );
+
     return ResultCodesEnum::QCVM_OK;
 }
 
@@ -491,10 +498,13 @@ void(string s) precache_model
 */
 auto PF_precache_model( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     const auto result = gm->precacheModel( G_STRING( vm, d_ofsParm0 ) );
+
     if ( result != ResultCodesEnum::QCVM_OK ) {
         return result;
     }
+
     G_INT( vm, d_ofsReturn ) = G_INT( vm, d_ofsParm0 );
+
     return ResultCodesEnum::QCVM_OK;
 }
 
@@ -524,7 +534,9 @@ auto PF_findradius( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     float x{};
     float y{};
     float z{};
+
     std::tie( x, y, z ) = G_VECTOR( vm, d_ofsParm0 );
+
     const auto queryOrigin = vector3f{ x, y, z };
     const auto radius = G_FLOAT( vm, d_ofsParm1 );
     auto chainHead = int32_t{};
@@ -537,8 +549,8 @@ auto PF_findradius( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
 
         auto delta = vector3f{};
         for ( size_t axis{}; axis < vector3f::size; ++axis ) {
-            delta[axis] = queryOrigin[axis] -
-                          ( entity->v.origin[axis] + ( entity->v.mins[axis] + entity->v.maxs[axis] ) * 0.5f );
+            delta[axis] =
+                queryOrigin[axis] - ( entity->v.origin[axis] + ( entity->v.mins[axis] + entity->v.maxs[axis] ) * 0.5f );
         }
 
         if ( delta.length() > radius ) {
@@ -580,7 +592,9 @@ auto PF_sprint( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
         log::warning( "qc: sprint target is not the reserved client" );
         return ResultCodesEnum::QCVM_OK;
     }
+
     log::info( "{}", argumentText( vm, 1 ) );
+
     return ResultCodesEnum::QCVM_OK;
 }
 
@@ -610,6 +624,7 @@ auto PF_ftos( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     }
 
     const auto string = std::format( "{:5.1f}", value );
+
     return vm->returnString( string.c_str() );
 }
 
@@ -710,6 +725,7 @@ void() droptofloor
 */
 auto PF_droptofloor( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     const auto dropped = gm->dropToFloor( vm->_progData->globalsTyped()->self );
+
     if ( !dropped.has_value() ) {
         return dropped.error();
     }
@@ -757,6 +773,7 @@ float(float value) floor
 */
 auto PF_floor( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     G_FLOAT( vm, d_ofsReturn ) = std::floor( G_FLOAT( vm, d_ofsParm0 ) );
+
     return ResultCodesEnum::QCVM_OK;
 }
 
@@ -769,6 +786,7 @@ float(float value) ceil
 */
 auto PF_ceil( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     G_FLOAT( vm, d_ofsReturn ) = std::ceil( G_FLOAT( vm, d_ofsParm0 ) );
+
     return ResultCodesEnum::QCVM_OK;
 }
 
@@ -795,6 +813,7 @@ auto PF_pointcontents( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     float x{};
     float y{};
     float z{};
+
     std::tie( x, y, z ) = G_VECTOR( vm, d_ofsParm0 );
 
     const auto contents = gm->pointContents( vector3f{ x, y, z } );
