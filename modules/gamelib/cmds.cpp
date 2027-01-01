@@ -254,10 +254,13 @@ error(value)
 auto PF_error( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     const auto message = argumentText( vm, 0 );
     const char* functionName = "unknown";
+
     if ( vm->_currentFunction != nullptr ) {
         functionName = vm->stringFromOffset( vm->_currentFunction->_ofsName );
     }
+
     log::error( "qc: server error in {}: {}", functionName, message );
+
     return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
 }
 
@@ -274,10 +277,13 @@ objerror(value)
 auto PF_objerror( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     const auto message = argumentText( vm, 0 );
     const char* functionName = "unknown";
+
     if ( vm->_currentFunction != nullptr ) {
         functionName = vm->stringFromOffset( vm->_currentFunction->_ofsName );
     }
+
     log::error( "qc: object error in {}: {}", functionName, message );
+
     return ResultCodesEnum::QCVM_UNKNOWN_ERROR;
 }
 
@@ -343,9 +349,11 @@ entity() spawn
 */
 auto PF_Spawn( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     const auto entity = gm->spawnEdict();
+
     if ( !entity.has_value() ) {
         return entity.error();
     }
+
     return vm->returnEntity( static_cast<uint32_t>( entity.value() ) );
 }
 
@@ -413,13 +421,13 @@ auto PF_traceline( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     globals->trace_allsolid = static_cast<float>( trace._allSolid );
     globals->trace_startsolid = static_cast<float>( trace._startSolid );
     globals->trace_fraction = trace._fraction;
-    globals->trace_plane_dist = trace._plane._dist;
+    globals->trace_plane_dist = trace._plane.dist();
     globals->trace_ent = trace._entity;
     globals->trace_inopen = static_cast<float>( trace._inOpen );
     globals->trace_inwater = static_cast<float>( trace._inWater );
 
     globals->trace_endpos = trace._endPos;
-    globals->trace_plane_normal = trace._plane._normal;
+    globals->trace_plane_normal = trace._plane.normal();
 
     return ResultCodesEnum::QCVM_OK;
 }
@@ -441,6 +449,7 @@ name checkclient ()
 */
 auto PF_checkclient( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     const auto entity = gm->checkClient( vm->_progData->globalsTyped()->self );
+
     if ( !entity.has_value() ) {
         return entity.error();
     }
@@ -543,11 +552,7 @@ auto PF_findradius( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
             continue;
         }
 
-        auto delta = vector3f{};
-        for ( size_t axis{}; axis < vector3f::size; ++axis ) {
-            delta[axis] =
-                queryOrigin[axis] - ( entity->v.origin[axis] + ( entity->v.mins[axis] + entity->v.maxs[axis] ) * 0.5f );
-        }
+        auto delta = queryOrigin - ( entity->v.origin + ( entity->v.mins + entity->v.maxs ) * 0.5f );
 
         if ( delta.length() > radius ) {
             continue;
@@ -639,6 +644,7 @@ auto PF_vtos( QCVM* vm, GameLib* gm ) -> ResultCodesEnum {
     std::tie( x, y, z ) = G_VECTOR( vm, d_ofsParm0 );
 
     const auto string = std::format( "'{:5.1f} {:5.1f} {:5.1f}'", x, y, z );
+
     return vm->returnString( string.c_str() );
 }
 

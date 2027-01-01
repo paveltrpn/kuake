@@ -225,7 +225,7 @@ export auto flyMove( const HullSct& hull, vector3f origin, const vector3f& veloc
         }
 
         // Clipped against a plane; remember wall/step contacts and spend the time.
-        if ( trace._plane._normal[2] == 0.0f ) {
+        if ( trace._plane.normal()[2] == 0.0f ) {
             result._blocked = true;
         }
 
@@ -237,7 +237,7 @@ export auto flyMove( const HullSct& hull, vector3f origin, const vector3f& veloc
             break;
         }
 
-        planes[numPlanes] = trace._plane._normal;
+        planes[numPlanes] = trace._plane.normal();
         ++numPlanes;
 
         // Modify the original velocity so it parallels all accumulated
@@ -340,7 +340,7 @@ export auto stepSlideMove( PlayerStateSct& state, const HullSct& hull, bool allo
 
     const auto downTrace = traceBox( hull, stepped._origin, d_playerMins, d_playerMaxs, downEnd );
 
-    if ( ( downTrace._fraction == 1.0f ) || ( downTrace._plane._normal[2] < d_walkableNormalZ ) ) {
+    if ( ( downTrace._fraction == 1.0f ) || ( downTrace._plane.normal()[2] < d_walkableNormalZ ) ) {
         // Did not land on a walkable step floor.
         return;
     }
@@ -380,7 +380,7 @@ export auto playerCategorizePosition( PlayerStateSct& state, const HullSct& hull
 
     const auto trace = traceBox( hull, state._origin, d_playerMins, d_playerMaxs, downEnd );
 
-    if ( ( trace._fraction == 1.0f ) || ( trace._plane._normal[2] < d_walkableNormalZ ) ) {
+    if ( ( trace._fraction == 1.0f ) || ( trace._plane.normal()[2] < d_walkableNormalZ ) ) {
         state._onground = false;
 
         return;

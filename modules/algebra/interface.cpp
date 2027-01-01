@@ -9,6 +9,7 @@ export import : quaternion;
 export import : spline;
 export import : texture;
 export import : intersect;
+export import : plane;
 export import : vector2;
 export import : vector3;
 export import : vector4;

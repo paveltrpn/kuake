@@ -21,12 +21,6 @@ using namespace algebra;
 // Near-side midpoint offset for the trace crossing point (world.c parity).
 constexpr auto d_distEpsilon = float{ 0.03125f };
 
-// Plane hit by a trace, unit normal and plane distance.
-export struct TracePlaneSct {
-    vector3f _normal{};
-    float _dist{};
-};
-
 // Collision hull descriptor.
 export struct HullSct {
     int32_t _firstClipNode{};
@@ -56,7 +50,7 @@ export struct TraceSct {
 
     vector3f _endPos{};
 
-    TracePlaneSct _plane{};
+    planef _plane{};
 
     int32_t _entity{};
 };
@@ -278,11 +272,9 @@ auto recursiveHullCheck( const HullSct& hull, int32_t num, float p1f, float p2f,
     }
 
     if ( side == 1 ) {
-        trace._plane._normal = -plane._normal;
-        trace._plane._dist = -plane._dist;
+        trace._plane = planef{ plane._normal, plane._dist }.inverse();
     } else {
-        trace._plane._normal = plane._normal;
-        trace._plane._dist = plane._dist;
+        trace._plane = planef{ plane._normal, plane._dist };
     }
 
     // Walk the crossing point back off the solid surface, this can
