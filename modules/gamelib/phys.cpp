@@ -1,11 +1,9 @@
 module;
 
-#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
-#include <utility>
+#include <numbers>
 
 export module gamelib : phys;
 
@@ -18,12 +16,8 @@ namespace tire {
 
 using namespace algebra;
 
-namespace {
-
 // Guards the one-shot stuck-player warning log.
 bool stuckLogged{ false };
-
-}  // namespace
 
 // Player collision box: hull 1 size, standing (player hull parity).
 constexpr auto d_playerMins = std::array<float, 3>{ -16.0f, -16.0f, -24.0f };
@@ -63,17 +57,6 @@ export struct PlayerStateSct {
     // jump, holding the key does not pogo (FL_JUMPRELEASED).
     bool _jumpReleased{ true };
 };
-
-// Spawns the player at a map spawn spot: origin is feet level with the QC
-// PutClientInServer +1 qu z nudge, yaw comes from the spot angle.
-export auto playerSpawn( const std::pair<algebra::vector3f, float>& spot ) -> PlayerStateSct {
-    auto state = PlayerStateSct{};
-    state._origin = spot.first;
-    state._origin[2] += 1.0f;
-    state._viewAngles = { 0.0f, spot.second, 0.0f };
-
-    return state;
-}
 
 // Calculate planar wish velocity (mirrors SV_AirMove wishvel calculation).
 export auto playerWishVelocity( const PlayerStateSct& state, const sproto::UserCmdSct& cmd ) -> vector3f {
@@ -158,20 +141,6 @@ export auto playerAirAccelerate( PlayerStateSct& state, const vector3f& wishDir,
     }
 
     state._velocity += wishDir * accelSpeed;
-}
-
-// Velocity bound (SV_CheckVelocity parity): clamps every component to the
-// sv_maxvelocity magnitude.
-export auto playerCheckVelocity( PlayerStateSct& state ) -> void {
-    for ( size_t i = 0; i < 3; ++i ) {
-        if ( state._velocity[i] > d_maxVelocity ) {
-            state._velocity[i] = d_maxVelocity;
-        }
-
-        if ( state._velocity[i] < -d_maxVelocity ) {
-            state._velocity[i] = -d_maxVelocity;
-        }
-    }
 }
 
 // Slides a velocity off a plane (SV_ClipVelocity parity): the given
@@ -419,6 +388,20 @@ export auto playerCategorizePosition( PlayerStateSct& state, const HullSct& hull
 
     state._onground = true;
     state._origin[2] = trace._endPos[2];
+}
+
+// Velocity bound (SV_CheckVelocity parity): clamps every component to the
+// sv_maxvelocity magnitude.
+auto playerCheckVelocity( PlayerStateSct& state ) -> void {
+    for ( size_t i = 0; i < 3; ++i ) {
+        if ( state._velocity[i] > d_maxVelocity ) {
+            state._velocity[i] = d_maxVelocity;
+        }
+
+        if ( state._velocity[i] < -d_maxVelocity ) {
+            state._velocity[i] = -d_maxVelocity;
+        }
+    }
 }
 
 export auto playerPhysicsClient( PlayerStateSct& state, float dt, const HullSct& hull ) -> void {
