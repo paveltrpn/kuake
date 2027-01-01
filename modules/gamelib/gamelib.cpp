@@ -1470,11 +1470,11 @@ private:
         }
 
         auto pvs = queryLeafPvs( _worldVisibility, leafIndex.value() );
-        if ( !pvs.has_value() ) {
+        if ( pvs.empty() ) {
             return std::unexpected( ResultCodesEnum::QCVM_INVALID_PROGS );
         }
 
-        _nextCheckPvs = std::move( pvs.value() );
+        _nextCheckPvs = std::move( pvs );
         return i;
     }
 

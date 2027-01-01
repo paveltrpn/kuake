@@ -100,10 +100,10 @@ export auto queryPointLeaf( const WorldVisibilitySct& world, const vector3f& poi
 
 // Формирует битовую PVS-маску потенциально видимых листьев, распаковывая сжатые нулевые последовательности.
 // Обрабатывает нулевой лист и отсутствие данных видимости как полную видимость.
-// Возвращает std::nullopt при некорректных индексах или данных.
-export auto queryLeafPvs( const WorldVisibilitySct& world, size_t leafIndex ) -> std::optional<std::vector<uint8_t>> {
+// Возвращает пустой вектор при некорректных индексах или данных.
+export auto queryLeafPvs( const WorldVisibilitySct& world, size_t leafIndex ) -> std::vector<uint8_t> {
     if ( world._leaves.empty() || leafIndex >= world._leaves.size() ) {
-        return std::nullopt;
+        return std::vector<uint8_t>{};
     }
 
     const auto leafCount = world._leaves.size() - 1;
@@ -118,18 +118,18 @@ export auto queryLeafPvs( const WorldVisibilitySct& world, size_t leafIndex ) ->
     }
 
     if ( leaf._visOffset < 0 ) {
-        return std::nullopt;
+        return std::vector<uint8_t>{};
     }
 
     auto input = static_cast<size_t>( leaf._visOffset );
     if ( input >= world._visibility.size() ) {
-        return std::nullopt;
+        return std::vector<uint8_t>{};
     }
 
     auto output = size_t{};
     while ( output < row ) {
         if ( input >= world._visibility.size() ) {
-            return std::nullopt;
+            return std::vector<uint8_t>{};
         }
 
         const auto value = std::to_integer<uint8_t>( world._visibility[input] );
@@ -141,7 +141,7 @@ export auto queryLeafPvs( const WorldVisibilitySct& world, size_t leafIndex ) ->
         }
 
         if ( world._visibility.size() - input < 2 ) {
-            return std::nullopt;
+            return std::vector<uint8_t>{};
         }
 
         const auto run = std::to_integer<uint8_t>( world._visibility[input + 1] );
